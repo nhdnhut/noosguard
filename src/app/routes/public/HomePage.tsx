@@ -1,0 +1,709 @@
+import { useState } from 'react';
+import {
+  ArrowRight,
+  Buildings,
+  CheckCircle,
+  Cpu,
+  Cube,
+  LockKey,
+  PlugsConnected,
+  Shield,
+  ShieldCheck,
+  Terminal,
+  UsersThree,
+} from '@phosphor-icons/react';
+import { Link } from 'react-router-dom';
+import { AiWindowInspector } from '../../../components/architecture/AiWindowInspector';
+import {
+  type AsciiModuleId,
+  AsciiModuleBlueprint,
+  AsciiStageWings,
+  formatAsciiBar,
+} from '../../../components/architecture/AsciiArtPrimitives';
+import { FragmentedVsUnifiedDiagram } from '../../../components/architecture/FragmentedVsUnifiedDiagram';
+import { TrustNetworkHeroDiagram } from '../../../components/architecture/TrustNetworkHeroDiagram';
+import { Button } from '../../../components/common/Button';
+import { CornerFrame } from '../../../components/common/CornerFrame';
+import { AnimatedTabPill, RevealSection } from '../../../components/common/MotionPrimitives';
+import { SectionHeader } from '../../../components/common/SectionHeader';
+import { StatusBadge } from '../../../components/common/StatusBadge';
+import { ROUTES } from '../../../config/brand';
+import { PRODUCT_CATALOG } from '../../../config/products';
+import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
+import { usePreferences } from '../../../hooks/usePreferences';
+import { useI18n } from '../../../i18n/I18nProvider';
+import type { ProductId } from '../../../types/product';
+
+const PRODUCT_ICONS: Record<ProductId, typeof Cpu> = {
+  noosid: LockKey,
+  noosai: Cpu,
+  api: PlugsConnected,
+  noosshield: Shield,
+  noospulse: ShieldCheck,
+};
+
+export default function HomePage() {
+  const { t, pick } = useI18n();
+  const { adminTheme } = usePreferences();
+  const { home } = t;
+  const [activeApproachId, setActiveApproachId] = useState<string>(
+    home.approach.cards[0]?.id ?? 'noosid',
+  );
+
+  const isLight = adminTheme === 'light';
+
+  useDocumentMeta({
+    title: home.meta.title,
+    description: home.meta.description,
+    canonicalPath: ROUTES.home,
+  });
+
+  const activeApproach =
+    home.approach.cards.find((c) => c.id === activeApproachId) ?? home.approach.cards[0];
+
+  return (
+    <div className="pb-14">
+      {/* SECTION 1 — CLOUDFLARE-STYLE LIGHT-BLUE PIXEL-GRID HERO STAGE */}
+      <section className="px-3 pt-3 pb-16 sm:px-5 lg:px-6 lg:pb-22">
+        <div className="cf-sky-stage relative mx-auto max-w-[1400px] overflow-hidden rounded-2xl px-6 py-20 text-center sm:py-24 lg:py-28">
+          <AsciiStageWings />
+          <div className="relative z-10 mx-auto max-w-3xl">
+            <span className="cf-stage-badge inline-flex items-center gap-2 rounded-full px-3.5 py-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.12em] backdrop-blur-xs">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${isLight ? 'bg-[#0284C7]' : 'bg-[#E0F2FE]'}`}
+                aria-hidden="true"
+              />
+              {home.hero.eyebrow}
+            </span>
+
+            <h1 className="cf-stage-heading mt-6 font-display text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl lg:text-[3.75rem] lg:leading-[1.06]">
+              {home.hero.headline}
+            </h1>
+
+            <p className="cf-stage-body mx-auto mt-6 max-w-2xl text-base leading-relaxed sm:text-lg">
+              {home.hero.subheadline}
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+              <Button variant="white" to={`${ROUTES.enterprise}#inquiry`}>
+                <span>{home.hero.primaryCta}</span>
+                <ArrowRight size={16} weight="bold" aria-hidden="true" />
+              </Button>
+              <Button variant="outlineLight" to={ROUTES.platform}>
+                {home.hero.secondaryCta}
+              </Button>
+            </div>
+
+            <div className="cf-stage-badge mt-7 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium">
+              <ShieldCheck
+                size={15}
+                weight="fill"
+                className={`shrink-0 ${isLight ? 'text-[#0284C7]' : 'text-[#E0F2FE]'}`}
+                aria-hidden="true"
+              />
+              <span>{home.hero.boundaryPill}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 2 — ASCII EARTH TRUST SPHERE + 3-COLUMN CORNER-PINNED MATRIX */}
+      <section className="px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+        <div className="mx-auto max-w-[1200px]">
+          <RevealSection>
+            <SectionHeader
+              align="center"
+              eyebrow={home.hero.diagram.title}
+              title={home.hero.diagram.subtitle}
+            />
+          </RevealSection>
+
+          <RevealSection delay={0.05} className="mt-10">
+            <TrustNetworkHeroDiagram />
+          </RevealSection>
+
+          {/* 3-Column Architectural Grid with Corner Nodes */}
+          <CornerFrame className="mt-8">
+            <dl className="grid divide-y divide-[var(--ng-border-subtle)] md:grid-cols-3 md:divide-x md:divide-y-0">
+              {home.hero.trustPoints.map((pt, idx) => (
+                <div key={pt.label} className="p-6">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
+                      {pt.label}
+                    </dt>
+                    <span className="font-mono-tabular text-[11px] text-[var(--ng-text-muted)]">
+                      0{idx + 1}
+                    </span>
+                  </div>
+                  <dd className="mt-2 font-display text-base font-bold text-[var(--ng-text-primary)]">
+                    {pt.value}
+                  </dd>
+                  <dd className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
+                    {pt.detail}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </CornerFrame>
+        </div>
+      </section>
+
+      {/* SECTION 3 — 50/50 OPERATIONAL SILOS VS LIGHT-BLUE UNIFIED SPLIT + 3 TRIAGE SITUATIONS */}
+      <section className="px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+        <div className="mx-auto max-w-[1200px]">
+          <RevealSection>
+            <SectionHeader
+              align="center"
+              eyebrow={home.problem.eyebrow}
+              title={home.problem.title}
+              description={home.problem.description}
+            />
+          </RevealSection>
+
+          <RevealSection delay={0.05} className="mt-10">
+            <FragmentedVsUnifiedDiagram />
+          </RevealSection>
+
+          <div className="mt-10">
+            <h3 className="mb-4 font-display text-lg font-bold text-[var(--ng-text-primary)]">
+              {home.problem.situationsTitle}
+            </h3>
+            <CornerFrame>
+              <div className="grid divide-y divide-[var(--ng-border-subtle)] lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+                {home.problem.situations.map((item) => (
+                  <article key={item.key} className="flex flex-col justify-between p-6">
+                    <div>
+                      <StatusBadge variant={item.key} />
+                      <h4 className="mt-4 font-display text-lg font-bold text-[var(--ng-text-primary)]">
+                        {item.title}
+                      </h4>
+                      <p className="mt-2.5 text-sm leading-relaxed text-[var(--ng-text-secondary)]">
+                        {item.description}
+                      </p>
+                    </div>
+                    <p className="mt-4 border-t border-[var(--ng-border-subtle)] pt-3 text-xs leading-relaxed text-[var(--ng-text-muted)]">
+                      {item.riskIfConfused}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </CornerFrame>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 4 — TABBED PLATFORM, INLINE PIPELINE & 5-STAGE DEPLOYMENT MATRIX */}
+      <section className="px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+        <div className="mx-auto max-w-[1200px]">
+          <RevealSection>
+            <SectionHeader
+              align="center"
+              eyebrow={home.approach.eyebrow}
+              title={home.approach.title}
+              description={home.approach.description}
+            />
+          </RevealSection>
+
+          {/* Centered Tablist Bar */}
+          <div className="mt-8 flex justify-center">
+            <div
+              role="tablist"
+              aria-label={home.approach.eyebrow}
+              className="inline-flex flex-wrap justify-center gap-1.5 rounded-2xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)] p-1.5"
+            >
+              {home.approach.cards.map((card, idx) => {
+                const isSelected = card.id === activeApproach?.id;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setActiveApproachId(card.id)}
+                    className={`min-h-[40px] cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold ${
+                      isSelected ? 'cf-keycap-active text-[#061826]' : 'cf-keycap'
+                    }`}
+                  >
+                    {isSelected && (
+                      <AnimatedTabPill
+                        layoutId="ng-approach-tab"
+                        className="rounded-full bg-transparent"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex items-center gap-2">
+                      <span className="font-mono-tabular opacity-75">0{idx + 1}</span>
+                      <span>{card.name}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Framed Architectural Showcase + 5-Stage Grid */}
+          <CornerFrame className="mt-6">
+            {activeApproach && (
+              <div className="grid gap-6 border-b border-[var(--ng-border-subtle)] p-6 sm:p-8 lg:grid-cols-[1.05fr_1.2fr] lg:items-center">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h3 className="font-display text-xl font-bold text-[var(--ng-text-primary)]">
+                      {activeApproach.name}
+                    </h3>
+                    <StatusBadge variant={activeApproach.status} />
+                  </div>
+                  <p className="mt-3 text-sm leading-relaxed text-[var(--ng-text-secondary)]">
+                    {activeApproach.valueProp}
+                  </p>
+                  <ul className="mt-4 space-y-2 text-xs text-[var(--ng-text-secondary)]">
+                    {activeApproach.capabilities.map((cap) => (
+                      <li key={cap} className="flex items-start gap-2">
+                        <CheckCircle
+                          size={14}
+                          weight="fill"
+                          className="mt-0.5 shrink-0 text-[var(--ng-accent-text)]"
+                          aria-hidden="true"
+                        />
+                        <span>{cap}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <Button to={activeApproach.to}>{activeApproach.ctaLabel}</Button>
+                    <Button variant="outline" to={`${ROUTES.enterprise}#inquiry`}>
+                      {home.deployment.cta}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Inline Architectural Flow Diagram + Dynamic ASCII Module Schematic */}
+                <div className="space-y-4">
+                  <CornerFrame className="bg-[var(--ng-bg-inset)] p-4 sm:p-5">
+                    <div className="mb-3 flex items-center justify-between font-mono-tabular text-[11px]">
+                      <span className="text-[var(--ng-text-muted)]">Customer App & Devices</span>
+                      <span className="font-semibold text-[var(--ng-accent-text)]">
+                        Core Banking / PSP
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                      {home.deployment.flowSteps.map((step, index) => (
+                        <div
+                          key={step.layer}
+                          className={`flex flex-col items-center justify-center rounded-xl border border-dashed p-2.5 text-center ${
+                            index === 2 || index === 3
+                              ? 'border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)]'
+                              : 'border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)]'
+                          }`}
+                        >
+                          <span className="font-mono-tabular text-[9px] font-bold text-[var(--ng-accent-text)]">
+                            0{index + 1}
+                          </span>
+                          <span className="mt-1 text-[11px] font-bold leading-tight text-[var(--ng-text-primary)]">
+                            {step.layer}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-center font-mono-tabular text-[11px] text-[var(--ng-text-muted)]">
+                      {home.deployment.nonReplacementNote}
+                    </p>
+                  </CornerFrame>
+
+                  <AsciiModuleBlueprint moduleId={activeApproach.id as AsciiModuleId} />
+                </div>
+              </div>
+            )}
+
+            {/* 5-Column Stage Matrix */}
+            <div className="grid divide-y divide-[var(--ng-border-subtle)] md:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+              {home.deployment.stages.map((stage) => (
+                <div key={stage.step} className="flex flex-col justify-between p-5">
+                  <div>
+                    <span className="font-mono-tabular text-xs font-bold text-[var(--ng-accent-text)]">
+                      STAGE {stage.step}
+                    </span>
+                    <h4 className="mt-1.5 font-display text-sm font-bold text-[var(--ng-text-primary)]">
+                      {stage.title}
+                    </h4>
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
+                      {stage.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 pt-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {stage.modules.map((mod) => (
+                        <span
+                          key={mod}
+                          className="rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-elevated)] px-2.5 py-0.5 font-mono-tabular text-[10px] text-[var(--ng-text-secondary)]"
+                        >
+                          {mod}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CornerFrame>
+        </div>
+      </section>
+
+      {/* SECTION 5 — CLOUDFLARE ASYMMETRIC BENTO GRID + LIVE AI MATCHING WORKBENCH + PRODUCTS */}
+      <section className="px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+        <div className="mx-auto max-w-[1200px]">
+          <RevealSection>
+            <SectionHeader
+              align="center"
+              eyebrow={home.productsSection.eyebrow}
+              title={home.productsSection.title}
+              description={home.productsSection.description}
+            />
+          </RevealSection>
+
+          {/* Bento Row 1: Wide Deployment Pipeline Card (Left) + Sky-Blue Ecosystem Card (Right) */}
+          <div className="mt-10 grid gap-5 lg:grid-cols-[1.45fr_1fr]">
+            <CornerFrame className="flex flex-col justify-between p-6 sm:p-8">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)]">
+                  <img
+                    src={isLight ? '/noos-mark-sky-deep.png' : '/noos-mark-sky.png'}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-7 w-auto"
+                  />
+                </div>
+                <div className="flex-1 space-y-2">
+                  {home.deployment.stages.slice(0, 4).map((st, idx) => (
+                    <div
+                      key={st.step}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)] px-3.5 py-2 font-mono-tabular text-xs"
+                    >
+                      <span className="font-semibold text-[var(--ng-accent-text)]">
+                        {st.step} · {st.modules[0] ?? 'NoosGuard'}
+                      </span>
+                      <span className="hidden text-[var(--ng-text-muted)] sm:inline">{st.title}</span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
+                          isLight ? 'text-emerald-700' : 'text-emerald-400'
+                        }`}
+                      >
+                        {idx === 0 ? 'Active' : 'Ready'}
+                        <CheckCircle size={13} weight="fill" aria-hidden="true" />
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-7">
+                <h3 className="font-display text-lg font-bold text-[var(--ng-text-primary)]">
+                  {home.deployment.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--ng-text-muted)]">
+                  {home.deployment.description}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {home.deployment.integrationTargets.map((target) => (
+                    <span
+                      key={target}
+                      className="rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-elevated)] px-3 py-1 font-mono-tabular text-[11px] text-[var(--ng-text-secondary)]"
+                    >
+                      {target}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </CornerFrame>
+
+            {/* Light-Blue Bento Panel */}
+            <div className="cf-stage-feature flex flex-col justify-between rounded-xl p-6 sm:p-8">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] ${
+                      isLight ? 'text-[#075985]' : 'text-sky-100'
+                    }`}
+                  >
+                    <UsersThree size={16} weight="bold" aria-hidden="true" />
+                    {home.ecosystem.amazooCard.role}
+                  </span>
+                  <StatusBadge variant="DEMO" customLabel={home.ecosystem.amazooCard.badge} />
+                </div>
+                <h3 className="cf-stage-heading mt-4 font-display text-2xl font-bold">
+                  {home.ecosystem.amazooCard.name}
+                </h3>
+                <p className="cf-stage-body mt-2.5 text-sm leading-relaxed">
+                  {home.ecosystem.amazooCard.description}
+                </p>
+              </div>
+
+              <div className="mt-6 space-y-4">
+                <div className="rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)] p-3.5 text-xs leading-relaxed text-[var(--ng-text-secondary)]">
+                  {home.ecosystem.amazooCard.scopeBoundary}
+                </div>
+                <Button variant="white" to={ROUTES.ecosystem} className="w-full">
+                  <span>{home.ecosystem.title}</span>
+                  <ArrowRight size={15} weight="bold" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Bento Row 2: Narrow Security Governance Card (Left) + Wide AI Telemetry Card (Right) */}
+          <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_1.45fr]">
+            <CornerFrame className="flex flex-col justify-between p-6 sm:p-8">
+              <div>
+                <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
+                  {home.securityPrinciples.eyebrow}
+                </span>
+                <h3 className="mt-2 font-display text-lg font-bold text-[var(--ng-text-primary)]">
+                  {home.securityPrinciples.title}
+                </h3>
+                <ul className="mt-4 space-y-2.5 text-xs text-[var(--ng-text-secondary)]">
+                  {home.securityPrinciples.principles.map((pr, idx) => (
+                    <li key={pr.title} className="flex items-start gap-2">
+                      <span className="font-mono-tabular font-bold text-[var(--ng-accent-text)]">
+                        0{idx + 1}
+                      </span>
+                      <span>
+                        <strong className="text-[var(--ng-text-primary)]">{pr.title}:</strong>{' '}
+                        {pr.detail}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-6 space-y-3 border-t border-[var(--ng-border-subtle)] pt-4">
+                <p className="text-[11px] leading-relaxed text-[var(--ng-text-muted)]">
+                  {home.securityPrinciples.regulatoryNote}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" to={ROUTES.architecture} className="text-xs">
+                    {home.securityPrinciples.architectureLink}
+                  </Button>
+                  <Button variant="primary" to={ROUTES.security} className="text-xs">
+                    {home.securityPrinciples.securityLink}
+                  </Button>
+                </div>
+              </div>
+            </CornerFrame>
+
+            <CornerFrame className="flex flex-col justify-between p-6 sm:p-8">
+              <div>
+                <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
+                  {home.aiSection.eyebrow}
+                </span>
+                <h3 className="mt-2 font-display text-lg font-bold text-[var(--ng-text-primary)]">
+                  {home.aiSection.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--ng-text-muted)]">
+                  {home.aiSection.description}
+                </p>
+
+                {/* Terminal / Agent log preview + ASCII Softmax meter */}
+                <div className="mt-5 rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 font-mono-tabular text-xs">
+                  <div className="flex items-center gap-2 text-[var(--ng-text-muted)]">
+                    <Terminal size={14} aria-hidden="true" />
+                    <span>Evaluating 5-min transaction window with ng-window-v1...</span>
+                  </div>
+                  <div className="mt-2.5 flex items-center gap-2 font-semibold text-[var(--ng-accent-text)]">
+                    <span className="h-2 w-2 rounded-full bg-[#38BDF8]" aria-hidden="true" />
+                    <span>Softmax T=1.25 · 600 synthetic test windows · 87.17% acc</span>
+                  </div>
+                  <div className="mt-2 overflow-hidden text-[10.5px] text-[var(--ng-accent-text)]">
+                    [{formatAsciiBar(0.8717, 16)}] BENCH_ACC 87.17% // F1 0.844
+                  </div>
+                  <div className="mt-2.5 pl-4 text-[11px] text-[var(--ng-text-secondary)]">
+                    ↳{' '}
+                    <span className="rounded bg-[var(--ng-bg-elevated)] px-1.5 py-0.5 text-[var(--ng-text-primary)]">
+                      normal / review / technical
+                    </span>{' '}
+                    → {home.aiSection.accountabilityStatement}
+                  </div>
+                </div>
+              </div>
+
+              {/* 5 HITL Steps */}
+              <div className="mt-6 grid gap-2 sm:grid-cols-5">
+                {home.aiSection.hitlSteps.map((step) => (
+                  <div
+                    key={step.step}
+                    className="rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-2.5"
+                  >
+                    <span className="font-mono-tabular text-[10px] font-bold text-[var(--ng-accent-text)]">
+                      {step.step}
+                    </span>
+                    <div className="mt-1 text-xs font-bold text-[var(--ng-text-primary)]">
+                      {step.title}
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-[var(--ng-text-muted)]">
+                      {step.actor}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CornerFrame>
+          </div>
+
+          {/* Interactive AI Triage & Continuous Matching Simulator */}
+          <div className="mt-8">
+            <AiWindowInspector />
+          </div>
+
+          {/* Product Catalog + Industry Sectors inside Corner-Pinned Matrices */}
+          <div className="mt-12 space-y-8">
+            <CornerFrame>
+              <div className="border-b border-[var(--ng-border-subtle)] px-6 py-4">
+                <h3 className="font-display text-base font-bold text-[var(--ng-text-primary)]">
+                  {home.productsSection.title}
+                </h3>
+              </div>
+              <div className="grid divide-y divide-[var(--ng-border-subtle)] md:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+                {PRODUCT_CATALOG.map((product) => {
+                  const Icon = PRODUCT_ICONS[product.id] ?? Cube;
+                  return (
+                    <article
+                      key={product.id}
+                      className="flex flex-col justify-between p-5 transition-colors hover:bg-[var(--ng-bg-elevated)]"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)] text-[var(--ng-accent-text)]">
+                            <Icon size={17} weight="duotone" aria-hidden="true" />
+                          </span>
+                          <StatusBadge variant={product.status} />
+                        </div>
+                        <h4 className="mt-3 font-display text-base font-bold text-[var(--ng-text-primary)]">
+                          {product.name}
+                        </h4>
+                        <p className="mt-1 text-[11px] font-medium text-[var(--ng-accent-text)]">
+                          {pick(product.tagline)}
+                        </p>
+                        <p className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
+                          {pick(product.shortDescription)}
+                        </p>
+                      </div>
+                      <Link
+                        to={product.route}
+                        className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[var(--ng-accent-text)] hover:underline"
+                      >
+                        <span>{home.productsSection.learnMore}</span>
+                        <ArrowRight size={13} weight="bold" aria-hidden="true" />
+                      </Link>
+                    </article>
+                  );
+                })}
+              </div>
+            </CornerFrame>
+
+            <CornerFrame>
+              <div className="border-b border-[var(--ng-border-subtle)] px-6 py-4">
+                <h3 className="font-display text-base font-bold text-[var(--ng-text-primary)]">
+                  {home.whoWeServe.title}
+                </h3>
+              </div>
+              <div className="grid divide-y divide-[var(--ng-border-subtle)] md:grid-cols-2 lg:divide-x">
+                {home.whoWeServe.industries.map((ind) => (
+                  <article key={ind.id} className="flex flex-col justify-between p-6">
+                    <div>
+                      <div className="flex items-center gap-2 text-[var(--ng-accent-text)]">
+                        <Buildings size={18} weight="duotone" aria-hidden="true" />
+                        <h4 className="font-display text-base font-bold text-[var(--ng-text-primary)]">
+                          {ind.title}
+                        </h4>
+                      </div>
+                      <p className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
+                        {ind.summary}
+                      </p>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-1.5">
+                      {ind.relevantModules.map((mod) => (
+                        <span
+                          key={mod}
+                          className="cf-pill rounded-full px-2.5 py-0.5 font-mono-tabular text-[11px] font-semibold"
+                        >
+                          {mod}
+                        </span>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </CornerFrame>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 6 — CLOUDFLARE LIGHT-BLUE BOTTOM CALLOUT STAGE + FLOATING TILES + TICKER */}
+      <section className="px-3 pt-6 sm:px-5 lg:px-6">
+        <div className="cf-sky-stage relative mx-auto max-w-[1400px] overflow-hidden rounded-2xl">
+          <AsciiStageWings />
+          {/* Decorative tilted dashed icon tiles */}
+          <div
+            aria-hidden="true"
+            className="cf-stage-badge pointer-events-none absolute left-10 top-10 hidden h-12 w-12 -rotate-12 items-center justify-center rounded-xl border-dashed lg:flex"
+          >
+            <Shield size={20} />
+          </div>
+          <div
+            aria-hidden="true"
+            className="cf-stage-badge pointer-events-none absolute left-28 top-28 hidden h-12 w-12 rotate-6 items-center justify-center rounded-xl border-dashed lg:flex"
+          >
+            <LockKey size={20} />
+          </div>
+          <div
+            aria-hidden="true"
+            className="cf-stage-badge pointer-events-none absolute right-14 top-12 hidden h-12 w-12 rotate-12 items-center justify-center rounded-xl border-dashed lg:flex"
+          >
+            <Cpu size={20} />
+          </div>
+          <div
+            aria-hidden="true"
+            className="cf-stage-badge pointer-events-none absolute right-28 top-28 hidden h-12 w-12 -rotate-6 items-center justify-center rounded-xl border-dashed lg:flex"
+          >
+            <PlugsConnected size={20} />
+          </div>
+
+          <div className="relative z-10 mx-auto max-w-2xl px-6 py-20 text-center sm:py-24">
+            <h2 className="cf-stage-heading font-display text-3xl font-extrabold tracking-[-0.025em] sm:text-5xl">
+              {home.finalCta.title}
+            </h2>
+            <p className="cf-stage-body mx-auto mt-4 max-w-xl text-base leading-relaxed">
+              {home.finalCta.description}
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3.5">
+              <Button variant="white" to={`${ROUTES.enterprise}#inquiry`}>
+                <span>{home.finalCta.primaryCta}</span>
+                <ArrowRight size={16} weight="bold" aria-hidden="true" />
+              </Button>
+              <Button variant="outlineLight" to={ROUTES.contact}>
+                {home.finalCta.secondaryCta}
+              </Button>
+            </div>
+          </div>
+
+          {/* Bottom Stage Ticker Strip */}
+          <div className="cf-stage-ticker relative z-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 px-6 py-3.5 font-mono-tabular text-[11px] font-medium">
+            <span className="inline-flex items-center gap-1.5">
+              <LockKey size={13} aria-hidden="true" />
+              ECDSA P-256 · Extractable=false Sandbox
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Cpu size={13} aria-hidden="true" />
+              ng-window-v1 Explainable Margin Scoring
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck size={13} aria-hidden="true" />
+              Human-in-the-Loop Policy Snapshots
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <PlugsConnected size={13} aria-hidden="true" />
+              Non-Replacement Complementary Trust Layer
+            </span>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

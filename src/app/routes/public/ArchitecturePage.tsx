@@ -1,0 +1,87 @@
+import { EnterpriseC4Canvas } from '../../../components/architecture/EnterpriseC4Canvas';
+import { Button } from '../../../components/common/Button';
+import { GlassCard } from '../../../components/common/GlassCard';
+import { RevealSection } from '../../../components/common/MotionPrimitives';
+import { SectionHeader } from '../../../components/common/SectionHeader';
+import { ROUTES } from '../../../config/brand';
+import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
+import { usePreferences } from '../../../hooks/usePreferences';
+import { useI18n } from '../../../i18n/I18nProvider';
+
+export default function ArchitecturePage() {
+  const { t } = useI18n();
+  const { adminTheme } = usePreferences();
+  const { architecture } = t.pages;
+  const isLight = adminTheme === 'light';
+
+  useDocumentMeta({
+    title: architecture.meta.title,
+    description: architecture.meta.description,
+    canonicalPath: ROUTES.architecture,
+  });
+
+  return (
+    <div className="px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+      <div className="mx-auto max-w-[1200px]">
+        <RevealSection>
+          <SectionHeader
+            as="h1"
+            eyebrow={architecture.eyebrow}
+            title={architecture.title}
+            description={architecture.description}
+          />
+        </RevealSection>
+
+        <RevealSection delay={0.06} className="mt-10">
+          <EnterpriseC4Canvas />
+        </RevealSection>
+
+        <div className="mt-14">
+          <h2 className="font-display text-2xl font-bold text-[var(--ng-text-primary)]">
+            {architecture.boundariesTitle}
+          </h2>
+          <div className="mt-5 grid gap-5 md:grid-cols-3">
+            {architecture.boundaries.map((b) => (
+              <GlassCard key={b.title} interactive className="p-6">
+                <h3 className="font-display text-base font-bold text-[var(--ng-accent-text)]">
+                  {b.title}
+                </h3>
+                <div className="mt-4 space-y-3 text-xs leading-relaxed">
+                  <div
+                    className={`rounded-xl border p-3 ${
+                      isLight
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                        : 'border-emerald-400/35 bg-emerald-500/10 text-emerald-100'
+                    }`}
+                  >
+                    <span
+                      className={`block font-mono-tabular text-[10px] font-bold uppercase tracking-[0.08em] ${
+                        isLight ? 'text-emerald-800' : 'text-emerald-300'
+                      }`}
+                    >
+                      SANDBOX REFERENCE
+                    </span>
+                    <span className="mt-1 block">{b.current}</span>
+                  </div>
+                  <div className="rounded-xl border border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)] p-3 text-[var(--ng-text-secondary)]">
+                    <span className="block font-mono-tabular text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
+                      TARGET ROADMAP
+                    </span>
+                    <span className="mt-1 block">{b.target}</span>
+                  </div>
+                </div>
+              </GlassCard>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-10 flex flex-wrap gap-3">
+          <Button to={ROUTES.enterprise}>{t.common.nav.deployCta}</Button>
+          <Button to={ROUTES.security} variant="outline">
+            {t.common.footer.links.securityPrinciples}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

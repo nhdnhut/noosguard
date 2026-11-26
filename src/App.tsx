@@ -1,0 +1,259 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import HomePage from './app/routes/public/HomePage';
+import { AdminLayout } from './app/layouts/AdminLayout';
+import { PublicLayout } from './app/layouts/PublicLayout';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { RouteLoader } from './components/common/RouteLoader';
+import { ROUTES } from './config/brand';
+import { PreferencesProvider } from './hooks/usePreferences';
+import { I18nProvider, useI18n } from './i18n/I18nProvider';
+
+const PlatformPage = lazy(() => import('./app/routes/public/PlatformPage'));
+const EnterprisePage = lazy(() => import('./app/routes/enterprise/EnterprisePage'));
+const ProductsHubPage = lazy(() => import('./app/routes/products/ProductsHubPage'));
+const ProductDetailPage = lazy(() => import('./app/routes/products/ProductDetailPage'));
+const SolutionsPage = lazy(() => import('./app/routes/public/SolutionsPage'));
+const EcosystemPage = lazy(() => import('./app/routes/public/EcosystemPage'));
+const AboutPage = lazy(() => import('./app/routes/public/AboutPage'));
+const ContactPage = lazy(() => import('./app/routes/public/ContactPage'));
+const ArchitecturePage = lazy(() => import('./app/routes/public/ArchitecturePage'));
+const SecurityTrustPage = lazy(() => import('./app/routes/public/SecurityTrustPage'));
+const LegalPage = lazy(() => import('./app/routes/public/LegalPage'));
+const NotFoundPage = lazy(() => import('./app/routes/public/NotFoundPage'));
+
+const AdminDashboardPage = lazy(() => import('./app/routes/admin/AdminDashboardPage'));
+const AdminOrganizationsPage = lazy(() => import('./app/routes/admin/AdminOrganizationsPage'));
+const AdminProductsPage = lazy(() => import('./app/routes/admin/AdminProductsPage'));
+const AdminIntegrationsPage = lazy(() => import('./app/routes/admin/AdminIntegrationsPage'));
+const AdminSecurityPage = lazy(() => import('./app/routes/admin/AdminSecurityPage'));
+const AdminAiPage = lazy(() => import('./app/routes/admin/AdminAiPage'));
+const AdminAccessPage = lazy(() => import('./app/routes/admin/AdminAccessPage'));
+const AdminSettingsPage = lazy(() => import('./app/routes/admin/AdminSettingsPage'));
+
+function ScrollManager() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView();
+        return;
+      }
+    }
+    window.scrollTo(0, 0);
+  }, [pathname, hash]);
+
+  return null;
+}
+
+export function AppRoutes() {
+  const { t } = useI18n();
+
+  return (
+    <ErrorBoundary
+      title={t.common.errors.boundaryTitle}
+      description={t.common.errors.boundaryDescription}
+      reloadLabel={t.common.errors.reloadPage}
+    >
+      <ScrollManager />
+      <Suspense fallback={<RouteLoader />}>
+        <Routes>
+          {/* Corporate & Public Product Routes */}
+          <Route
+            path={ROUTES.home}
+            element={
+              <PublicLayout>
+                <HomePage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.platform}
+            element={
+              <PublicLayout>
+                <PlatformPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.enterprise}
+            element={
+              <PublicLayout>
+                <EnterprisePage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.products}
+            element={
+              <PublicLayout>
+                <ProductsHubPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/products/:slug"
+            element={
+              <PublicLayout>
+                <ProductDetailPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.solutions}
+            element={
+              <PublicLayout>
+                <SolutionsPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.ecosystem}
+            element={
+              <PublicLayout>
+                <EcosystemPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.about}
+            element={
+              <PublicLayout>
+                <AboutPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.contact}
+            element={
+              <PublicLayout>
+                <ContactPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.architecture}
+            element={
+              <PublicLayout>
+                <ArchitecturePage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.security}
+            element={
+              <PublicLayout>
+                <SecurityTrustPage />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.privacy}
+            element={
+              <PublicLayout>
+                <LegalPage mode="privacy" />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path={ROUTES.terms}
+            element={
+              <PublicLayout>
+                <LegalPage mode="terms" />
+              </PublicLayout>
+            }
+          />
+
+          {/* Separate Enterprise Admin Application Shell */}
+          <Route
+            path={ROUTES.admin}
+            element={
+              <AdminLayout>
+                <AdminDashboardPage />
+              </AdminLayout>
+            }
+          />
+          <Route
+            path={ROUTES.adminOrganizations}
+            element={
+              <AdminLayout>
+                <AdminOrganizationsPage />
+              </AdminLayout>
+            }
+          />
+          <Route
+            path={ROUTES.adminProducts}
+            element={
+              <AdminLayout>
+                <AdminProductsPage />
+              </AdminLayout>
+            }
+          />
+          <Route
+            path={ROUTES.adminIntegrations}
+            element={
+              <AdminLayout>
+                <AdminIntegrationsPage />
+              </AdminLayout>
+            }
+          />
+          <Route
+            path={ROUTES.adminSecurity}
+            element={
+              <AdminLayout>
+                <AdminSecurityPage />
+              </AdminLayout>
+            }
+          />
+          <Route
+            path={ROUTES.adminAi}
+            element={
+              <AdminLayout>
+                <AdminAiPage />
+              </AdminLayout>
+            }
+          />
+          <Route
+            path={ROUTES.adminAccess}
+            element={
+              <AdminLayout>
+                <AdminAccessPage />
+              </AdminLayout>
+            }
+          />
+          <Route
+            path={ROUTES.adminSettings}
+            element={
+              <AdminLayout>
+                <AdminSettingsPage />
+              </AdminLayout>
+            }
+          />
+
+          <Route
+            path="*"
+            element={
+              <PublicLayout>
+                <NotFoundPage />
+              </PublicLayout>
+            }
+          />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+export default function App() {
+  return (
+    <I18nProvider>
+      <PreferencesProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </PreferencesProvider>
+    </I18nProvider>
+  );
+}

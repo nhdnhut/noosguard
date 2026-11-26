@@ -1,0 +1,135 @@
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Typography */
+  --ng-font-display: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --ng-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --ng-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Dark Mode Sky-Blue Architectural Surfaces (Cloudflare Layout Language) */
+  --ng-bg-page: #0b111b;
+  --ng-bg-surface: #111927;
+  --ng-bg-inset: #080d15;
+  --ng-bg-elevated: #172234;
+  --ng-bg-tint: rgba(56, 189, 248, 0.11);
+
+  --ng-text-primary: #f8fafc;
+  --ng-text-secondary: #cbd5e1;
+  --ng-text-muted: #94a3b8;
+
+  --ng-border-subtle: #1e2d42;
+  --ng-border-strong: #314866;
+  --ng-rail-color: #1b2a3e;
+  --ng-dot-color: rgba(125, 211, 252, 0.12);
+  --ng-corner-bg: #0b111b;
+  --ng-corner-border: #3b597d;
+
+  /* Primary Light-Blue Brand & Semantic Accents */
+  --ng-accent: #38bdf8;
+  --ng-accent-bright: #7dd3fc;
+  --ng-accent-deep: #0284c7;
+  --ng-accent-tint: rgba(56, 189, 248, 0.14);
+  --ng-accent-text: #7dd3fc;
+  --ng-accent-border: rgba(56, 189, 248, 0.45);
+
+  --ng-accent-blue: #38bdf8;
+  --ng-accent-blue-hover: #0ea5e9;
+  --ng-accent-blue-tint: rgba(56, 189, 248, 0.14);
+  --ng-accent-blue-border: rgba(56, 189, 248, 0.42);
+
+  /* Dark Surface Status Badges */
+  --ng-status-available-text: #6ee7b7;
+  --ng-status-available-bg: rgba(16, 185, 129, 0.14);
+  --ng-status-available-border: rgba(52, 211, 153, 0.36);
+
+  --ng-status-dev-text: #93c5fd;
+  --ng-status-dev-bg: rgba(59, 130, 246, 0.16);
+  --ng-status-dev-border: rgba(96, 165, 250, 0.4);
+
+  --ng-status-roadmap-text: #bae6fd;
+  --ng-status-roadmap-bg: rgba(56, 189, 248, 0.16);
+  --ng-status-roadmap-border: rgba(125, 211, 252, 0.42);
+
+  --ng-status-tech-text: #fda4af;
+  --ng-status-tech-bg: rgba(244, 63, 94, 0.15);
+  --ng-status-tech-border: rgba(251, 113, 133, 0.38);
+
+  /* Layout & Cloudflare Pill Radii */
+  --ng-header-height: 4.5rem;
+  --ng-radius-btn: 9999px;
+  --ng-radius-md: 0.5rem;
+  --ng-radius-lg: 1rem;
+
+  /* Admin Console Dark Sky Surfaces */
+  --ng-admin-sidebar: #090f18;
+  --ng-admin-bg: #0b111b;
+  --ng-admin-card: #111927;
+  --ng-admin-elevated: #172234;
+  --ng-admin-text: #f8fafc;
+  --ng-admin-text-secondary: #cbd5e1;
+  --ng-admin-text-muted: #94a3b8;
+  --ng-admin-border: #1e2d42;
+  --ng-admin-hover: #1a273b;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --ng-bg-page: #f6faff;
+  --ng-bg-surface: #ffffff;
+  --ng-bg-inset: #edf6ff;
+  --ng-bg-elevated: #e2f0fe;
+  --ng-bg-tint: rgba(14, 165, 233, 0.1);
+
+  --ng-text-primary: #0f172a;
+  --ng-text-secondary: #334155;
+  --ng-text-muted: #475569;
+
+  --ng-border-subtle: #cfe0f2;
+  --ng-border-strong: #93b8dc;
+  --ng-rail-color: #c5d9ed;
+  --ng-dot-color: rgba(2, 132, 199, 0.14);
+  --ng-corner-bg: #ffffff;
+  --ng-corner-border: #7da8d1;
+
+  --ng-accent: #0ea5e9;
+  --ng-accent-bright: #38bdf8;
+  --ng-accent-deep: #0284c7;
+  --ng-accent-tint: rgba(14, 165, 233, 0.12);
+  --ng-accent-text: #0369a1;
+  --ng-accent-border: rgba(2, 132, 199, 0.38);
+
+  --ng-accent-blue: #0284c7;
+  --ng-accent-blue-hover: #0369a1;
+  --ng-accent-blue-tint: rgba(2, 132, 199, 0.1);
+  --ng-accent-blue-border: rgba(2, 132, 199, 0.35);
+
+  --ng-status-available-text: #065f46;
+  --ng-status-available-bg: #ecfdf5;
+  --ng-status-available-border: #a7f3d0;
+
+  --ng-status-dev-text: #1e40af;
+  --ng-status-dev-bg: #eff6ff;
+  --ng-status-dev-border: #bfdbfe;
+
+  --ng-status-roadmap-text: #075985;
+  --ng-status-roadmap-bg: #e0f2fe;
+  --ng-status-roadmap-border: #7dd3fc;
+
+  --ng-status-tech-text: #9f1239;
+  --ng-status-tech-bg: #fff1f2;
+  --ng-status-tech-border: #fecdd3;
+}
+
+[data-admin-theme='light'] {
+  --ng-admin-sidebar: #ffffff;
+  --ng-admin-bg: #f4f9ff;
+  --ng-admin-card: #ffffff;
+  --ng-admin-elevated: #edf6ff;
+  --ng-admin-text: #0f172a;
+  --ng-admin-text-secondary: #334155;
+  --ng-admin-text-muted: #475569;
+  --ng-admin-border: #cfe0f2;
+  --ng-admin-hover: #e2f0fe;
+}
