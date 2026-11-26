@@ -1,14 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { motion } from 'framer-motion';
-import {
-  LockKey,
-  Pause,
-  Play,
-  Pulse,
-  ShieldCheck,
-  Terminal,
-  WarningCircle,
-} from '@phosphor-icons/react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useI18n } from '../../i18n/I18nProvider';
 import {
@@ -19,20 +9,15 @@ import {
   type WindowCounts,
 } from '../../modules/ai/windowModel';
 import { CornerFrame } from '../common/CornerFrame';
-import { AnimatedTabPill, useEffectiveReducedMotion } from '../common/MotionPrimitives';
-import { StatusBadge } from '../common/StatusBadge';
-import {
-  AsciiCoreTorus,
-  AsciiWindowCorrelationBackdrop,
-  formatAsciiBar,
-} from './AsciiArtPrimitives';
+import { useEffectiveReducedMotion } from '../common/MotionPrimitives';
+import { formatAsciiBar } from './AsciiArtPrimitives';
 
 const FEATURE_LABELS_VI: Record<FeatureKey, string> = {
-  logRequests: 'Log lưu lượng yêu cầu',
-  rejectionRatio: 'Tỷ lệ bị từ chối',
-  gatewayErrorRatio: 'Tỷ lệ lỗi cổng',
-  deviceRepeatRatio: 'Tỷ lệ lặp thiết bị',
-  logCheckouts: 'Log số điểm checkout',
+  logRequests: 'Log luu luong yeu cau',
+  rejectionRatio: 'Ty le bi tu choi',
+  gatewayErrorRatio: 'Ty le loi cong',
+  deviceRepeatRatio: 'Ty le lap thiet bi',
+  logCheckouts: 'Log so diem checkout',
 };
 
 const FEATURE_LABELS_EN: Record<FeatureKey, string> = {
@@ -42,6 +27,15 @@ const FEATURE_LABELS_EN: Record<FeatureKey, string> = {
   deviceRepeatRatio: 'Device Repeat Ratio',
   logCheckouts: 'Log Checkout Endpoints',
 };
+
+function fitCell(text: string, width: number, align: 'left' | 'right' = 'left'): string {
+  const chars = Array.from(text);
+  if (chars.length > width) {
+    return `${chars.slice(0, Math.max(0, width - 1)).join('')}.`;
+  }
+  const pad = ' '.repeat(width - chars.length);
+  return align === 'right' ? `${pad}${text}` : `${text}${pad}`;
+}
 
 interface MatchedStreamEvent {
   seq: number;
@@ -85,15 +79,15 @@ function buildMatchedEvent(
   const signalText =
     routedClass === 'review'
       ? locale === 'vi'
-        ? 'Khớp lặp thiết bị + cụm từ chối'
-        : 'Matched device repeat + decline cluster'
+        ? 'Khop lap thiet bi + cum tu choi'
+        : 'Device repeat + decline cluster'
       : routedClass === 'technical'
         ? locale === 'vi'
-          ? 'Khớp xung lỗi 5xx cổng thanh toán'
-          : 'Matched PSP 5xx error spike'
+          ? 'Khop xung loi 5xx cong PSP'
+          : 'PSP gateway 5xx error spike'
         : locale === 'vi'
-          ? 'Khớp lưu lượng P-256 ổn định'
-          : 'Matched healthy P-256 checkout velocity';
+          ? 'Khop luu luong P-256 on dinh'
+          : 'Healthy P-256 checkout stream';
 
   return {
     seq,
@@ -101,11 +95,32 @@ function buildMatchedEvent(
     deviceTag: `dev#${String(devNum).padStart(2, '0')}`,
     checkoutTag: `chk#${String(chkNum).padStart(2, '0')}`,
     sigStatus: sigOk ? 'P-256 OK' : 'UNSIGNED',
-    asciiSig: sigOk ? '[P256:▓▓▓✓]' : '[P256:░░░-]',
+    asciiSig: sigOk ? '[P256:OK ]' : '[UNSIGNED]',
     signalText,
     routedClass,
     scorePct: Math.round(probs[routedClass] * 1000) / 10,
   };
+}
+
+function makePipeSegment(
+  len: number,
+  phase: number,
+  active: boolean,
+  winner: boolean,
+  offset = 0,
+): string {
+  const rail = winner ? '=' : '-';
+  if (!active) return '.'.repeat(len);
+  const chars = Array.from(rail.repeat(len));
+  const pos = (phase + offset) % Math.max(1, len);
+  chars[pos] = winner ? '@' : '*';
+  return chars.join('');
+}
+
+const ORBIT_GLYPHS = ['.', ':', '+', '*', 'o', '#', '*'];
+
+function makeOrbitEdge(phase: number, offset: number): string {
+  return ORBIT_GLYPHS[(phase + offset) % ORBIT_GLYPHS.length];
 }
 
 export function AiWindowInspector() {
@@ -123,18 +138,26 @@ export function AiWindowInspector() {
   );
   const [isStreaming, setIsStreaming] = useState(true);
   const [tick, setTick] = useState(4);
+  const [streamPhase, setStreamPhase] = useState(0);
 
   const prediction = useMemo(() => evaluateWindow(counts), [counts]);
   const featureNames = locale === 'vi' ? FEATURE_LABELS_VI : FEATURE_LABELS_EN;
   const isLight = adminTheme === 'light';
+  const flowActive = isStreaming && !reduce && !prediction.isEmpty;
 
   useEffect(() => {
-    if (!isStreaming || reduce || prediction.isEmpty) return;
-    const timer = window.setInterval(() => {
+    if (!flowActive) return;
+    const fast = window.setInterval(() => {
+      setStreamPhase((prev) => (prev + 1) % 64);
+    }, 180);
+    const slow = window.setInterval(() => {
       setTick((prev) => prev + 1);
     }, 1350);
-    return () => window.clearInterval(timer);
-  }, [isStreaming, reduce, prediction.isEmpty]);
+    return () => {
+      window.clearInterval(fast);
+      window.clearInterval(slow);
+    };
+  }, [flowActive]);
 
   const matchedFeed = useMemo(() => {
     if (prediction.isEmpty) return [];
@@ -184,79 +207,195 @@ export function AiWindowInspector() {
     { key: 'signedOrders', label: inspector.fields.signedOrders, min: 0, max: counts.requests },
   ];
 
-  const skyStroke = isLight ? '#0284C7' : '#38BDF8';
-  const skyBright = isLight ? '#0EA5E9' : '#7DD3FC';
-  const mutedLine = isLight ? '#CBD5E1' : '#24364E';
-  const nodeFill = isLight ? 'rgba(255, 255, 255, 0.96)' : 'rgba(13, 22, 36, 0.94)';
-  const nodeStroke = isLight ? '#93B8DC' : '#2B4260';
-  const textMain = isLight ? '#0F172A' : '#F8FAFC';
-  const textSub = isLight ? '#475569' : '#94A3B8';
+  // Semantic dual-theme ANSI palette classes
+  const toneBorder = 'text-[var(--ng-text-muted)]';
+  const tonePrimary = 'text-[var(--ng-text-primary)]';
+  const toneSky = isLight ? 'text-[#0284C7]' : 'text-[#38BDF8]';
+  const toneEmerald = isLight ? 'text-emerald-700' : 'text-emerald-400';
+  const toneAmber = isLight ? 'text-amber-700' : 'text-amber-300';
+  const toneRose = isLight ? 'text-rose-700' : 'text-rose-400';
 
-  const laneConfigs = [
-    {
-      cls: 'normal' as const,
-      y: 44,
-      color: '#10B981',
-      pct: Math.round(prediction.probabilities.normal * 1000) / 10,
-    },
-    {
-      cls: 'review' as const,
-      y: 124,
-      color: skyStroke,
-      pct: Math.round(prediction.probabilities.review * 1000) / 10,
-    },
-    {
-      cls: 'technical' as const,
-      y: 204,
-      color: '#F43F5E',
-      pct: Math.round(prediction.probabilities.technical * 1000) / 10,
-    },
-  ];
+  const classTone = (cls: 'normal' | 'review' | 'technical' | null) => {
+    if (cls === 'normal') return toneEmerald;
+    if (cls === 'review') return toneSky;
+    if (cls === 'technical') return toneRose;
+    return toneBorder;
+  };
 
+  // Ratios for ingress cards
   const signedRatio = counts.requests > 0 ? counts.signedOrders / counts.requests : 0;
   const devRejRatio = counts.requests > 0 ? counts.rejected / counts.requests : 0;
   const errRatio = counts.requests > 0 ? counts.gatewayErrors / counts.requests : 0;
 
-  const ingressConfigs = [
-    {
-      y: 44,
-      title: 'NoosID P-256',
-      metric: `${counts.signedOrders}/${counts.requests} signed`,
-      asciiGauge: formatAsciiBar(signedRatio, 8),
-      color: skyStroke,
-    },
-    {
-      y: 124,
-      title: locale === 'vi' ? 'Thiết bị & Checkout' : 'Device & Checkout',
-      metric: `${counts.distinctDevices} dev · ${counts.rejected} decl`,
-      asciiGauge: formatAsciiBar(devRejRatio, 8),
-      color: '#F59E0B',
-    },
-    {
-      y: 204,
-      title: locale === 'vi' ? 'Cổng thanh toán' : 'PSP Gateway',
-      metric: `${counts.gatewayErrors} 5xx err`,
-      asciiGauge: formatAsciiBar(errRatio, 8),
-      color: '#F43F5E',
-    },
+  const pNormal = prediction.isEmpty ? 0 : Math.round(prediction.probabilities.normal * 1000) / 10;
+  const pReview = prediction.isEmpty ? 0 : Math.round(prediction.probabilities.review * 1000) / 10;
+  const pTech = prediction.isEmpty ? 0 : Math.round(prediction.probabilities.technical * 1000) / 10;
+
+  // Build 15 aligned horizontal rows for the Desktop Pure-ASCII Flow Diagram
+  const L_TOP_PIPE = `${makePipeSegment(8, streamPhase, flowActive, counts.signedOrders > 0, 0)}-+  `;
+  const L_MID_PIPE = `${makePipeSegment(9, streamPhase, flowActive, counts.requests > 0, 2)}>  `;
+  const L_BOT_PIPE = `${makePipeSegment(8, streamPhase, flowActive, counts.gatewayErrors > 0, 4)}-+  `;
+
+  const winN = prediction.predictedClass === 'normal';
+  const winR = prediction.predictedClass === 'review';
+  const winT = prediction.predictedClass === 'technical';
+
+  const R_TOP_PIPE = `  +-${makePipeSegment(7, streamPhase, flowActive, winN, 1)}>`;
+  const R_MID_PIPE = `  --${makePipeSegment(7, streamPhase, flowActive, winR, 3)}>`;
+  const R_BOT_PIPE = `  +-${makePipeSegment(7, streamPhase, flowActive, winT, 5)}>`;
+
+  const makeBox = (
+    title: string,
+    line2: string,
+    ratio: number,
+    pctLabel: string,
+    isDouble: boolean,
+  ): [string, string, string, string, string] => {
+    const h = isDouble ? '=' : '-';
+    const v = isDouble ? '#' : '|';
+    const edge = `+${h.repeat(24)}+`;
+    const r1 = `${v} ${fitCell(title, 22)} ${v}`;
+    const r2 = `${v} ${fitCell(line2, 22)} ${v}`;
+    const bar = `[${formatAsciiBar(ratio, 10)}] ${fitCell(pctLabel, 8, 'right')}`;
+    const r3 = `${v} ${fitCell(bar, 22)} ${v}`;
+    return [edge, r1, r2, r3, edge];
+  };
+
+  const bIn1 = makeBox(
+    '* NoosID P-256',
+    `${counts.signedOrders}/${counts.requests} signed`,
+    signedRatio,
+    `${Math.round(signedRatio * 100)}%`,
+    false,
+  );
+  const bIn2 = makeBox(
+    '* Device & Checkout',
+    `${counts.distinctDevices} dev / ${counts.rejected} decl`,
+    devRejRatio,
+    `${Math.round(devRejRatio * 100)}%`,
+    false,
+  );
+  const bIn3 = makeBox(
+    '* PSP Gateway 5xx',
+    `${counts.gatewayErrors} 5xx err`,
+    errRatio,
+    `${Math.round(errRatio * 100)}%`,
+    false,
+  );
+
+  const bOut1 = makeBox(
+    `${winN ? '@' : '.'} NORMAL`,
+    winN ? '>> TOP MATCH CLASS' : 'baseline pattern',
+    pNormal / 100,
+    `${pNormal.toFixed(1)}%`,
+    winN,
+  );
+  const bOut2 = makeBox(
+    `${winR ? '@' : '.'} REVIEW`,
+    winR ? '>> TOP MATCH CLASS' : 'velocity review',
+    pReview / 100,
+    `${pReview.toFixed(1)}%`,
+    winR,
+  );
+  const bOut3 = makeBox(
+    `${winT ? '@' : '.'} TECHNICAL`,
+    winT ? '>> TOP MATCH CLASS' : 'upstream 5xx fault',
+    pTech / 100,
+    `${pTech.toFixed(1)}%`,
+    winT,
+  );
+
+  const orbitRing = (rowIdx: number, innerText: string, border = false) => {
+    const gL = makeOrbitEdge(streamPhase, rowIdx);
+    const gR = makeOrbitEdge(streamPhase, rowIdx + 3);
+    if (border) {
+      return ` ${gL} +====================+ ${gR} `;
+    }
+    return ` ${gL} |${fitCell(innerText, 20)}| ${gR} `;
+  };
+
+  const coreLockText = prediction.isEmpty
+    ? '   EMPTY WINDOW     '
+    : prediction.isSmallSample
+      ? ' LOCK < 5 SIGNED!   '
+      : '   SOFTMAX T=1.25   ';
+
+  const coreCenter: string[] = [
+    '          . . .             ',
+    '     . : + * # * + : .      ',
+    orbitRing(2, '', true),
+    orbitRing(3, ' :: MATCHING CORE ::'),
+    orbitRing(4, '    ng-window-v1    '),
+    orbitRing(5, `  ${fitCell(`${counts.requests} req | 5m win`, 17)} `),
+    orbitRing(6, coreLockText),
+    orbitRing(
+      7,
+      ` rep:${Math.round(prediction.features.deviceRepeatRatio * 100)}% rej:${Math.round(prediction.features.rejectionRatio * 100)}%`,
+    ),
+    orbitRing(8, ` err:${Math.round(prediction.features.gatewayErrorRatio * 100)}% chk:${counts.checkoutEndpoints}`),
+    orbitRing(9, '', true),
+    '     \' : + * # * + : \'      ',
+    '          \' \' \'             ',
   ];
 
-  const flowActive = isStreaming && !reduce && !prediction.isEmpty;
-  const headEvent = matchedFeed[0];
+  // Center spans rows 2..13, rows 0, 1, 14 padded blanks (28 cols)
+  const BLANK_CENTER = ' '.repeat(28);
+  const BLANK_PIPE = ' '.repeat(12);
+
+  const flowRows = Array.from({ length: 15 }, (_, r) => {
+    const leftBox = r < 5 ? bIn1[r] : r < 10 ? bIn2[r - 5] : bIn3[r - 10];
+    const leftTone = r < 5 ? toneSky : r < 10 ? toneAmber : toneRose;
+
+    const rightBox = r < 5 ? bOut1[r] : r < 10 ? bOut2[r - 5] : bOut3[r - 10];
+    const rightTone =
+      r < 5
+        ? winN
+          ? toneEmerald
+          : toneBorder
+        : r < 10
+          ? winR
+            ? toneSky
+            : toneBorder
+          : winT
+            ? toneRose
+            : toneBorder;
+
+    let leftPipe = BLANK_PIPE;
+    if (r === 2) leftPipe = L_TOP_PIPE;
+    else if (r === 3 || r === 4) leftPipe = '         |  ';
+    else if (r === 5) leftPipe = '         +->';
+    else if (r === 7) leftPipe = L_MID_PIPE;
+    else if (r === 9) leftPipe = '         +->';
+    else if (r === 10 || r === 11) leftPipe = '         |  ';
+    else if (r === 12) leftPipe = L_BOT_PIPE;
+
+    let rightPipe = BLANK_PIPE;
+    if (r === 2) rightPipe = R_TOP_PIPE;
+    else if (r === 3 || r === 4) rightPipe = '  |         ';
+    else if (r === 5) rightPipe = '+--+        ';
+    else if (r === 7) rightPipe = R_MID_PIPE;
+    else if (r === 9) rightPipe = '+--+        ';
+    else if (r === 10 || r === 11) rightPipe = '  |         ';
+    else if (r === 12) rightPipe = R_BOT_PIPE;
+
+    const center = r >= 1 && r <= 12 ? coreCenter[r - 1] : BLANK_CENTER;
+
+    return { r, leftBox, leftTone, leftPipe, center, rightPipe, rightBox, rightTone };
+  });
+
+  const statusTag = prediction.predictedClass
+    ? t.common.statuses[prediction.predictedClass].toUpperCase()
+    : 'EMPTY';
 
   return (
-    <CornerFrame className="p-4 sm:p-6">
-      {/* Header + Illustrative Data Tag + Play/Pause Stream Button */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ng-border-subtle)] pb-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex h-2.5 w-2.5 items-center justify-center rounded-full bg-emerald-400">
-            {flowActive && (
-              <span className="h-2.5 w-2.5 animate-ping rounded-full bg-emerald-400 opacity-75" />
-            )}
+    <CornerFrame className="p-4 sm:p-6 font-mono-tabular">
+      {/* PURE ASCII TOP COMMAND BAR */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dashed border-[var(--ng-border-subtle)] pb-3.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`font-bold ${flowActive ? toneEmerald : toneAmber}`}>
+            {flowActive ? '[* LIVE]' : '[|| PAUSED]'}
           </span>
-          <span className="font-mono-tabular text-xs font-semibold text-[var(--ng-accent-text)]">
-            {inspector.modelVersionTag}
-          </span>
+          <span className={`font-semibold ${toneSky}`}>{inspector.modelVersionTag}</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -264,353 +403,184 @@ export function AiWindowInspector() {
             type="button"
             onClick={() => setIsStreaming((prev) => !prev)}
             disabled={reduce || prediction.isEmpty}
-            className="cf-keycap inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11px] font-semibold"
+            className={`min-h-[36px] cursor-pointer border px-3 py-1 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              flowActive
+                ? 'border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)] text-[var(--ng-accent-text)] hover:bg-[var(--ng-bg-elevated)]'
+                : 'border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] text-[var(--ng-text-primary)] hover:border-[var(--ng-accent)]'
+            }`}
           >
-            {flowActive ? (
-              <>
-                <Pause size={13} weight="bold" aria-hidden="true" />
-                <span>{locale === 'vi' ? 'Đang chạy luồng' : 'Streaming'}</span>
-              </>
-            ) : (
-              <>
-                <Play size={13} weight="bold" aria-hidden="true" />
-                <span>{locale === 'vi' ? 'Chạy mô phỏng' : 'Resume Stream'}</span>
-              </>
-            )}
+            {flowActive
+              ? locale === 'vi'
+                ? '[ || TAM DUNG LUONG ]'
+                : '[ || PAUSE STREAM ]'
+              : locale === 'vi'
+                ? '[ |> CHAY LUONG ]'
+                : '[ |> RESUME STREAM ]'}
           </button>
-          <StatusBadge variant="DEMO" customLabel={aiSection.illustrativeBadge} />
+          <span className="border border-dashed border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ng-text-muted)]">
+            [DEMO :: {aiSection.illustrativeBadge}]
+          </span>
         </div>
       </div>
 
-      {/* HYBRID ASCII + VECTOR LIVE TRANSACTION FLOW & MATCHING STAGE */}
-      <div className="bg-dot-grid relative mt-4 overflow-hidden rounded-2xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 sm:p-5">
-        <AsciiWindowCorrelationBackdrop
-          active={flowActive}
-          predictedClass={prediction.predictedClass}
-        />
-
-        <div className="relative z-10 mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Pulse
-              size={16}
-              weight="bold"
-              className="text-[var(--ng-accent-text)]"
-              aria-hidden="true"
-            />
-            <span className="font-display text-xs font-bold uppercase tracking-[0.06em] text-[var(--ng-text-primary)]">
-              {locale === 'vi'
-                ? 'Luồng Đối khớp Giao dịch & Cửa sổ Trượt ng-window-v1'
-                : 'Live Transaction Correlation & Sliding-Window Matching'}
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1.5 font-mono-tabular text-[10px]">
-            <span className="cf-pill rounded-full px-2.5 py-0.5 font-semibold">
-              rep {(prediction.features.deviceRepeatRatio * 100).toFixed(0)}%
-            </span>
-            <span className="cf-pill rounded-full px-2.5 py-0.5 font-semibold">
-              rej {(prediction.features.rejectionRatio * 100).toFixed(0)}%
-            </span>
-            <span className="cf-pill rounded-full px-2.5 py-0.5 font-semibold">
-              err {(prediction.features.gatewayErrorRatio * 100).toFixed(0)}%
-            </span>
-          </div>
+      {/* PURE ASCII TERMINAL STAGE */}
+      <div className="mt-4 overflow-hidden border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] p-3.5 sm:p-4">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[var(--ng-border-subtle)] pb-2 text-[11px]">
+          <span className={`font-bold ${tonePrimary}`}>
+            +==[ {locale === 'vi' ? 'LUONG DOI KHOP ASCII' : 'ASCII CORRELATION ENGINE'} :: NG-WINDOW-V1 ]==+
+          </span>
+          <span className={toneSky}>
+            rep:{Math.round(prediction.features.deviceRepeatRatio * 100)}% | rej:
+            {Math.round(prediction.features.rejectionRatio * 100)}% | err:
+            {Math.round(prediction.features.gatewayErrorRatio * 100)}%
+          </span>
         </div>
 
-        {/* SVG Conduits + Rotating Centered ASCII Torus Overlay */}
-        <div className="relative z-10">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 hidden items-center justify-center md:flex"
-          >
-            <AsciiCoreTorus active={flowActive} />
-          </div>
-
-          <svg
-            viewBox="0 0 880 248"
-            className="relative z-10 h-auto w-full"
-            role="img"
+        {/* DESKTOP / TABLET: 100% Pure 104-Col ASCII Flow Schematic */}
+        <div className="hidden overflow-x-auto py-1 md:block">
+          <pre
+            className="ng-ascii-art mx-auto w-fit text-[10px] leading-[1.24] lg:text-[11px]"
             aria-label={
               locale === 'vi'
-                ? 'Sơ đồ luồng đối khớp giao dịch trực tiếp với lõi ASCII'
-                : 'Live transaction stream and correlation pipeline with ASCII core'
+                ? 'So do ASCII luong doi khop giao dich va cua so truot ng-window-v1'
+                : 'ASCII sliding-window transaction correlation schematic'
             }
           >
-            {/* Ingress Bezier Flows */}
-            {ingressConfigs.map((src, idx) => {
-              const pathD = `M 220 ${src.y} C 292 ${src.y}, 320 124, 376 124`;
-              return (
-                <g key={src.title}>
-                  <path d={pathD} fill="none" stroke={mutedLine} strokeWidth="2.2" />
-                  {flowActive && (
-                    <>
-                      <path
-                        d={pathD}
-                        fill="none"
-                        stroke={src.color}
-                        strokeOpacity="0.82"
-                        strokeWidth="2.4"
-                        strokeLinecap="round"
-                        className="ng-flow-stream"
-                        style={{ animationDelay: `${idx * 0.25}s` }}
-                      />
-                      <path
-                        d={pathD}
-                        fill="none"
-                        stroke={src.color}
-                        strokeWidth="4.2"
-                        strokeLinecap="round"
-                        className="ng-packet-orb"
-                        style={{ animationDelay: `${idx * 0.45}s` }}
-                      />
-                    </>
-                  )}
-                  <rect
-                    x="10"
-                    y={src.y - 29}
-                    width="210"
-                    height="58"
-                    rx="12"
-                    fill={nodeFill}
-                    stroke={nodeStroke}
-                    strokeWidth="1.2"
-                  />
-                  <circle cx="26" cy={src.y - 11} r="4" fill={src.color} />
-                  <text
-                    x="36"
-                    y={src.y - 8}
-                    fill={textMain}
-                    fontSize="11"
-                    fontWeight="700"
-                    fontFamily="Inter, sans-serif"
-                  >
-                    {src.title}
-                  </text>
-                  <text
-                    x="24"
-                    y={src.y + 8}
-                    fill={textSub}
-                    fontSize="9.8"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    {src.metric}
-                  </text>
-                  <text
-                    x="24"
-                    y={src.y + 22}
-                    fill={src.color}
-                    fontSize="8.8"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    [{src.asciiGauge}]
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* Output Bezier Lanes Weighted by Softmax Probability */}
-            {laneConfigs.map((lane, idx) => {
-              const isWinner = prediction.predictedClass === lane.cls;
-              const pathD = `M 504 124 C 562 124, 592 ${lane.y}, 660 ${lane.y}`;
-              const dynamicWidth = 1.6 + (lane.pct / 100) * 3.4;
-              const asciiBar = formatAsciiBar(prediction.isEmpty ? 0 : lane.pct / 100, 10);
-              return (
-                <g key={lane.cls}>
-                  <path d={pathD} fill="none" stroke={mutedLine} strokeWidth="2.2" />
-                  {!prediction.isEmpty && (
-                    <>
-                      <path
-                        d={pathD}
-                        fill="none"
-                        stroke={lane.color}
-                        strokeOpacity={isWinner ? 0.95 : 0.4}
-                        strokeWidth={dynamicWidth}
-                        strokeLinecap="round"
-                        className={flowActive ? 'ng-flow-stream' : undefined}
-                      />
-                      {flowActive && isWinner && (
-                        <path
-                          d={pathD}
-                          fill="none"
-                          stroke={lane.color}
-                          strokeWidth="5"
-                          strokeLinecap="round"
-                          className="ng-packet-orb"
-                          style={{ animationDelay: `${idx * 0.35}s` }}
-                        />
-                      )}
-                    </>
-                  )}
-                  <rect
-                    x="660"
-                    y={lane.y - 29}
-                    width="210"
-                    height="58"
-                    rx="12"
-                    fill={nodeFill}
-                    stroke={isWinner ? lane.color : nodeStroke}
-                    strokeWidth={isWinner ? 2.2 : 1.1}
-                  />
-                  <circle cx="677" cy={lane.y - 10} r="4.5" fill={lane.color} />
-                  <text
-                    x="689"
-                    y={lane.y - 7}
-                    fill={textMain}
-                    fontSize="11"
-                    fontWeight="700"
-                    fontFamily="Inter, sans-serif"
-                  >
-                    {t.common.statuses[lane.cls]}
-                  </text>
-                  <text
-                    x="854"
-                    y={lane.y - 7}
-                    textAnchor="end"
-                    fill={isWinner ? lane.color : textSub}
-                    fontSize="10.5"
-                    fontWeight="700"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    {prediction.isEmpty ? '0.0%' : `${lane.pct.toFixed(1)}%`}
-                  </text>
-                  <text
-                    x="677"
-                    y={lane.y + 15}
-                    fill={isWinner ? lane.color : textSub}
-                    fontSize="9.2"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    [{asciiBar}]
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* Center Matching Engine Core */}
-            <g transform="translate(440, 124)">
-              <circle
-                r="76"
-                fill="none"
-                stroke={skyStroke}
-                strokeOpacity="0.32"
-                strokeWidth="1.2"
-                strokeDasharray="4 6"
-                className={flowActive ? 'ng-pulse-subtle' : undefined}
-              />
-              <circle r="63" fill={nodeFill} stroke={skyStroke} strokeWidth="2.4" />
-              <text
-                x="0"
-                y="-19"
-                textAnchor="middle"
-                fill={skyBright}
-                fontSize="8.8"
-                fontWeight="700"
-                fontFamily="JetBrains Mono, monospace"
-              >
-                :: MATCHING CORE ::
-              </text>
-              <text
-                x="0"
-                y="0"
-                textAnchor="middle"
-                fill={textMain}
-                fontSize="12.5"
-                fontWeight="800"
-                fontFamily="Inter, sans-serif"
-              >
-                ng-window-v1
-              </text>
-              <text
-                x="0"
-                y="17"
-                textAnchor="middle"
-                fill={textSub}
-                fontSize="9.5"
-                fontFamily="JetBrains Mono, monospace"
-              >
-                {prediction.isEmpty ? 'EMPTY WINDOW' : `${counts.requests} req · 5m slice`}
-              </text>
-              <text
-                x="0"
-                y="33"
-                textAnchor="middle"
-                fill={prediction.isSmallSample ? '#F59E0B' : skyStroke}
-                fontSize="8.8"
-                fontWeight="700"
-                fontFamily="JetBrains Mono, monospace"
-              >
-                {prediction.isSmallSample ? 'LOCK < 5 SIGNED' : 'SOFTMAX T=1.25'}
-              </text>
-            </g>
-          </svg>
+            {flowRows.map((row) => (
+              <div key={row.r}>
+                <span className={row.leftTone}>{row.leftBox}</span>
+                <span className={flowActive ? toneSky : toneBorder}>{row.leftPipe}</span>
+                <span
+                  className={`font-bold ${
+                    prediction.isSmallSample && row.r === 7 ? toneAmber : toneSky
+                  }`}
+                >
+                  {row.center}
+                </span>
+                <span className={flowActive ? classTone(prediction.predictedClass) : toneBorder}>
+                  {row.rightPipe}
+                </span>
+                <span className={row.rightTone}>{row.rightBox}</span>
+              </div>
+            ))}
+          </pre>
         </div>
 
-        {/* Live ASCII Correlation Tape */}
-        {headEvent && (
-          <div
-            aria-hidden="true"
-            className="relative z-10 mt-3 overflow-hidden rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)]/92 px-3.5 py-2 font-mono-tabular text-[10.5px]"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate font-bold text-[var(--ng-accent-text)]">
-                [ASCII STREAM] {headEvent.txCode} ─► {headEvent.deviceTag}↔{headEvent.checkoutTag}{' '}
-                ─► {headEvent.asciiSig} ─► ROUTE[{formatAsciiBar(headEvent.scorePct / 100, 8)}{' '}
-                {headEvent.routedClass.toUpperCase()} {headEvent.scorePct}%]
+        {/* MOBILE (375px): Compact Vertical Pure-ASCII Schematic (Zero Overflow) */}
+        <div className="overflow-x-auto md:hidden">
+          <pre className="ng-ascii-art text-[9.5px] leading-[1.28] text-[var(--ng-text-secondary)]">
+            <div>
+              <span className={toneBorder}>+-------[ INGRESS TELEMETRY ]--------+</span>
+            </div>
+            <div>
+              <span className={toneSky}>
+                | P-256  : {fitCell(`${counts.signedOrders}/${counts.requests}`, 8)} [{formatAsciiBar(signedRatio, 8)}] |
               </span>
-              <span className="shrink-0 whitespace-nowrap text-[var(--ng-text-muted)]">
-                WIN_5M // SYNC
+            </div>
+            <div>
+              <span className={toneAmber}>
+                | DEV/CHK: {fitCell(`${counts.distinctDevices}d/${counts.rejected}r`, 8)} [{formatAsciiBar(devRejRatio, 8)}] |
               </span>
+            </div>
+            <div>
+              <span className={toneRose}>
+                | PSP_5XX: {fitCell(`${counts.gatewayErrors} err`, 8)} [{formatAsciiBar(errRatio, 8)}] |
+              </span>
+            </div>
+            <div>
+              <span className={toneSky}>
+                {'         ||     '}
+                {flowActive ? `[${ORBIT_GLYPHS[streamPhase % ORBIT_GLYPHS.length]}]` : '[.]'}
+                {'     ||'}
+              </span>
+            </div>
+            <div>
+              <span className={toneSky}>{'+==[ MATCHING CORE : ng-window-v1 ]==+'}</span>
+            </div>
+            <div>
+              <span className={tonePrimary}>
+                | {fitCell(`${counts.requests} req · 5m · T=1.25`, 34)} |
+              </span>
+            </div>
+            <div>
+              <span className={toneSky}>
+                {'         ||     '}
+                {flowActive ? `[${ORBIT_GLYPHS[(streamPhase + 2) % ORBIT_GLYPHS.length]}]` : '[.]'}
+                {'     ||'}
+              </span>
+            </div>
+            <div>
+              <span className={classTone(prediction.predictedClass)}>
+                | WIN &gt;&gt; {fitCell(statusTag, 11)} [{formatAsciiBar(Math.max(pNormal, pReview, pTech) / 100, 8)}] {Math.max(pNormal, pReview, pTech).toFixed(1)}%
+              </span>
+            </div>
+            <div>
+              <span className={toneBorder}>+------------------------------------+</span>
+            </div>
+          </pre>
+        </div>
+
+        {/* PURE ASCII LIVE MATCHED TRANSACTION TABLE */}
+        {matchedFeed.length > 0 && (
+          <div className="mt-4 border-t border-dashed border-[var(--ng-border-subtle)] pt-3">
+            <div className="hidden overflow-x-auto md:block">
+              <pre className="ng-ascii-art text-[10.5px] leading-[1.35]">
+                <div className={toneBorder}>
+                  +---------+-----------------+------------+----------------------------------+------------------+
+                </div>
+                <div className={tonePrimary}>
+                  | TX_ID   | DEVICE &lt;-&gt; CHK  | SIGNATURE  | MATCHED_CORRELATION_SIGNAL       | TRIAGE_ROUTE     |
+                </div>
+                <div className={toneBorder}>
+                  +---------+-----------------+------------+----------------------------------+------------------+
+                </div>
+                {matchedFeed.map((ev, idx) => {
+                  const rowColor =
+                    idx === 0 ? classTone(ev.routedClass) : 'text-[var(--ng-text-secondary)]';
+                  const prefix = idx === 0 ? '>' : '|';
+                  return (
+                    <div key={`${ev.txCode}-${ev.seq}`} className={rowColor}>
+                      {prefix} {fitCell(ev.txCode, 7)} | {fitCell(`${ev.deviceTag}<->${ev.checkoutTag}`, 15)} |{' '}
+                      {fitCell(ev.asciiSig, 10)} | {fitCell(ev.signalText, 32)} |{' '}
+                      {fitCell(`${ev.routedClass.toUpperCase()} ${ev.scorePct}%`, 16)} |
+                    </div>
+                  );
+                })}
+                <div className={toneBorder}>
+                  +---------+-----------------+------------+----------------------------------+------------------+
+                </div>
+              </pre>
+            </div>
+
+            {/* Mobile Compact ASCII Ledger (<= 40 cols safe for 375px) */}
+            <div className="overflow-hidden md:hidden">
+              <pre className="ng-ascii-art text-[9.5px] leading-[1.35]">
+                <div className={toneBorder}>+--[ LIVE MATCH LEDGER ]---------------+</div>
+                {matchedFeed.map((ev, idx) => (
+                  <div
+                    key={`${ev.txCode}-${ev.seq}`}
+                    className={idx === 0 ? classTone(ev.routedClass) : 'text-[var(--ng-text-muted)]'}
+                  >
+                    {idx === 0 ? '>' : '|'} {ev.txCode} {ev.deviceTag.replace('dev#', 'd')}/
+                    {ev.checkoutTag.replace('chk#', 'c')}{' '}
+                    {ev.sigStatus === 'P-256 OK' ? '[OK]' : '[--]'} =&gt;{' '}
+                    {fitCell(ev.routedClass.toUpperCase(), 6)} {ev.scorePct}%
+                  </div>
+                ))}
+                <div className={toneBorder}>+--------------------------------------+</div>
+              </pre>
             </div>
           </div>
         )}
-
-        {/* Rolling Live Matched Transaction Feed */}
-        {matchedFeed.length > 0 && (
-          <div className="relative z-10 mt-2.5 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-            {matchedFeed.map((ev, idx) => {
-              const topStripe =
-                ev.routedClass === 'normal'
-                  ? 'border-t-emerald-500'
-                  : ev.routedClass === 'review'
-                    ? 'border-t-[#0EA5E9]'
-                    : 'border-t-rose-500';
-              return (
-                <div
-                  key={`${ev.txCode}-${ev.seq}`}
-                  className={`rounded-xl border border-t-2 p-2.5 text-[11px] transition-colors ${topStripe} ${
-                    idx === 0
-                      ? 'border-[var(--ng-accent-border)] bg-[var(--ng-bg-surface)] shadow-sm'
-                      : 'border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)]/92'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="font-mono-tabular font-bold text-[var(--ng-text-primary)]">
-                      {ev.txCode}
-                    </span>
-                    <StatusBadge variant={ev.routedClass} />
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between gap-1 font-mono-tabular text-[10px]">
-                    <span className="text-[var(--ng-accent-text)]">
-                      {ev.deviceTag} ↔ {ev.checkoutTag}
-                    </span>
-                    <span className="text-[var(--ng-text-muted)]">{ev.asciiSig}</span>
-                  </div>
-                  <div className="mt-1 truncate text-[10.5px] text-[var(--ng-text-muted)]">
-                    {ev.signalText} ({ev.scorePct}%)
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
 
-      {/* Scenario Presets */}
+      {/* PURE ASCII SCENARIO PRESETS */}
       <div className="mt-5">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--ng-text-muted)]">
-          {inspector.presetsLabel}
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.06em] text-[var(--ng-text-muted)]">
+          :: {inspector.presetsLabel} ::
         </p>
-        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-          {inspector.presets.map((preset) => {
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          {inspector.presets.map((preset, idx) => {
             const selected = activePreset === preset.id;
             return (
               <button
@@ -618,28 +588,23 @@ export function AiWindowInspector() {
                 type="button"
                 onClick={() => applyPreset(preset.id)}
                 aria-pressed={selected}
-                className={`flex min-h-[44px] cursor-pointer flex-col items-start p-3 text-left ${
-                  selected ? 'cf-keycap-card-active text-[#061826]' : 'cf-keycap-card'
+                className={`flex min-h-[44px] min-w-0 cursor-pointer flex-col items-start border p-3 text-left transition-colors ${
+                  selected
+                    ? 'border-[var(--ng-accent)] bg-[var(--ng-bg-tint)]'
+                    : 'border-dashed border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] hover:border-[var(--ng-accent)]'
                 }`}
               >
-                {selected && (
-                  <AnimatedTabPill
-                    layoutId="ng-ai-preset-pill"
-                    className="rounded-xl bg-transparent"
-                  />
-                )}
                 <span
-                  className={`relative z-10 text-xs font-bold ${
-                    selected ? 'text-[#061826]' : 'text-[var(--ng-text-primary)]'
+                  className={`text-[10.5px] font-bold ${
+                    selected ? toneSky : 'text-[var(--ng-text-muted)]'
                   }`}
                 >
+                  {selected ? `[x] SCENARIO_0${idx + 1} :: ACTIVE` : `[ ] SCENARIO_0${idx + 1}`}
+                </span>
+                <span className="mt-1 text-xs font-bold text-[var(--ng-text-primary)]">
                   {preset.label}
                 </span>
-                <span
-                  className={`relative z-10 mt-1 text-[11px] leading-snug ${
-                    selected ? 'text-[#0C2E46]' : 'text-[var(--ng-text-muted)]'
-                  }`}
-                >
+                <span className="mt-1 text-[11px] leading-snug text-[var(--ng-text-muted)]">
                   {preset.caption}
                 </span>
               </button>
@@ -648,209 +613,186 @@ export function AiWindowInspector() {
         </div>
       </div>
 
-      {/* Controls & Output Split */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.15fr]">
-        {/* Custom Sky-Blue Range Sliders + Inline ASCII Meters */}
-        <div className="rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
-          <h3 className="font-display text-sm font-bold text-[var(--ng-text-primary)]">
-            {inspector.controlsTitle}
+      {/* PURE ASCII INPUT CONTROLS & INFERENCE OUTPUT */}
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        {/* Left: Pure ASCII Interactive Sliders ([████░░░░░░] + [-] / [+]) */}
+        <div className="min-w-0 border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
+          <h3 className="break-words border-b border-dashed border-[var(--ng-border-subtle)] pb-2 text-xs font-bold uppercase tracking-[0.04em] text-[var(--ng-text-primary)]">
+            +--[ {inspector.controlsTitle} ]--+
           </h3>
           <div className="mt-4 space-y-3.5">
             {controlItems.map((item) => {
               const safeMax = Math.max(item.min, item.max);
               const pctRatio =
                 safeMax === item.min ? 0 : (counts[item.key] - item.min) / (safeMax - item.min);
-              const pctString = `${Math.round(Math.max(0, Math.min(1, pctRatio)) * 100)}%`;
+              const asciiBarMobile = formatAsciiBar(pctRatio, 12);
+              const asciiBarDesktop = formatAsciiBar(pctRatio, 20);
 
               return (
-                <div key={item.key}>
+                <div key={item.key} className="min-w-0">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <label
                       htmlFor={`ng-win-${item.key}`}
-                      className="font-medium text-[var(--ng-text-secondary)]"
+                      className="min-w-0 font-medium text-[var(--ng-text-secondary)]"
                     >
                       {item.label}
                     </label>
-                    <span className="inline-flex items-center gap-2 font-mono-tabular font-semibold text-[var(--ng-accent-text)]">
-                      <span aria-hidden="true" className="hidden text-[10px] opacity-75 sm:inline">
-                        [{formatAsciiBar(pctRatio, 6)}]
-                      </span>
-                      <span>{counts[item.key]}</span>
+                    <span className={`shrink-0 font-bold ${toneSky}`}>
+                      {String(counts[item.key]).padStart(3, ' ')}
                     </span>
                   </div>
-                  <input
-                    id={`ng-win-${item.key}`}
-                    type="range"
-                    min={item.min}
-                    max={safeMax}
-                    value={counts[item.key]}
-                    onChange={(e) => updateField(item.key, Number(e.target.value))}
-                    style={{ '--slider-pct': pctString } as CSSProperties}
-                    className="ng-slider mt-2 cursor-pointer"
-                  />
+
+                  <div className="mt-1.5 flex min-w-0 items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => updateField(item.key, Math.max(item.min, counts[item.key] - 1))}
+                      disabled={counts[item.key] <= item.min}
+                      aria-label={`Decrease ${item.label}`}
+                      className="shrink-0 cursor-pointer border border-[var(--ng-border-strong)] bg-[var(--ng-bg-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--ng-text-primary)] hover:border-[var(--ng-accent)] disabled:opacity-40"
+                    >
+                      [-]
+                    </button>
+
+                    <div className="relative min-w-0 flex-1 overflow-hidden border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)] px-1.5 py-1 sm:px-2 focus-within:border-[var(--ng-accent)]">
+                      <span
+                        aria-hidden="true"
+                        className={`block truncate text-center text-[10px] font-bold tracking-[0.02em] sm:hidden ${toneSky}`}
+                      >
+                        [{asciiBarMobile}]
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`hidden truncate text-center text-[11px] font-bold tracking-[0.04em] sm:block ${toneSky}`}
+                      >
+                        [{asciiBarDesktop}]
+                      </span>
+                      <input
+                        id={`ng-win-${item.key}`}
+                        type="range"
+                        min={item.min}
+                        max={safeMax}
+                        value={counts[item.key]}
+                        onChange={(e) => updateField(item.key, Number(e.target.value))}
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => updateField(item.key, Math.min(safeMax, counts[item.key] + 1))}
+                      disabled={counts[item.key] >= safeMax}
+                      aria-label={`Increase ${item.label}`}
+                      className="shrink-0 cursor-pointer border border-[var(--ng-border-strong)] bg-[var(--ng-bg-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--ng-text-primary)] hover:border-[var(--ng-accent)] disabled:opacity-40"
+                    >
+                      [+]
+                    </button>
+                  </div>
                 </div>
               );
             })}
           </div>
         </div>
 
-        {/* Model Prediction + ASCII Telemetry Readout + Margin Explanation */}
-        <div className="cf-card flex flex-col justify-between rounded-xl p-4 sm:p-5">
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ng-border-subtle)] pb-3">
-              <h3 className="font-display text-sm font-bold text-[var(--ng-text-primary)]">
-                {inspector.outputTitle}
+        {/* Right: Pure ASCII Inference Output & Margin Contributions */}
+        <div className="flex min-w-0 flex-col justify-between border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 sm:p-5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[var(--ng-border-subtle)] pb-3">
+              <h3 className="break-words text-xs font-bold uppercase tracking-[0.04em] text-[var(--ng-text-primary)]">
+                +--[ {inspector.outputTitle} ]--+
               </h3>
-              {prediction.predictedClass ? (
-                <StatusBadge variant={prediction.predictedClass} />
-              ) : (
-                <StatusBadge variant="DEMO" customLabel="EMPTY" />
-              )}
+              <span
+                className={`border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] px-2.5 py-0.5 text-[11px] font-bold ${classTone(
+                  prediction.predictedClass,
+                )}`}
+              >
+                [STATUS :: {statusTag}]
+              </span>
             </div>
 
             {prediction.isEmpty ? (
-              <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-3.5 text-xs text-[var(--ng-text-secondary)]">
-                <WarningCircle
-                  size={18}
-                  className="shrink-0 text-[var(--ng-text-muted)]"
-                  aria-hidden="true"
-                />
-                <p>{inspector.emptyWarning}</p>
+              <div className="mt-4 border border-dashed border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] p-3.5 text-xs text-[var(--ng-text-secondary)]">
+                <span className={`font-bold ${toneAmber}`}>[! EMPTY_WINDOW]</span>{' '}
+                {inspector.emptyWarning}
               </div>
             ) : (
               <>
                 {prediction.isSmallSample && (
                   <div
-                    className={`mt-4 flex items-start gap-2.5 rounded-xl border p-3 text-xs ${
+                    className={`mt-4 border border-dashed p-3 text-xs ${
                       isLight
-                        ? 'border-amber-300 bg-amber-50 text-amber-900'
-                        : 'border-amber-400/40 bg-amber-500/12 text-amber-200'
+                        ? 'border-amber-500 bg-amber-50 text-amber-900'
+                        : 'border-amber-400/60 bg-amber-500/10 text-amber-200'
                     }`}
                   >
-                    <LockKey
-                      size={18}
-                      className={`shrink-0 ${isLight ? 'text-amber-700' : 'text-amber-300'}`}
-                      aria-hidden="true"
-                    />
-                    <p>{inspector.smallSampleLock}</p>
+                    <span className="font-bold">[# LOCK :: SIGNED &lt; 5]</span>{' '}
+                    {inspector.smallSampleLock}
                   </div>
                 )}
 
-                {/* Softmax Probability Bars */}
+                {/* Pure ASCII Softmax Histogram */}
                 <div className="mt-4">
-                  <p className="mb-2.5 text-xs font-semibold text-[var(--ng-text-secondary)]">
-                    {inspector.probabilitiesLabel}
+                  <p className="mb-2 text-xs font-bold text-[var(--ng-text-secondary)]">
+                    &gt; {inspector.probabilitiesLabel}
                   </p>
-                  <div className="space-y-2.5">
-                    {(['normal', 'review', 'technical'] as const).map((cls) => {
-                      const pct = Math.round(prediction.probabilities[cls] * 1000) / 10;
-                      const barColor =
-                        cls === 'normal'
-                          ? 'bg-emerald-500'
-                          : cls === 'review'
-                            ? 'bg-[#0EA5E9]'
-                            : 'bg-rose-500';
-
-                      return (
-                        <div key={cls}>
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium text-[var(--ng-text-secondary)]">
-                              {t.common.statuses[cls]}
-                            </span>
-                            <span className="font-mono-tabular font-semibold text-[var(--ng-text-primary)]">
-                              {pct.toFixed(1)}%
-                            </span>
+                  <div className="overflow-x-auto border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-3">
+                    <pre className="ng-ascii-art text-[10.5px] leading-[1.45] sm:text-[11px]">
+                      {(['normal', 'review', 'technical'] as const).map((cls) => {
+                        const pct = Math.round(prediction.probabilities[cls] * 1000) / 10;
+                        const isWinner = prediction.predictedClass === cls;
+                        const clsTextTone =
+                          cls === 'normal' ? toneEmerald : cls === 'review' ? toneSky : toneRose;
+                        return (
+                          <div key={cls} className={isWinner ? clsTextTone : 'text-[var(--ng-text-secondary)]'}>
+                            {fitCell(t.common.statuses[cls], 14)} [{formatAsciiBar(pct / 100, 18)}]{' '}
+                            {fitCell(`${pct.toFixed(1)}%`, 6, 'right')} {isWinner ? '<-- TOP' : ''}
                           </div>
-                          <div className="mt-1 h-2.5 overflow-hidden rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)]">
-                            <motion.div
-                              initial={false}
-                              animate={{ width: `${Math.min(100, pct)}%` }}
-                              transition={
-                                reduce
-                                  ? { duration: 0 }
-                                  : { type: 'spring', stiffness: 260, damping: 28 }
-                              }
-                              className={`h-full rounded-full ${barColor}`}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </pre>
                   </div>
                 </div>
 
-                {/* Compact ASCII Vector Telemetry Matrix */}
-                <div
-                  aria-hidden="true"
-                  className="mt-4 overflow-hidden rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-3 font-mono-tabular text-[10.5px]"
-                >
-                  <div className="mb-1.5 flex items-center gap-1.5 font-bold text-[var(--ng-accent-text)]">
-                    <Terminal size={13} aria-hidden="true" />
-                    <span>ASCII VECTOR READOUT (T = 1.25)</span>
-                  </div>
-                  <pre className="ng-ascii-art text-[10px] leading-[1.3] text-[var(--ng-text-secondary)]">
-                    {[
-                      `normal    [${formatAsciiBar(prediction.probabilities.normal, 14)}] ${(prediction.probabilities.normal * 100).toFixed(1)}%`,
-                      `review    [${formatAsciiBar(prediction.probabilities.review, 14)}] ${(prediction.probabilities.review * 100).toFixed(1)}%`,
-                      `technical [${formatAsciiBar(prediction.probabilities.technical, 14)}] ${(prediction.probabilities.technical * 100).toFixed(1)}%`,
-                    ].join('\n')}
-                  </pre>
-                </div>
-
-                {/* Margin Contributors */}
-                <div className="mt-4 border-t border-[var(--ng-border-subtle)] pt-4">
-                  <p className="mb-2 text-xs font-semibold text-[var(--ng-text-secondary)]">
-                    {inspector.topSignalsLabel}
+                {/* Pure ASCII Top Margin Contributors */}
+                <div className="mt-4 border-t border-dashed border-[var(--ng-border-subtle)] pt-3.5">
+                  <p className="mb-2 text-xs font-bold text-[var(--ng-text-secondary)]">
+                    &gt; {inspector.topSignalsLabel}
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    {prediction.topContributors.slice(0, 3).map((item) => (
-                      <div
-                        key={item.feature}
-                        className="rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] px-3 py-2 text-xs"
-                      >
-                        <div className="font-medium text-[var(--ng-text-primary)]">
-                          {featureNames[item.feature]}
+                  <div className="overflow-x-auto border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-3">
+                    <pre className="ng-ascii-art text-[10.5px] leading-[1.4]">
+                      {prediction.topContributors.slice(0, 3).map((item) => (
+                        <div key={item.feature} className="text-[var(--ng-text-secondary)]">
+                          |-- <span className={tonePrimary}>{fitCell(featureNames[item.feature], 22)}</span> :{' '}
+                          <span className={toneSky}>
+                            +{item.marginContribution.toFixed(2)} margin (val{' '}
+                            {item.featureValue.toFixed(2)})
+                          </span>
                         </div>
-                        <div className="mt-0.5 font-mono-tabular text-[11px] font-medium text-[var(--ng-accent-text)]">
-                          +{item.marginContribution.toFixed(2)} margin (val{' '}
-                          {item.featureValue.toFixed(2)})
-                        </div>
-                      </div>
-                    ))}
+                      ))}
+                    </pre>
                   </div>
                 </div>
               </>
             )}
           </div>
 
-          {/* Policy Proposal Readiness */}
-          <div className="mt-5 border-t border-[var(--ng-border-subtle)] pt-4">
+          {/* Pure ASCII HITL 15-Min Policy Proposal Box */}
+          <div className="mt-4 border-t border-dashed border-[var(--ng-border-subtle)] pt-4">
             <div
-              className={`flex items-start gap-2.5 rounded-xl border p-3 text-xs ${
+              className={`border p-3 text-xs ${
                 prediction.canProposePolicy
-                  ? 'border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)] text-[var(--ng-text-secondary)]'
-                  : 'border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] text-[var(--ng-text-secondary)]'
+                  ? 'border-[var(--ng-accent)] bg-[var(--ng-bg-tint)] text-[var(--ng-text-secondary)]'
+                  : 'border-dashed border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] text-[var(--ng-text-secondary)]'
               }`}
             >
-              <ShieldCheck
-                size={18}
-                className={
-                  prediction.canProposePolicy
-                    ? 'shrink-0 text-[var(--ng-accent-text)]'
-                    : 'shrink-0 text-[var(--ng-text-muted)]'
-                }
-                aria-hidden="true"
-              />
-              <div>
-                <div className="font-semibold text-[var(--ng-text-primary)]">
-                  {inspector.policyActionTitle}
-                </div>
-                <p className="mt-0.5 leading-relaxed">
-                  {prediction.canProposePolicy
-                    ? inspector.policyActionEligible
-                    : inspector.policyActionBlocked}
-                </p>
+              <div className={`font-bold ${prediction.canProposePolicy ? toneSky : tonePrimary}`}>
+                +==[ {inspector.policyActionTitle} ::{' '}
+                {prediction.canProposePolicy ? 'ELIGIBLE' : 'LOCKED'} ]==+
               </div>
+              <p className="mt-1.5 leading-relaxed">
+                {prediction.canProposePolicy
+                  ? inspector.policyActionEligible
+                  : inspector.policyActionBlocked}
+              </p>
             </div>
             <p className="mt-3 text-[11px] leading-relaxed text-[var(--ng-text-muted)]">
               {inspector.datasetBoundaryNote}

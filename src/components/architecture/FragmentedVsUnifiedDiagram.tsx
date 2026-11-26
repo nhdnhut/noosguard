@@ -25,7 +25,7 @@ export function FragmentedVsUnifiedDiagram() {
         <div
           role="group"
           aria-label={problem.toggleLabel}
-          className="inline-flex flex-wrap gap-1.5 rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-1"
+          className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-1"
         >
           <button
             type="button"
