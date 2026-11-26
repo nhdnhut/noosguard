@@ -10,7 +10,11 @@ import {
   ShieldCheck,
 } from '@phosphor-icons/react';
 import { Link } from 'react-router-dom';
-import { AsciiModuleBlueprint } from '../../../components/architecture/AsciiArtPrimitives';
+import {
+  AsciiLiveTelemetryMicroStrip,
+  AsciiModuleBlueprint,
+  useAsciiTick,
+} from '../../../components/architecture/AsciiArtPrimitives';
 import { Button } from '../../../components/common/Button';
 import { CornerFrame } from '../../../components/common/CornerFrame';
 import { GlassCard } from '../../../components/common/GlassCard';
@@ -40,6 +44,20 @@ export default function ProductsHubPage() {
   const { hub, hubMeta } = t.products;
   const [statusFilter, setStatusFilter] = useState<'ALL' | ProductStatus>('ALL');
   const reduce = useEffectiveReducedMotion();
+  const tick = useAsciiTick(true);
+
+  const heroModuleId =
+    statusFilter === 'IN_DEVELOPMENT'
+      ? 'api'
+      : statusFilter === 'ROADMAP'
+        ? 'noosshield'
+        : statusFilter === 'AVAILABLE'
+          ? Math.floor(tick / 12) % 2 === 0
+            ? 'noosid'
+            : 'noosai'
+          : (['noosid', 'noosai', 'api', 'noosshield', 'noospulse'] as const)[
+              Math.floor(tick / 14) % 5
+            ];
 
   useDocumentMeta({
     title: hubMeta.title,
@@ -56,15 +74,17 @@ export default function ProductsHubPage() {
     <div>
       <section className="px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
         <div className="mx-auto max-w-[1200px]">
-          <RevealSection className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
-            <SectionHeader
-              as="h1"
-              eyebrow={hub.eyebrow}
-              title={hub.title}
-              description={hub.description}
-            />
+          <RevealSection className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center">
             <div className="min-w-0">
-              <AsciiModuleBlueprint moduleId="noosid" />
+              <SectionHeader
+                as="h1"
+                eyebrow={hub.eyebrow}
+                title={hub.title}
+                description={hub.description}
+              />
+            </div>
+            <div className="min-w-0">
+              <AsciiModuleBlueprint moduleId={heroModuleId} />
             </div>
           </RevealSection>
 
@@ -127,7 +147,7 @@ export default function ProductsHubPage() {
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)] text-[var(--ng-accent-text)]">
+                        <div className="inline-flex h-11 w-11 items-center justify-center border border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)] text-[var(--ng-accent-text)]">
                           <Icon size={20} weight="duotone" aria-hidden="true" />
                         </div>
                         <StatusBadge variant={product.status} />
@@ -157,17 +177,33 @@ export default function ProductsHubPage() {
                       </ul>
                     </div>
 
-                    <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ng-border-subtle)] pt-4">
-                      <span className="font-mono-tabular text-[11px] text-[var(--ng-text-muted)]">
-                        {product.releaseStage}
-                      </span>
-                      <Link
-                        to={product.route}
-                        className="inline-flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[var(--ng-accent-text)] hover:underline"
-                      >
-                        <span>{hub.viewDetails}</span>
-                        <ArrowRight size={13} weight="bold" aria-hidden="true" />
-                      </Link>
+                    <div className="mt-4">
+                      <AsciiLiveTelemetryMicroStrip
+                        channel={
+                          product.id === 'noosid'
+                            ? 'p256'
+                            : product.id === 'noosai'
+                              ? 'brain'
+                              : product.id === 'api'
+                                ? 'zero-replace'
+                                : product.id === 'noosshield'
+                                  ? 'shield'
+                                  : 'pulse'
+                        }
+                        label={product.id.toUpperCase()}
+                      />
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ng-border-subtle)] pt-4">
+                        <span className="font-mono-tabular text-[11px] text-[var(--ng-text-muted)]">
+                          {product.releaseStage}
+                        </span>
+                        <Link
+                          to={product.route}
+                          className="inline-flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[var(--ng-accent-text)] hover:underline"
+                        >
+                          <span>{hub.viewDetails}</span>
+                          <ArrowRight size={13} weight="bold" aria-hidden="true" />
+                        </Link>
+                      </div>
                     </div>
                   </GlassCard>
                 </motion.div>

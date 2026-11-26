@@ -8,7 +8,11 @@ import {
 } from '@phosphor-icons/react';
 import { Link } from 'react-router-dom';
 import { AccessibleTrendChart } from '../../../components/admin/AccessibleTrendChart';
-import { formatAsciiBar } from '../../../components/architecture/AsciiArtPrimitives';
+import {
+  AsciiLiveIndicator,
+  AsciiNeuralSoftmax,
+  AsciiRadar,
+} from '../../../components/ascii/AsciiIllustrations';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import {
   ADMIN_INTEGRATIONS,
@@ -95,13 +99,34 @@ export default function AdminDashboardPage() {
         </div>
         <div
           aria-hidden="true"
-          className="cf-admin-panel overflow-hidden rounded-xl px-3.5 py-2 font-mono-tabular text-[10.5px]"
+          className="cf-admin-panel flex items-center gap-3 overflow-hidden rounded-xl px-3.5 py-2 font-mono-tabular text-[10.5px]"
         >
+          <AsciiLiveIndicator kind="window" inline />
           <span className={isDark ? 'text-[#7DD3FC]' : 'text-[#0369A1]'}>
-            [ASCII TELEMETRY // NG-WINDOW-V1] [{formatAsciiBar(0.8717, 10)}] 87.17% SYNTHETIC
+            NG-WINDOW-V1 · 87.17% SYNTHETIC
           </span>
         </div>
       </div>
+
+      {/* Executive Living Softmax Projection & Radar Demo Telemetry Summary */}
+      <section className="cf-admin-panel grid grid-cols-[minmax(0,1fr)] gap-5 rounded-xl p-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:items-center">
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span
+              className={`font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] ${
+                isDark ? 'text-sky-300' : 'text-[#0369A1]'
+              }`}
+            >
+              ILLUSTRATIVE DEMO TELEMETRY · 5-MIN CORRELATION STREAM
+            </span>
+            <StatusBadge variant="DEMO" surface={adminTheme} />
+          </div>
+          <AsciiNeuralSoftmax size="xs" caption="5 - M I N   S O F T M A X   P R O J E C T I O N" />
+        </div>
+        <div className="min-w-0">
+          <AsciiRadar size="xs" caption="B I N   &   N O O S I D   S W E E P" />
+        </div>
+      </section>
 
       {/* 6 Kumo KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

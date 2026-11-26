@@ -5,6 +5,8 @@ import { usePreferences } from '../../hooks/usePreferences';
 import { useI18n } from '../../i18n/I18nProvider';
 import { CornerFrame } from '../common/CornerFrame';
 import { AnimatedTabPill, useEffectiveReducedMotion } from '../common/MotionPrimitives';
+import { AsciiProcessFlow } from '../ascii/AsciiIllustrations';
+import { AsciiLivePipelineBus } from './AsciiArtPrimitives';
 
 export function DeploymentStageStepper() {
   const { t } = useI18n();
@@ -40,7 +42,7 @@ export function DeploymentStageStepper() {
               {isActive && (
                 <AnimatedTabPill
                   layoutId="ng-deploy-stage-tab"
-                  className="rounded-xl bg-transparent"
+                  className="rounded-none bg-transparent"
                 />
               )}
               <span
@@ -62,6 +64,14 @@ export function DeploymentStageStepper() {
         })}
       </div>
 
+      {/* Live 5-Stage ASCII Pipeline Bus */}
+      <div className="mt-4">
+        <AsciiLivePipelineBus
+          mode="five-stage"
+          activeStepIndex={Math.max(0, Number(activeStage?.step ?? 1) - 1)}
+        />
+      </div>
+
       <AnimatePresence mode="wait">
         {activeStage && (
           <motion.div
@@ -71,7 +81,7 @@ export function DeploymentStageStepper() {
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? undefined : { opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
-            className="mt-5 grid gap-5 rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-5 lg:grid-cols-[1.2fr_1fr]"
+            className="mt-5 grid gap-5 border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-5 lg:grid-cols-[1.2fr_1fr]"
           >
             <div>
               <div className="flex items-center gap-2">
@@ -86,7 +96,16 @@ export function DeploymentStageStepper() {
                 {activeStage.description}
               </p>
 
-              <div className="mt-5">
+              <div className="mt-4">
+                <AsciiProcessFlow
+                  mode="stages"
+                  activeStage={Math.max(0, Math.min(3, Number(activeStage.step) - 1))}
+                  size="xs"
+                  caption={`S T A G E   ·   ${activeStage.step}`}
+                />
+              </div>
+
+              <div className="mt-4">
                 <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ng-text-muted)]">
                   {modulesLabel}
                 </span>
@@ -109,7 +128,7 @@ export function DeploymentStageStepper() {
             </div>
 
             <div className="space-y-3.5 border-t border-[var(--ng-border-subtle)] pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-              <div className="cf-card rounded-xl p-3.5">
+              <div className="cf-card p-3.5">
                 <div className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
                   {requirementsLabel}
                 </div>
@@ -118,10 +137,10 @@ export function DeploymentStageStepper() {
                 </p>
               </div>
               <div
-                className={`rounded-xl border p-3.5 ${
+                className={`border border-l-2 p-3.5 ${
                   isLight
-                    ? 'border-emerald-300 bg-emerald-50'
-                    : 'border-emerald-400/35 bg-emerald-500/12'
+                    ? 'border-emerald-300 border-l-emerald-600 bg-emerald-50'
+                    : 'border-emerald-400/35 border-l-emerald-400 bg-emerald-500/12'
                 }`}
               >
                 <div

@@ -1,3 +1,7 @@
+import {
+  AsciiLiveTelemetryMicroStrip,
+  AsciiPageHeroBanner,
+} from '../../../components/architecture/AsciiArtPrimitives';
 import { GlassCard } from '../../../components/common/GlassCard';
 import {
   RevealSection,
@@ -23,28 +27,36 @@ export default function ContactPage() {
   return (
     <section className="px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
       <div className="mx-auto max-w-[1200px]">
-        <RevealSection>
-          <SectionHeader
-            as="h1"
-            eyebrow={contact.eyebrow}
-            title={contact.title}
-            description={contact.description}
-          />
+        <RevealSection className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:items-center">
+          <div className="min-w-0">
+            <SectionHeader
+              as="h1"
+              eyebrow={contact.eyebrow}
+              title={contact.title}
+              description={contact.description}
+            />
+          </div>
+          <div className="min-w-0">
+            <AsciiPageHeroBanner variant="contact" />
+          </div>
         </RevealSection>
 
         <StaggerContainer className="mt-10 grid gap-5 md:grid-cols-3">
-          {contact.channels.map((ch) => (
+          {contact.channels.map((ch, idx) => (
             <StaggerItem key={ch.detail}>
-              <GlassCard interactive className="h-full p-5">
-                <h2 className="font-display text-base font-bold text-[var(--ng-text-primary)]">
-                  {ch.title}
-                </h2>
-                <p className="mt-2 font-mono-tabular text-xs font-semibold text-[var(--ng-accent-text)]">
-                  {ch.detail}
-                </p>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
-                  {ch.note}
-                </p>
+              <GlassCard interactive className="flex h-full min-w-0 flex-col justify-between p-5">
+                <div>
+                  <h2 className="font-display text-base font-bold text-[var(--ng-text-primary)]">
+                    {ch.title}
+                  </h2>
+                  <p className="mt-2 font-mono-tabular text-xs font-semibold text-[var(--ng-accent-text)]">
+                    {ch.detail}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
+                    {ch.note}
+                  </p>
+                </div>
+                <AsciiLiveTelemetryMicroStrip channel="stage" label={`CH_0${idx + 1}`} />
               </GlassCard>
             </StaggerItem>
           ))}

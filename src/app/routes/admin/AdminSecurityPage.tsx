@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Info } from '@phosphor-icons/react';
+import { AsciiShieldEmblem } from '../../../components/ascii/AsciiEmblems';
+import { AsciiLiveIndicator } from '../../../components/ascii/AsciiIllustrations';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { ADMIN_SECURITY_EVENTS } from '../../../config/adminDemoData';
 import { ROUTES } from '../../../config/brand';
@@ -74,6 +76,19 @@ export default function AdminSecurityPage() {
           </button>
         ))}
       </div>
+
+      <section aria-hidden="true" className="cf-admin-panel rounded-xl p-4">
+        <AsciiShieldEmblem
+          size="xs"
+          status={activeTab === 'Policy Snapshot' ? 'review' : 'active'}
+          caption="A E G I S   ·   A U D I T   &   K E Y   G U A R D"
+        />
+      </section>
+
+      <AsciiLiveIndicator
+        status={activeTab === 'Policy Snapshot' ? 'review' : 'active'}
+        label={`FEED :: ${activeTab.toUpperCase()} (${rows.length})`}
+      />
 
       <div className="space-y-3">
         {rows.map((evt) => (

@@ -1,3 +1,4 @@
+import { AsciiPageHeroBanner } from '../../../components/architecture/AsciiArtPrimitives';
 import { GlassCard } from '../../../components/common/GlassCard';
 import { RevealSection } from '../../../components/common/MotionPrimitives';
 import { ROUTES } from '../../../config/brand';
@@ -28,6 +29,9 @@ export default function LegalPage({ mode }: { mode: 'privacy' | 'terms' }) {
           <h1 className="mt-4 font-display text-3xl font-extrabold text-[var(--ng-text-primary)]">
             {title}
           </h1>
+          <div className="mt-6">
+            <AsciiPageHeroBanner variant="legal" />
+          </div>
         </RevealSection>
 
         <div className="mt-8 space-y-5">

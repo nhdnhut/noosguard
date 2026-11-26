@@ -6,6 +6,7 @@ interface CornerFrameProps {
   as?: 'div' | 'section' | 'article';
   splitCenterNodes?: boolean;
   borderClassName?: string;
+  surfaceClassName?: string;
 }
 
 export function CornerFrame({
@@ -14,11 +15,12 @@ export function CornerFrame({
   as = 'div',
   splitCenterNodes = false,
   borderClassName = 'border-[var(--ng-border-subtle)]',
+  surfaceClassName = 'bg-[var(--ng-bg-surface)]',
 }: CornerFrameProps) {
   const Tag = as;
 
   return (
-    <Tag className={`relative border ${borderClassName} bg-[var(--ng-bg-surface)] ${className}`}>
+    <Tag className={`relative border ${borderClassName} ${surfaceClassName} ${className}`}>
       {/* Four architectural corner registration squares */}
       <span
         aria-hidden="true"

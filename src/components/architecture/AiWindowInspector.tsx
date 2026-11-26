@@ -10,6 +10,7 @@ import {
 } from '../../modules/ai/windowModel';
 import { CornerFrame } from '../common/CornerFrame';
 import { useEffectiveReducedMotion } from '../common/MotionPrimitives';
+import { AsciiWave } from '../ascii/AsciiIllustrations';
 import { formatAsciiBar } from './AsciiArtPrimitives';
 
 const FEATURE_LABELS_VI: Record<FeatureKey, string> = {
@@ -437,7 +438,7 @@ export function AiWindowInspector() {
         </div>
 
         {/* DESKTOP / TABLET: 100% Pure 104-Col ASCII Flow Schematic */}
-        <div className="hidden overflow-x-auto py-1 md:block">
+        <div className="ng-ascii-scroll hidden overflow-x-auto py-1 md:block">
           <pre
             className="ng-ascii-art mx-auto w-fit text-[10px] leading-[1.24] lg:text-[11px]"
             aria-label={
@@ -520,10 +521,32 @@ export function AiWindowInspector() {
           </pre>
         </div>
 
+        {/* REAL-TIME STATE-DRIVEN LIVING WAVEFORM */}
+        <div className="mt-4 border-t border-dashed border-[var(--ng-border-subtle)] pt-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+            <span className="text-[var(--ng-text-muted)]">
+              ~{' '}
+              {locale === 'vi'
+                ? 'SONG HARMONIC THOI GIAN THUC (PHAN UNG THANH TRUOT)'
+                : 'REAL-TIME HARMONIC WAVEFORM (SLIDER-REACTIVE)'}
+            </span>
+            <span className={classTone(prediction.predictedClass)}>
+              [{statusTag} · {Math.round(Math.max(pNormal, pReview, pTech))}%]
+            </span>
+          </div>
+          <AsciiWave
+            variant="signal"
+            active={flowActive}
+            signalState={prediction.predictedClass ?? 'normal'}
+            intensity={Math.min(1, counts.requests / 60 + prediction.features.rejectionRatio * 0.5)}
+            errorRate={prediction.features.gatewayErrorRatio}
+          />
+        </div>
+
         {/* PURE ASCII LIVE MATCHED TRANSACTION TABLE */}
         {matchedFeed.length > 0 && (
           <div className="mt-4 border-t border-dashed border-[var(--ng-border-subtle)] pt-3">
-            <div className="hidden overflow-x-auto md:block">
+            <div className="ng-ascii-scroll hidden overflow-x-auto md:block">
               <pre className="ng-ascii-art text-[10.5px] leading-[1.35]">
                 <div className={toneBorder}>
                   +---------+-----------------+------------+----------------------------------+------------------+
@@ -734,7 +757,7 @@ export function AiWindowInspector() {
                   <p className="mb-2 text-xs font-bold text-[var(--ng-text-secondary)]">
                     &gt; {inspector.probabilitiesLabel}
                   </p>
-                  <div className="overflow-x-auto border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-3">
+                  <div className="ng-ascii-scroll overflow-x-auto border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-3">
                     <pre className="ng-ascii-art text-[10.5px] leading-[1.45] sm:text-[11px]">
                       {(['normal', 'review', 'technical'] as const).map((cls) => {
                         const pct = Math.round(prediction.probabilities[cls] * 1000) / 10;
@@ -757,7 +780,7 @@ export function AiWindowInspector() {
                   <p className="mb-2 text-xs font-bold text-[var(--ng-text-secondary)]">
                     &gt; {inspector.topSignalsLabel}
                   </p>
-                  <div className="overflow-x-auto border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-3">
+                  <div className="ng-ascii-scroll overflow-x-auto border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-3">
                     <pre className="ng-ascii-art text-[10.5px] leading-[1.4]">
                       {prediction.topContributors.slice(0, 3).map((item) => (
                         <div key={item.feature} className="text-[var(--ng-text-secondary)]">

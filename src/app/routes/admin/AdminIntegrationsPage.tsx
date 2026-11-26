@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { LockKey } from '@phosphor-icons/react';
+import { AsciiLiveIndicator } from '../../../components/ascii/AsciiIllustrations';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { ADMIN_INTEGRATIONS } from '../../../config/adminDemoData';
 import { ROUTES } from '../../../config/brand';
@@ -72,6 +73,11 @@ export default function AdminIntegrationsPage() {
         />
         <p>{integrations.securityBoundaryNotice}</p>
       </div>
+
+      <AsciiLiveIndicator
+        status={envFilter === 'Production' ? 'review' : 'normal'}
+        label={`ENV :: ${envFilter.toUpperCase()} (${visible.length})`}
+      />
 
       <div className="grid gap-4 md:grid-cols-2">
         {visible.map((item) => (

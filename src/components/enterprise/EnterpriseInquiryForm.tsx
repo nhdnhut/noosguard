@@ -5,6 +5,7 @@ import { usePreferences } from '../../hooks/usePreferences';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { EnterpriseInquiryInput, InquirySubmissionReceipt } from '../../types/inquiry';
 import type { ProductId } from '../../types/product';
+import { AsciiProcessFlow } from '../ascii/AsciiIllustrations';
 import { Button } from '../common/Button';
 import { CornerFrame } from '../common/CornerFrame';
 import { StatusBadge } from '../common/StatusBadge';
@@ -31,7 +32,7 @@ const INITIAL_VALUES: EnterpriseInquiryInput = {
 };
 
 const INPUT_CLASS =
-  'mt-2 min-h-[44px] w-full rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] px-3.5 text-sm text-[var(--ng-text-primary)] placeholder:text-[var(--ng-text-muted)] transition-colors focus:border-[var(--ng-accent)] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]/25';
+  'mt-2 min-h-[44px] w-full border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] px-3.5 text-sm text-[var(--ng-text-primary)] placeholder:text-[var(--ng-text-muted)] transition-colors focus:border-[var(--ng-accent)] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]/25';
 
 export function EnterpriseInquiryForm() {
   const { t } = useI18n();
@@ -104,6 +105,17 @@ export function EnterpriseInquiryForm() {
 
   const errorList = Object.entries(errors) as [FieldKey, string][];
 
+  const filledSteps = [
+    values.companyName.trim().length >= 2,
+    values.businessEmail.trim().includes('@'),
+    Boolean(values.industry),
+    values.role.trim().length >= 2,
+    values.integrationInterests.length > 0 && Boolean(values.deploymentRequirements),
+    values.message.trim().length >= 20,
+  ].filter(Boolean).length;
+  const formStage = receipt ? 3 : errorList.length > 0 ? 1 : filledSteps >= 4 ? 2 : filledSteps >= 1 ? 1 : 0;
+  const formFlowStatus = receipt ? 'ok' : errorList.length > 0 ? 'error' : 'active';
+
   if (receipt) {
     return (
       <CornerFrame className="p-6 sm:p-8">
@@ -112,6 +124,10 @@ export function EnterpriseInquiryForm() {
           <span className="font-mono-tabular text-xs text-[var(--ng-text-muted)]">
             {receipt.submittedAt}
           </span>
+        </div>
+
+        <div className="my-5">
+          <AsciiProcessFlow mode="inquiry" activeStage={3} status="ok" size="xs" />
         </div>
 
         <div className="mt-5 flex items-start gap-3">
@@ -131,7 +147,7 @@ export function EnterpriseInquiryForm() {
           </div>
         </div>
 
-        <div className="mt-6 rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 sm:p-5">
+        <div className="mt-6 border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 sm:p-5">
           <div className="grid gap-3 text-xs sm:grid-cols-2">
             <div>
               <span className="font-mono-tabular uppercase tracking-[0.08em] text-[var(--ng-text-muted)]">
@@ -194,10 +210,10 @@ export function EnterpriseInquiryForm() {
       <form onSubmit={handleSubmit} noValidate>
         {/* Transparent Backend Boundary Notice */}
         <div
-          className={`mb-6 flex items-start gap-2.5 rounded-xl border p-4 text-xs leading-relaxed ${
+          className={`mb-6 flex items-start gap-2.5 border border-l-2 p-4 text-xs leading-relaxed ${
             isLight
-              ? 'border-sky-300 bg-sky-50 text-[#0C4A6E]'
-              : 'border-sky-400/35 bg-sky-500/10 text-sky-200'
+              ? 'border-sky-300 border-l-[#0284C7] bg-sky-50 text-[#0C4A6E]'
+              : 'border-sky-400/35 border-l-sky-400 bg-sky-500/10 text-sky-200'
           }`}
         >
           <Info
@@ -208,6 +224,15 @@ export function EnterpriseInquiryForm() {
           <p>{inquiry.demoBanner}</p>
         </div>
 
+        <div className="ng-ascii-console mb-6 p-3">
+          <AsciiProcessFlow
+            mode="inquiry"
+            activeStage={formStage}
+            status={formFlowStatus}
+            size="xs"
+          />
+        </div>
+
         {/* Focusable Error Summary */}
         {errorList.length > 0 && (
           <div
@@ -215,10 +240,10 @@ export function EnterpriseInquiryForm() {
             role="alert"
             tabIndex={-1}
             aria-labelledby="inquiry-error-summary-title"
-            className={`mb-6 rounded-xl border p-4 text-sm ${
+            className={`mb-6 border border-l-2 p-4 text-sm ${
               isLight
-                ? 'border-rose-300 bg-rose-50 text-rose-900'
-                : 'border-rose-400/45 bg-rose-500/15 text-rose-100'
+                ? 'border-rose-300 border-l-rose-600 bg-rose-50 text-rose-900'
+                : 'border-rose-400/45 border-l-rose-400 bg-rose-500/15 text-rose-100'
             }`}
           >
             <div
@@ -497,7 +522,7 @@ export function EnterpriseInquiryForm() {
             placeholder={inquiry.fields.message.placeholder}
             aria-invalid={Boolean(errors.message)}
             aria-describedby={errors.message ? 'message-error' : undefined}
-            className="mt-2 w-full rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] p-3.5 text-sm text-[var(--ng-text-primary)] placeholder:text-[var(--ng-text-muted)] transition-colors focus:border-[var(--ng-accent)] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]/25"
+            className="mt-2 w-full border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] p-3.5 text-sm text-[var(--ng-text-primary)] placeholder:text-[var(--ng-text-muted)] transition-colors focus:border-[var(--ng-accent)] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]/25"
           />
           {errors.message && (
             <p

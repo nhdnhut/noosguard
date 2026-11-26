@@ -239,8 +239,8 @@ export function PublicNavbar() {
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             className="absolute inset-x-0 top-full hidden px-4 xl:block"
           >
-            <div className="mx-auto max-w-[1320px] rounded-b-2xl border-x border-b border-[var(--ng-border-strong)] bg-[var(--ng-bg-surface)] p-4 shadow-2xl">
-              <div className="grid grid-cols-5 divide-x divide-[var(--ng-border-subtle)] overflow-hidden rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-page)]">
+            <div className="mx-auto max-w-[1320px] border-x border-b border-[var(--ng-border-strong)] bg-[var(--ng-bg-surface)] p-4 shadow-2xl">
+              <div className="grid grid-cols-5 divide-x divide-[var(--ng-border-subtle)] overflow-hidden border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-page)]">
                 {t.common.nav.groups.map((group) => {
                   const isCurrent = group.id === openDropdown;
                   return (
@@ -267,7 +267,7 @@ export function PublicNavbar() {
                             key={item.to}
                             to={item.to}
                             onClick={() => setOpenDropdown(null)}
-                            className="group rounded-lg p-2 transition-colors hover:bg-[var(--ng-bg-elevated)]"
+                            className="group p-2 transition-colors hover:bg-[var(--ng-bg-elevated)]"
                           >
                             <div className="text-xs font-semibold text-[var(--ng-text-primary)] group-hover:text-[var(--ng-accent-text)]">
                               {item.label}
@@ -355,7 +355,7 @@ export function PublicNavbar() {
                       <Link
                         key={item.to}
                         to={item.to}
-                        className="rounded-lg px-2.5 py-2 text-sm font-medium text-[var(--ng-text-secondary)] hover:bg-[var(--ng-bg-elevated)] hover:text-[var(--ng-text-primary)]"
+                        className="px-2.5 py-2 text-sm font-medium text-[var(--ng-text-secondary)] hover:bg-[var(--ng-bg-elevated)] hover:text-[var(--ng-text-primary)]"
                       >
                         {item.label}
                       </Link>

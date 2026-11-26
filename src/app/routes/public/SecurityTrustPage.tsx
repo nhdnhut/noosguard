@@ -1,4 +1,8 @@
 import { ShieldCheck } from '@phosphor-icons/react';
+import {
+  AsciiLiveTelemetryMicroStrip,
+  AsciiPageHeroBanner,
+} from '../../../components/architecture/AsciiArtPrimitives';
 import { Button } from '../../../components/common/Button';
 import { GlassCard } from '../../../components/common/GlassCard';
 import {
@@ -29,28 +33,36 @@ export default function SecurityTrustPage() {
     <div>
       <section className="border-b border-[var(--ng-border-subtle)] px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
         <div className="mx-auto max-w-[1200px]">
-          <RevealSection>
-            <SectionHeader
-              as="h1"
-              eyebrow={security.eyebrow}
-              title={security.title}
-              description={security.description}
-            />
+          <RevealSection className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:items-center">
+            <div className="min-w-0">
+              <SectionHeader
+                as="h1"
+                eyebrow={security.eyebrow}
+                title={security.title}
+                description={security.description}
+              />
+            </div>
+            <div className="min-w-0">
+              <AsciiPageHeroBanner variant="security" />
+            </div>
           </RevealSection>
 
           <StaggerContainer className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {securityPrinciples.principles.map((p, idx) => (
               <StaggerItem key={p.title}>
-                <GlassCard interactive className="h-full p-5">
-                  <span className="font-mono-tabular text-xs font-bold text-[var(--ng-accent-text)]">
-                    0{idx + 1}
-                  </span>
-                  <h2 className="mt-1.5 font-display text-base font-bold text-[var(--ng-text-primary)]">
-                    {p.title}
-                  </h2>
-                  <p className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
-                    {p.detail}
-                  </p>
+                <GlassCard interactive className="flex h-full min-w-0 flex-col justify-between p-5">
+                  <div>
+                    <span className="font-mono-tabular text-xs font-bold text-[var(--ng-accent-text)]">
+                      0{idx + 1}
+                    </span>
+                    <h2 className="mt-1.5 font-display text-base font-bold text-[var(--ng-text-primary)]">
+                      {p.title}
+                    </h2>
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
+                      {p.detail}
+                    </p>
+                  </div>
+                  <AsciiLiveTelemetryMicroStrip channel="zero-replace" label={`CTRL_0${idx + 1}`} />
                 </GlassCard>
               </StaggerItem>
             ))}

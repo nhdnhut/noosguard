@@ -5,7 +5,9 @@ import { AiWindowInspector } from '../../../components/architecture/AiWindowInsp
 import {
   AsciiModuleBlueprint,
   type AsciiModuleId,
+  useAsciiTick,
 } from '../../../components/architecture/AsciiArtPrimitives';
+import { AsciiNeuralSoftmax } from '../../../components/ascii/AsciiIllustrations';
 import { Button } from '../../../components/common/Button';
 import { CornerFrame } from '../../../components/common/CornerFrame';
 import { GlassCard } from '../../../components/common/GlassCard';
@@ -18,6 +20,42 @@ import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { usePreferences } from '../../../hooks/usePreferences';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { ProductId } from '../../../types/product';
+
+function ProductProtocolAsciiTrace({
+  mode,
+}: {
+  mode: 'noosid' | 'api' | 'noosshield' | 'noospulse';
+}) {
+  const tick = useAsciiTick(true);
+  const spin = ['.', ':', '*', '+'][tick % 4];
+  const relay = Array.from({ length: 8 }, (_, idx) => (idx === tick % 8 ? '*' : '=')).join('');
+  const seq = ((0xa0 + tick) % 256).toString(16).toUpperCase().padStart(2, '0');
+
+  const lines =
+    mode === 'noosid'
+      ? [
+          `[${spin}] P-256 SIGN_TX#0x${seq} :: sha256(10_canonical_fields)`,
+          `    ECDSA_VERIFY ==[${relay}]==> key_id#K9F2 [NON_EXTRACTABLE]`,
+        ]
+      : mode === 'api'
+        ? [
+            `[${spin}] IDEMPOTENCY_HASH#0x${seq} :: canonical_payload`,
+            `    CLIENT ==[${relay}]==> GATEWAY [409 GUARD // WEBHOOK_HMAC]`,
+          ]
+        : [
+            `[${spin}] ROADMAP_TELEMETRY#0x${seq} :: advisory_probe`,
+            `    DOM_SRI + BIN_VEL ==[${relay}]==> PSP_CORE_UNTOUCHED`,
+          ];
+
+  return (
+    <div
+      aria-hidden="true"
+      className="ng-ascii-scroll ng-ascii-console mt-4 min-w-0 overflow-x-auto px-3 py-2 font-mono-tabular text-[10px] text-[var(--ng-accent-text)]"
+    >
+      <pre className="ng-ascii-art leading-[1.3]">{lines.join('\n')}</pre>
+    </div>
+  );
+}
 
 export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: ProductId }) {
   const { slug } = useParams<{ slug: string }>();
@@ -48,8 +86,8 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
             <span>{hub.backToEcosystem}</span>
           </Link>
 
-          <RevealSection className="mt-6 grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
-            <div className="max-w-3xl">
+          <RevealSection className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-start">
+            <div className="min-w-0 max-w-3xl">
               <div className="flex flex-wrap items-center gap-3">
                 <h1 className="font-display text-3xl font-extrabold text-[var(--ng-text-primary)] sm:text-5xl">
                   {product.name}
@@ -230,12 +268,13 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                   {detailWidgets.noosid.canonicalFields.map((field) => (
                     <div
                       key={field}
-                      className="rounded-lg border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] px-3 py-2 text-[var(--ng-text-secondary)]"
+                      className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] px-3 py-2 text-[var(--ng-text-secondary)]"
                     >
                       {field}
                     </div>
                   ))}
                 </div>
+                <ProductProtocolAsciiTrace mode="noosid" />
               </CornerFrame>
             </div>
           )}
@@ -247,10 +286,10 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                   {detailWidgets.noosai.benchmarkTitle}
                 </h2>
                 <div
-                  className={`mt-3 flex items-start gap-2.5 rounded-xl border p-3.5 text-xs leading-relaxed ${
+                  className={`mt-3 flex items-start gap-2.5 border border-l-2 p-3.5 text-xs leading-relaxed ${
                     isLight
-                      ? 'border-amber-300 bg-amber-50 text-amber-900'
-                      : 'border-amber-400/35 bg-amber-500/10 text-amber-200'
+                      ? 'border-amber-300 border-l-amber-600 bg-amber-50 text-amber-900'
+                      : 'border-amber-400/35 border-l-amber-400 bg-amber-500/10 text-amber-200'
                   }`}
                 >
                   <Info
@@ -261,8 +300,12 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                   <p>{detailWidgets.noosai.benchmarkDisclaimer}</p>
                 </div>
 
+                <div aria-hidden="true" className="ng-ascii-console mt-5 p-4">
+                  <AsciiNeuralSoftmax size="sm" caption="5 - F E A T U R E   S O F T M A X   P R O J E C T I O N" />
+                </div>
+
                 <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <div className="cf-card rounded-xl p-4">
+                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
                     <span className="text-xs text-[var(--ng-text-muted)]">
                       {detailWidgets.noosai.metricsLabels.accuracy}
                     </span>
@@ -270,7 +313,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                       {NG_WINDOW_MODEL_SPEC.metrics.accuracy}
                     </div>
                   </div>
-                  <div className="cf-card rounded-xl p-4">
+                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
                     <span className="text-xs text-[var(--ng-text-muted)]">
                       {detailWidgets.noosai.metricsLabels.baseline}
                     </span>
@@ -278,7 +321,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                       {NG_WINDOW_MODEL_SPEC.metrics.majorityBaseline}
                     </div>
                   </div>
-                  <div className="cf-card rounded-xl p-4">
+                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
                     <span className="text-xs text-[var(--ng-text-muted)]">
                       {detailWidgets.noosai.metricsLabels.macroF1}
                     </span>
@@ -286,7 +329,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                       {NG_WINDOW_MODEL_SPEC.metrics.macroF1}
                     </div>
                   </div>
-                  <div className="cf-card rounded-xl p-4">
+                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
                     <span className="text-xs text-[var(--ng-text-muted)]">
                       {detailWidgets.noosai.metricsLabels.precision}
                     </span>
@@ -298,7 +341,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                       {NG_WINDOW_MODEL_SPEC.metrics.reviewPrecision}
                     </div>
                   </div>
-                  <div className="cf-card rounded-xl p-4">
+                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
                     <span className="text-xs text-[var(--ng-text-muted)]">
                       {detailWidgets.noosai.metricsLabels.recall}
                     </span>
@@ -306,7 +349,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                       {NG_WINDOW_MODEL_SPEC.metrics.reviewRecall}
                     </div>
                   </div>
-                  <div className="cf-card rounded-xl p-4">
+                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
                     <span className="text-xs text-[var(--ng-text-muted)]">
                       {detailWidgets.noosai.metricsLabels.missedBreakdown}
                     </span>
@@ -358,6 +401,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                   </tbody>
                 </table>
               </div>
+              <ProductProtocolAsciiTrace mode="api" />
             </CornerFrame>
           )}
 
@@ -380,7 +424,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                 {product.capabilities.map((cap, i) => (
                   <div
                     key={cap.id}
-                    className="rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4"
+                    className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4"
                   >
                     <span className="font-mono-tabular text-xs font-bold text-[var(--ng-accent-text)]">
                       LAYER 0{i + 1}
@@ -394,6 +438,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                   </div>
                 ))}
               </div>
+              <ProductProtocolAsciiTrace mode={product.id === 'noospulse' ? 'noospulse' : 'noosshield'} />
             </CornerFrame>
           )}
         </div>

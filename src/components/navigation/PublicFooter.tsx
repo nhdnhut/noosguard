@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ROUTES } from '../../config/brand';
 import { useI18n } from '../../i18n/I18nProvider';
+import { AsciiFooterHeartbeat } from '../architecture/AsciiArtPrimitives';
 import { BrandLogo } from '../common/BrandLogo';
 
 export function PublicFooter() {
@@ -10,12 +11,14 @@ export function PublicFooter() {
   return (
     <footer className="relative z-10 border-t border-[var(--ng-border-subtle)] bg-[var(--ng-bg-page)] text-[var(--ng-text-muted)]">
       <div className="mx-auto max-w-[1320px] px-4 py-14 sm:px-6 lg:px-8">
-        <div className="mb-10 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--ng-border-subtle)] pb-6">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--ng-border-subtle)] pb-6">
           <BrandLogo />
           <p className="cf-pill inline-flex items-center rounded-full px-3.5 py-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.08em]">
             NoosGuard — Human Centered. AI Powered.
           </p>
         </div>
+
+        <AsciiFooterHeartbeat />
 
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-6">
           <div className="lg:col-span-2">

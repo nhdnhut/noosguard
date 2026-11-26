@@ -71,12 +71,12 @@ export function StatusBadge({
   };
 
   const wrapRule = customLabel
-    ? 'max-w-full whitespace-normal text-left leading-tight sm:whitespace-nowrap'
-    : 'whitespace-nowrap';
+    ? 'max-w-full whitespace-normal text-left leading-snug rounded-md py-1'
+    : 'shrink-0 whitespace-nowrap rounded-full py-0.5';
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.06em] ${wrapRule} ${palette} ${className}`}
+      className={`inline-flex items-center gap-1.5 border px-2.5 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.06em] ${wrapRule} ${palette} ${className}`}
     >
       {renderIcon()}
       <span>{label}</span>

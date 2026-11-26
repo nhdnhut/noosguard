@@ -5,6 +5,8 @@ import { useI18n } from '../../i18n/I18nProvider';
 import { CornerFrame } from '../common/CornerFrame';
 import { AnimatedTabPill, useEffectiveReducedMotion } from '../common/MotionPrimitives';
 import { StatusBadge } from '../common/StatusBadge';
+import { AsciiProcessFlow } from '../ascii/AsciiIllustrations';
+import { AsciiLivePipelineBus } from './AsciiArtPrimitives';
 
 export function EnterpriseC4Canvas() {
   const { t } = useI18n();
@@ -25,6 +27,14 @@ export function EnterpriseC4Canvas() {
     l.nodes.map((node) => ({ ...node, layerCode: l.code, layerName: l.name })),
   );
   const selectedNode = allNodes.find((n) => n.id === selectedNodeId) ?? allNodes[0];
+  const selectedLayerIdx = Math.max(
+    0,
+    architecture.layers.findIndex((l) =>
+      activeLayerId === 'all'
+        ? l.nodes.some((n) => n.id === selectedNode?.id)
+        : l.id === activeLayerId,
+    ),
+  );
 
   return (
     <CornerFrame className="p-4 sm:p-6">
@@ -80,13 +90,18 @@ export function EnterpriseC4Canvas() {
         </div>
       </div>
 
+      {/* Live ASCII C4 Telemetry Bus */}
+      <div className="mt-4">
+        <AsciiLivePipelineBus mode="c4-five" activeStepIndex={selectedLayerIdx} />
+      </div>
+
       {/* Canvas & Sticky Inspector Split */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.65fr_1fr]">
-        <div className="bg-dot-grid rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 sm:p-5">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <div className="bg-dot-grid min-w-0 border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 sm:p-5">
           <div className="space-y-3">
             {visibleLayers.map((layer, index) => (
               <div key={layer.id}>
-                <div className="cf-card rounded-xl p-4">
+                <div className="cf-card p-4">
                   <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
@@ -156,7 +171,7 @@ export function EnterpriseC4Canvas() {
         </div>
 
         {/* Sticky Inspector Panel */}
-        <aside className="cf-card flex flex-col justify-between rounded-xl p-5 lg:sticky lg:top-24 lg:self-start">
+        <aside className="cf-card flex flex-col justify-between p-5 lg:sticky lg:top-24 lg:self-start">
           <AnimatePresence mode="wait">
             {selectedNode ? (
               <motion.div
@@ -182,13 +197,22 @@ export function EnterpriseC4Canvas() {
                   {selectedNode.description}
                 </p>
 
-                <div className="mt-5 rounded-xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-3.5">
+                <div className="mt-5 border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-3.5">
                   <span className="font-mono-tabular text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
                     IMPLEMENTATION BOUNDARY
                   </span>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--ng-text-secondary)]">
                     {selectedNode.boundary}
                   </p>
+                </div>
+
+                <div className="mt-4 pt-2">
+                  <AsciiProcessFlow
+                    mode="c4"
+                    activeStage={Math.min(3, selectedLayerIdx)}
+                    size="xs"
+                    caption={`L A Y E R   ·   ${selectedNode.layerCode}`}
+                  />
                 </div>
               </motion.div>
             ) : (

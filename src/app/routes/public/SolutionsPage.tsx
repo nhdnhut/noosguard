@@ -1,4 +1,8 @@
 import { CheckCircle, Info } from '@phosphor-icons/react';
+import {
+  AsciiLiveTelemetryMicroStrip,
+  AsciiPageHeroBanner,
+} from '../../../components/architecture/AsciiArtPrimitives';
 import { Button } from '../../../components/common/Button';
 import { CornerFrame } from '../../../components/common/CornerFrame';
 import { GlassCard } from '../../../components/common/GlassCard';
@@ -28,13 +32,18 @@ export default function SolutionsPage() {
   return (
     <section className="px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
       <div className="mx-auto max-w-[1200px]">
-        <RevealSection>
-          <SectionHeader
-            as="h1"
-            eyebrow={solutions.eyebrow}
-            title={solutions.title}
-            description={solutions.description}
-          />
+        <RevealSection className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:items-center">
+          <div className="min-w-0">
+            <SectionHeader
+              as="h1"
+              eyebrow={solutions.eyebrow}
+              title={solutions.title}
+              description={solutions.description}
+            />
+          </div>
+          <div className="min-w-0">
+            <AsciiPageHeroBanner variant="solutions" />
+          </div>
         </RevealSection>
 
         <GlassCard
@@ -106,7 +115,9 @@ export default function SolutionsPage() {
                   </div>
                 </div>
 
-                <p className="mt-5 border-t border-[var(--ng-border-subtle)] pt-3 text-xs font-medium text-[var(--ng-text-muted)]">
+                <AsciiLiveTelemetryMicroStrip channel="sector" label={sector.id.toUpperCase()} />
+
+                <p className="mt-4 border-t border-[var(--ng-border-subtle)] pt-3 text-xs font-medium text-[var(--ng-text-muted)]">
                   {sector.regulatoryAlignment}
                 </p>
               </CornerFrame>

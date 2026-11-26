@@ -1,5 +1,6 @@
 import { WarningOctagon } from '@phosphor-icons/react';
 import { AiWindowInspector } from '../../../components/architecture/AiWindowInspector';
+import { AsciiBrainCortex } from '../../../components/ascii/AsciiEmblems';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { NG_WINDOW_MODEL_SPEC } from '../../../config/adminDemoData';
 import { ROUTES } from '../../../config/brand';
@@ -28,32 +29,37 @@ export default function AdminAiPage() {
       </div>
 
       {/* Model Version Registry Card */}
-      <section className="cf-admin-panel rounded-xl p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ng-admin-border)] pb-3">
-          <div>
-            <span
-              className={`font-mono-tabular text-xs font-bold uppercase tracking-[0.08em] ${
-                isDark ? 'text-sky-300' : 'text-[#0369A1]'
-              }`}
-            >
-              {ai.registryTitle}
-            </span>
-            <h2 className="mt-1 font-display text-xl font-bold text-[var(--ng-admin-text)]">
-              {NG_WINDOW_MODEL_SPEC.id} ·{' '}
-              <span className="font-mono-tabular text-sm font-medium text-[var(--ng-admin-text-muted)]">
-                {NG_WINDOW_MODEL_SPEC.version}
+      <section className="cf-admin-panel grid grid-cols-[minmax(0,1fr)] gap-5 rounded-xl p-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ng-admin-border)] pb-3">
+            <div>
+              <span
+                className={`font-mono-tabular text-xs font-bold uppercase tracking-[0.08em] ${
+                  isDark ? 'text-sky-300' : 'text-[#0369A1]'
+                }`}
+              >
+                {ai.registryTitle}
               </span>
-            </h2>
+              <h2 className="mt-1 font-display text-xl font-bold text-[var(--ng-admin-text)]">
+                {NG_WINDOW_MODEL_SPEC.id} ·{' '}
+                <span className="font-mono-tabular text-sm font-medium text-[var(--ng-admin-text-muted)]">
+                  {NG_WINDOW_MODEL_SPEC.version}
+                </span>
+              </h2>
+            </div>
+            <StatusBadge variant={NG_WINDOW_MODEL_SPEC.status} surface={adminTheme} />
           </div>
-          <StatusBadge variant={NG_WINDOW_MODEL_SPEC.status} surface={adminTheme} />
-        </div>
 
-        <p className="mt-3 text-sm leading-relaxed text-[var(--ng-admin-text)]">
-          {pick(NG_WINDOW_MODEL_SPEC.architecture)}
-        </p>
-        <p className="mt-2 font-mono-tabular text-xs text-[var(--ng-admin-text-muted)]">
-          {pick(NG_WINDOW_MODEL_SPEC.datasetSummary)}
-        </p>
+          <p className="mt-3 text-sm leading-relaxed text-[var(--ng-admin-text)]">
+            {pick(NG_WINDOW_MODEL_SPEC.architecture)}
+          </p>
+          <p className="mt-2 font-mono-tabular text-xs text-[var(--ng-admin-text-muted)]">
+            {pick(NG_WINDOW_MODEL_SPEC.datasetSummary)}
+          </p>
+        </div>
+        <div aria-hidden="true" className="min-w-0">
+          <AsciiBrainCortex size="xs" caption="N G - W I N D O W - V 1   C O R T E X" />
+        </div>
       </section>
 
       {/* Synthetic Benchmark & Honest Disclosure */}
