@@ -3,7 +3,7 @@
 _Last updated: 2026-11-28_
 
 ## Where we are
-Roadmap (docs/PLATFORM_V2.md) phases 0–4 are done, verified and pushed. **Phase 5 in progress.**
+Roadmap phases 0–5 are done and pushed, except the VPS deployment itself (blocked: SSH host + domain). The 2026-11-28 multi-team directive is complete for everything not blocked — see COMPLETION_REPORT.md.
 
 | Phase | Scope | State | Evidence |
 |---|---|---|---|
@@ -12,7 +12,8 @@ Roadmap (docs/PLATFORM_V2.md) phases 0–4 are done, verified and pushed. **Phas
 | 2 | NoosID passkeys, PWA, linking, dynamic-linked approvals | done | 8ff9075 / amazoo 5d87068 |
 | 3 | Sandbox Lab | done | c371539 |
 | 4 | NoosAI training loop, registry, playbooks | done | 6730465 |
-| 5 | Amazoo admin risk panel; VPS deploy; judge access | **in progress** | a47f46c / amazoo 7273ce7 |
+| 5 | Amazoo admin risk panel; deploy stack; judge access | done (deploy blocked) | a47f46c, 2d18dda / amazoo 7273ce7, d2b8e98 |
+| D | Directive: security fixes, infra, ops, design, admin gaps | done | 2a9c313, 5910472, c2b6e81, 8a09949, 0b37439, edf412c / amazoo 268dffb |
 
 ## Phase 5 detail
 - [x] `/v1/risk/overview` + Amazoo `/admin/risk` (verified in browser: release from queue 8→7, webhook settles)

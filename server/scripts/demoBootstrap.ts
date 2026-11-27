@@ -8,8 +8,8 @@
      4. the same botnet again, now held by the champion model
    Idempotent: does nothing if Amazoo already has a champion model in Test mode.
 
-   docker compose exec noosguard npx tsx server/scripts/demoBootstrap.ts
-   (locally: NG_BASE_URL=http://localhost:8787 npx tsx server/scripts/demoBootstrap.ts) */
+   docker compose exec noosguard node --import tsx server/scripts/demoBootstrap.ts
+   (locally: NG_BASE_URL=http://localhost:8787 node --import tsx server/scripts/demoBootstrap.ts) */
 
 const base = (process.env.NG_BASE_URL ?? `http://127.0.0.1:${process.env.PORT ?? 8787}`).replace(/\/$/, '');
 const password = process.env.NG_SEED_PASSWORD || 'NoosGuard!2026-demo';

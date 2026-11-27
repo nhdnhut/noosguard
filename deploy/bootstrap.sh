@@ -59,7 +59,7 @@ done
 
 if [ "$DEMO_DATA" = true ]; then
   echo "[deploy] populating judged demo data (Sandbox Lab + trained model)…"
-  docker compose -f docker-compose.prod.yml exec -T -e NG_SEED_PASSWORD="$NG_SEED_PASSWORD" noosguard npx tsx server/scripts/demoBootstrap.ts
+  docker compose -f docker-compose.prod.yml exec -T -e NG_SEED_PASSWORD="$NG_SEED_PASSWORD" noosguard node --import tsx server/scripts/demoBootstrap.ts
 fi
 
 cat <<OUT

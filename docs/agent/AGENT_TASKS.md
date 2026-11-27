@@ -11,12 +11,12 @@ Status: TODO · IN_PROGRESS · DONE · BLOCKED
 | P5-5 | Judge guide | DONE | P5-3 |
 | P5-6 | Deploy to VPS | BLOCKED (SSH + domain) | P5-4 |
 | D-1 | Persistent agent checkpoint files | DONE | — |
-| D-2 | Project inventory + discrepancy record (directive vs. product) | TODO | — |
-| A-1 | Infrastructure research with sources (INFRASTRUCTURE_RESEARCH.md) | TODO | D-2 |
-| A-2 | Implement repo-side infra improvements chosen in A-1 (CI, backups, observability) | TODO | A-1 |
-| B-1 | Design system audit + tokens/components consolidation | TODO | D-2 |
-| C-1 | Inventory every admin surface (NoosGuard console, NoosID app, Amazoo admin) | TODO | D-2 |
-| C-2 | Fill real gaps found in C-1 (settings, audit, reports/export, system health) | TODO | C-1 |
-| D-3 | Configuration capabilities with real effect (retention, notifications, rate limits) | TODO | C-1 |
-| E-1 | QA + security review; QA_REPORT.md | TODO | C-2, D-3 |
-| F-1 | Final completion report | TODO | all |
+| D-2 | Project inventory + discrepancy record (directive vs. product) | DONE (ADR-010, completion report) | — |
+| A-1 | Infrastructure research with sources (INFRASTRUCTURE_RESEARCH.md) | DONE (Team A) | D-2 |
+| A-2 | Repo-side infra: CI, ops guide, rollback, verified backups, NG_ROLE, leased webhooks, AI lock, graceful shutdown | DONE | A-1 |
+| B-1 | Design system audit: Callout/toneText, theme bug, DESIGN.md component system | DONE | D-2 |
+| C-1 | Inventory every admin surface (NoosGuard console, NoosID app, Amazoo admin) | DONE | D-2 |
+| C-2 | Gaps: per-business permissions in old pages, review queue, system health, exports, catalog | DONE | C-1 |
+| D-3 | Config with real effect: retention, Lab concurrency, trust proxy, webhook allowlist, demo mode | DONE (notifications: not built — no mail provider) | C-1 |
+| E-1 | QA + security review; QA_REPORT.md | DONE (15 findings; 14 fixed, E-15 partly) | C-2, D-3 |
+| F-1 | Final completion report | DONE (COMPLETION_REPORT.md) | all |
