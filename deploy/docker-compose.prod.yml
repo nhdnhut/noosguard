@@ -55,6 +55,8 @@ services:
       # The only internal host webhooks may reach (SSRF protection blocks all others).
       NG_WEBHOOK_INTERNAL_HOSTS: amazoo
       NG_DEMO_MODE: ${NG_DEMO_MODE:-false}
+      # Caddy sets X-Forwarded-For; trust it for client IPs (rate limits).
+      NG_TRUST_PROXY: 'true'
     logging: *logging
 
   amazoo:

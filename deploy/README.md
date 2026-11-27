@@ -1,0 +1,232 @@
+# NoosGuard deployment: operations guide
+
+One VPS runs everything: PostgreSQL 16, NoosGuard (console + `/v1` API + NoosID + SDKs),
+Amazoo (reference merchant) and Caddy, which terminates HTTPS and renews certificates
+by itself. Only Caddy publishes ports (80, 443, 443/udp).
+
+For the reasoning, costs and the production path, see `docs/agent/INFRASTRUCTURE_RESEARCH.md`.
+
+```
+deploy/
+  docker-compose.prod.yml       the stack (postgres, noosguard, amazoo, caddy)
+  docker-compose.managed-db.yml override: managed PostgreSQL instead of the container
+  Caddyfile                     two hostnames, security headers, unbuffered SSE
+  bootstrap.sh                  ON the server: generate .env once, build, start, wait for health
+  remote-deploy.sh              on YOUR machine: ship committed code over SSH, then bootstrap
+  rollback.sh                   ON the server: swap back to the previous release
+  backup.sh                     ON the server: nightly pg_dump of both databases
+  .env.production.example       variables for the bundled-database stack
+  .env.managed-db.example       variables for the managed-database variant
+```
+
+Server layout after a deploy (default `REMOTE_DIR=noosguard-stack`):
+
+```
+~/noosguard-stack/
+  noosguard/        current NoosGuard release (deploy/.env, deploy/backups/ live here)
+  amazoo/           current Amazoo release
+  noosguard.prev/   previous releases, used by rollback.sh
+  amazoo.prev/
+```
+
+## 0. Prerequisites (once)
+
+- A VPS with 2 vCPU / 4 GB RAM or more (Amazoo's Next.js build is the memory peak),
+  Ubuntu 24.04 LTS or Debian 12, and an SSH key login.
+- Docker Engine with the Compose v2 plugin: https://docs.docker.com/engine/install/
+  (`docker compose version` must work; the managed-db override needs 2.24.4 or later).
+- DNS A (and AAAA if the VPS has IPv6) records for both hostnames pointing at the VPS.
+  If Cloudflare proxies the names, see "CDN in front" below first.
+- Firewall: allow 22 (preferably from your IP only), 80, and 443 (TCP and UDP). Do not
+  publish 5432 or 8787. Compose already keeps them internal.
+- Harden SSH: key-only auth (`PasswordAuthentication no`), and enable unattended security
+  upgrades (`apt install unattended-upgrades`).
+
+## 1. First deploy
+
+From your machine, with both repositories checked out side by side (`../amazoo`):
+
+```bash
+NG_DOMAIN=guard.example.com SHOP_DOMAIN=shop.example.com ACME_EMAIL=you@example.com \
+  deploy/remote-deploy.sh user@server --demo-data
+```
+
+On the first run, `bootstrap.sh` writes `deploy/.env` with fresh random secrets (mode 600),
+builds both images on the server, waits for `/healthz`, and with `--demo-data` fills the judged
+demo (Sandbox Lab runs and a trained model, about 40 s). It prints the demo passwords once.
+
+Afterwards, check:
+
+```bash
+curl -fsS https://guard.example.com/healthz     # {"ok":true,"mode":"production","driver":"pg"}
+curl -sI https://guard.example.com | grep -i strict-transport-security
+```
+
+Then sign in to `/admin` and open the dashboard. Live events (`/api/stream`, SSE) must arrive within a
+second of a Lab step. If they arrive in bursts, something is buffering the stream.
+
+## 2. Update
+
+Commit in both repos, then run the same command without `--demo-data`:
+
+```bash
+deploy/remote-deploy.sh user@server
+```
+
+Each deploy unpacks into a fresh directory, so files you deleted from the repo are gone on
+the server too. The previous release moves to `*.prev`. `deploy/.env`, `backups/` and `backup.log` are
+carried over, `.env` is never regenerated, and `deploy/RELEASE` records the deployed commits.
+NoosGuard applies new SQL migrations on boot (`server/migrations`, tracked in `schema_migrations`).
+
+Expect a short outage (tens of seconds) while containers are recreated. That is acceptable
+for the demo. The production path in the research doc removes it.
+
+## 3. Rollback
+
+```bash
+ssh user@server
+cd ~/noosguard-stack/noosguard/deploy && ./rollback.sh
+```
+
+This swaps the current and previous releases and rebuilds. Run it again to return to the newer one.
+Migrations are forward-only, so rolling back code does not undo them. Before deploying a release
+that adds a file under `server/migrations/`, run `./backup.sh`. If the older code then fails against
+the newer schema, restore that backup (section 5). The existing migrations add tables and columns
+and also drop or relax some constraints and indexes, so check before relying on code-only rollback.
+
+## 4. Backups
+
+Install the nightly job on the server:
+
+```bash
+crontab -e
+15 3 * * * cd ~/noosguard-stack/noosguard/deploy && ./backup.sh >> backup.log 2>&1
+```
+
+`backup.sh` writes `backups/<db>-<UTC stamp>.dump` (pg_dump custom format) for `noosguard` and
+`amazoo`, checks that each archive reads back, and keeps 14 days.
+
+**Off-site copy (required for real disaster recovery).** A backup on the VPS disk does not survive
+losing the VPS. Copy `backups/` to object storage in a different provider or region, for example
+with `rclone` (install it from your distribution's packages) to Cloudflare R2 or Backblaze B2:
+
+```bash
+# after `rclone config` creates a remote named "offsite" with a write-only key
+45 3 * * * rclone copy ~/noosguard-stack/noosguard/deploy/backups offsite:noosguard-backups --max-age 48h
+```
+
+Use a bucket lifecycle rule (for example 30 days) instead of deleting from the server side. Keep a copy
+of `deploy/.env` **separately** (a password manager or an encrypted vault, not the backup bucket).
+`NG_SECRETS_KEY` decrypts the tenant webhook secrets stored in the database, so a restore without it
+loses them, and the other values are the live API keys.
+
+Caddy's certificates (`caddy_data` volume) do not need backups. Caddy re-issues them.
+
+## 5. Restore drill (do it once before the judging, then monthly)
+
+Restore into a scratch database, never straight over production:
+
+```bash
+cd ~/noosguard-stack/noosguard/deploy
+f=$(ls -t backups/noosguard-*.dump | head -1)
+docker compose -f docker-compose.prod.yml exec -T postgres psql -U noosguard -d postgres -c 'DROP DATABASE IF EXISTS restore_check' -c 'CREATE DATABASE restore_check'
+docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U noosguard -d restore_check --no-owner < "$f"
+docker compose -f docker-compose.prod.yml exec -T postgres psql -U noosguard -d restore_check -c 'SELECT count(*) AS tenants FROM tenants' -c 'SELECT max(name) AS last_migration FROM schema_migrations'
+docker compose -f docker-compose.prod.yml exec -T postgres psql -U noosguard -d postgres -c 'DROP DATABASE restore_check'
+```
+
+Write the date, the dump file, the row counts and the time taken in `docs/agent/QA_REPORT.md`.
+
+**Real restore** (production is lost or corrupted): stop the apps, recreate the database and
+restore, then start the apps.
+
+```bash
+docker compose -f docker-compose.prod.yml stop noosguard amazoo
+docker compose -f docker-compose.prod.yml exec -T postgres psql -U noosguard -d postgres -c 'DROP DATABASE noosguard' -c 'CREATE DATABASE noosguard'
+docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U noosguard -d noosguard --no-owner < backups/noosguard-<stamp>.dump
+docker compose -f docker-compose.prod.yml start noosguard amazoo
+```
+
+On a brand-new VPS: deploy once (step 1) with the saved `deploy/.env` copied into
+`~/noosguard-stack/noosguard/deploy/.env` **before** `bootstrap.sh` runs, so it is reused and not regenerated.
+Then restore as above.
+
+## 6. Logs and health
+
+```bash
+cd ~/noosguard-stack/noosguard/deploy
+docker compose -f docker-compose.prod.yml ps                       # state + health
+docker compose -f docker-compose.prod.yml logs -f --tail=200 noosguard
+docker compose -f docker-compose.prod.yml logs --since=1h caddy    # TLS issuance / proxy errors
+docker stats --no-stream                                           # CPU / memory per container
+```
+
+Container logs use the json-file driver with rotation (5 x 20 MB per container). For alerts, point a free
+external uptime check (for example UptimeRobot, 5-minute interval) at `https://<NG_DOMAIN>/healthz` and
+`https://<SHOP_DOMAIN>/`. The research doc lists the next steps (central logs, error tracking).
+
+## 7. Rotating secrets
+
+All secrets live in `deploy/.env` on the server. After editing it, apply with
+`docker compose -f docker-compose.prod.yml --env-file .env up -d` (recreates the changed containers).
+
+| Secret | How to rotate | Side effects |
+|---|---|---|
+| `NG_SEED_PASSWORD`, `AMAZOO_*_PASSWORD` | These are seed values. Change the account passwords in the apps instead. | Editing `.env` alone does not change existing accounts. |
+| `AMAZOO_SESSION_SECRET` | New `openssl rand -hex 32` | Logs out every Amazoo session. |
+| `POSTGRES_PASSWORD` | First `ALTER USER noosguard PASSWORD '<new>'` via `psql`, then update `.env`, then `up -d` | The postgres image reads the variable only on first init, so the ALTER must come first. |
+| Merchant API keys / webhook secret | Rotate in the NoosGuard console (Developers), then update `NG_AMAZOO_*` and Amazoo's settings | Old key stops working at once. |
+| `NG_SECRETS_KEY` | **Do not rotate in place.** It encrypts tenant webhook secrets in the database. Changing it makes them unreadable. Rotation needs a re-encryption step that does not exist yet. | Track it as a known gap. |
+| SSH keys, provider API tokens | Provider console | n/a |
+
+Never paste secrets into issues, chat or CI logs. CI (`.github/workflows/ci.yml`) needs no secrets.
+
+## 8. TLS certificates
+
+Nothing to do manually. Caddy obtains and renews certificates automatically for both hostnames as
+long as ports 80 and 443 reach it and DNS points at the VPS. Keep the `caddy_data` volume so
+restarts do not re-issue, which avoids hitting Let's Encrypt rate limits. If issuance fails, read
+`docker compose ... logs caddy`. The usual causes are DNS not propagated, a closed port 80, or a CDN
+proxy in front during first issuance.
+
+## 9. CDN in front (optional)
+
+If you proxy the hostnames through Cloudflare:
+
+- Set SSL mode to **Full (strict)**. Caddy still holds a valid certificate.
+- The server reads the left-most `X-Forwarded-For` for login and signup throttling. Behind a CDN,
+  Caddy must be told to trust the CDN's ranges, or every client appears as a CDN IP and shares one
+  throttle bucket. Add `trusted_proxies` with the provider's published ranges to the `reverse_proxy`
+  blocks (https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) before enabling the proxy.
+- SSE (`/api/stream`) needs response buffering disabled at the CDN too. Test with `curl -N` through the CDN.
+
+## 10. Managed PostgreSQL variant
+
+When the database should move off the VPS (see the research doc, production path):
+
+1. Create a managed PostgreSQL 16 cluster in the same region as the VPS (for example SGP1), two
+   databases (`noosguard`, `amazoo`) and one user each. Restrict trusted sources to the VPS.
+2. Download the provider CA to `deploy/certs/db-ca.crt`. It must exist before `up`, or Docker creates a
+   directory in its place and TLS fails.
+3. Write `deploy/.env` from `.env.managed-db.example` (keep the existing secrets).
+4. Move the data: `pg_dump -Fc` each database from the container (`backup.sh`), then
+   `pg_restore --no-owner -d "<managed URL>"` from a one-off `postgres:16-alpine` container.
+5. Validate and start:
+   ```bash
+   docker compose -f docker-compose.prod.yml -f docker-compose.managed-db.yml --env-file .env config >/dev/null
+   docker compose -f docker-compose.prod.yml -f docker-compose.managed-db.yml --env-file .env up -d --build
+   ```
+   `bootstrap.sh` and `rollback.sh` call only the base file. Run the two commands above by hand for
+   this variant.
+6. Backups then come from the provider (daily plus PITR). Keep an independent weekly
+   `pg_dump` off-site anyway, because the provider's backups disappear if the provider account does.
+
+## Security-relevant settings (added after the security review)
+
+| Variable | Where | Meaning |
+|---|---|---|
+| `NG_SEED_ADMIN_PASSWORD` | `deploy/.env` (generated) | Password of the NoosGuard platform staff accounts. Never shown on the demo login page; must differ from `NG_SEED_PASSWORD`. |
+| `NG_DEMO_MODE` | `deploy/.env` | `true` lists only the demo business accounts (owner/approver) on the login page and locks them out of password, member, key, webhook and status changes. Default `false`. |
+| `NG_TRUST_PROXY` | compose (`true`) | Trust `X-Forwarded-For` from Caddy for rate limiting. Before adding a CDN in front of Caddy, configure Caddy `trusted_proxies`. |
+| `NG_WEBHOOK_INTERNAL_HOSTS` | compose (`amazoo`) | The only internal hostnames webhooks may reach; every other private/loopback/metadata destination is refused. |
+| `NG_LAB_MAX_CONCURRENT` | optional (default 3) | Platform-wide cap on concurrent Sandbox Lab runs. |
