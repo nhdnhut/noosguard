@@ -161,7 +161,7 @@ export async function generateDataset(
       let authenticatorEnc: string | null = null;
       if (noosidEvery && u % noosidEvery === 0) {
         const phone = new SoftAuthenticator(webauthn.origins[0]);
-        const reg = await db.tx((q) => beginRegistration(q, { email, displayName: name }));
+        const reg = await db.tx((q) => beginRegistration(q, { email, displayName: name }, { lab: true }));
         const out = await db.tx((q) =>
           finishRegistration(q, { challengeId: reg.challengeId, response: phone.register(reg.options), label: `Virtual phone #${u}`, virtual: true }),
         );

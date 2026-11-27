@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Db } from '../db';
 import { env } from '../env';
 import { ApiError, forbidden, parse, readJson, unauthorized } from '../lib/http';
+import { clientIp, limiter } from '../lib/clientIp';
 import {
   beginAddCredential,
   beginApproval,
@@ -48,6 +49,8 @@ const credentialJson = z.object({
 });
 
 const registerThrottle = new Map<string, { n: number; until: number }>();
+const claimFailures = limiter(10, 10 * 60_000);
+const previewsByIp = limiter(60, 10 * 60_000);
 
 function setSession(c: Context, token: string, maxAge: number) {
   setCookie(c, COOKIE, token, { httpOnly: true, sameSite: 'Lax', secure: env.mode === 'production', path: '/', maxAge });
@@ -64,7 +67,7 @@ export function noosidRoutes(db: Db) {
   /* ------------------------------------------------------------- public */
 
   app.post('/register/options', async (c) => {
-    const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+    const ip = clientIp(c);
     const lim = registerThrottle.get(ip);
     if (lim && lim.until > Date.now() && lim.n >= 20) throw new ApiError(429, 'rate_limited', 'Too many sign-ups from this network.');
     registerThrottle.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 3600_000 });
@@ -101,7 +104,12 @@ export function noosidRoutes(db: Db) {
     return c.json({ ok: true, recovery: true });
   });
 
-  app.get('/links/:code', async (c) => c.json(await previewLink(db, c.req.param('code'))));
+  app.get('/links/:code', async (c) => {
+    const ip = clientIp(c);
+    if (previewsByIp.blocked(ip)) throw new ApiError(429, 'rate_limited', 'Too many requests.');
+    previewsByIp.hit(ip);
+    return c.json(await previewLink(db, c.req.param('code')));
+  });
 
   /* ------------------------------------------------------ authenticated */
 
@@ -156,7 +164,14 @@ export function noosidRoutes(db: Db) {
 
   app.post('/links/claim', async (c) => {
     const body = parse(z.object({ code: z.string().min(8).max(12) }), await readJson(c));
-    return c.json(await db.tx((q) => claimLink(q, c.get('user').id, body.code)), 201);
+    const who = c.get('user').id;
+    if (claimFailures.blocked(who)) throw new ApiError(429, 'rate_limited', 'Too many invalid link codes. Try again later.');
+    try {
+      return c.json(await db.tx((q) => claimLink(q, who, body.code)), 201);
+    } catch (err) {
+      claimFailures.hit(who);
+      throw err;
+    }
   });
 
   app.post('/links/:id/revoke', async (c) => {

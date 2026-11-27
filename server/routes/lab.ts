@@ -70,6 +70,10 @@ export function labRoutes(db: Db) {
       [t.tenant.id],
     );
     if (busy) throw conflict('The Lab is busy (generating data or running). Try again when it finishes.');
+    const [{ n: generating }] = await db.query<{ n: string }>(
+      `SELECT COUNT(*) AS n FROM lab_datasets WHERE status='GENERATING' AND created_at > NOW() - interval '10 minutes'`,
+    );
+    if (Number(generating) >= 2) throw conflict('Two Lab datasets are being generated right now. Try again in a minute.');
     const seed = body.seed ?? Math.floor(Math.random() * 2 ** 31);
     await db.query(
       `INSERT INTO lab_datasets (tenant_id, status, seed, card_count, user_count, created_by)
@@ -87,7 +91,7 @@ export function labRoutes(db: Db) {
     const t = await ctx(c);
     const q = (c.req.query('q') ?? '').trim();
     const condition = c.req.query('condition');
-    const page = Math.max(0, Number(c.req.query('page') ?? 0) || 0);
+    const page = Math.min(1000, Math.max(0, Math.floor(Number(c.req.query('page') ?? 0)) || 0));
     const params: unknown[] = [t.tenant.id];
     let where = 'c.tenant_id=$1';
     if (condition) {
@@ -113,7 +117,7 @@ export function labRoutes(db: Db) {
 
   app.get('/lab/users', async (c) => {
     const t = await ctx(c);
-    const page = Math.max(0, Number(c.req.query('page') ?? 0) || 0);
+    const page = Math.min(1000, Math.max(0, Math.floor(Number(c.req.query('page') ?? 0)) || 0));
     const rows = await db.query(
       `SELECT u.idx, u.name, u.email, u.city, u.customer_ref, u.device_ref, (u.noosid_user_id IS NOT NULL) AS noosid,
          (SELECT COUNT(*)::int FROM lab_cards c WHERE c.tenant_id=u.tenant_id AND c.owner_idx=u.idx) AS cards,
@@ -145,7 +149,9 @@ export function labRoutes(db: Db) {
   });
 
   app.post('/lab/runs/:runId/stop', async (c) => {
-    await ctx(c, 'lab');
+    const t = await ctx(c, 'lab');
+    const [own] = await db.query(`SELECT 1 FROM lab_runs WHERE id=$1 AND tenant_id=$2`, [c.req.param('runId'), t.tenant.id]);
+    if (!own) throw notFound('Run not found.');
     return c.json({ stopping: stopRun(c.req.param('runId')) });
   });
 

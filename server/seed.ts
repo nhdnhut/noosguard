@@ -23,6 +23,10 @@ export const SEED_USERS = [
   { email: 'auditor@noosguard.local', name: 'Compliance Auditor', role: 'AUDITOR' },
 ] as const;
 
+/** Demo business accounts: listed on the login page in demo mode and locked
+    against account-wide changes there (see DEMO_LOCKED in routes/console.ts). */
+export const DEMO_ACCOUNTS: string[] = SEED_USERS.filter((u) => 'membership' in u).map((u) => u.email);
+
 export async function seed(db: Db, log = console.log) {
   const [{ n }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM tenants`);
   if (Number(n) > 0) return;
@@ -31,15 +35,17 @@ export async function seed(db: Db, log = console.log) {
   const apiKey = env.seedAmazooApiKey || (prod ? '' : DEV_API_KEY);
   const webhookSecret = env.seedAmazooWebhookSecret || (prod ? '' : DEV_WEBHOOK_SECRET);
   const password = env.seedPassword || (prod ? '' : DEV_PASSWORD);
+  const adminPassword = env.seedAdminPassword || (prod ? '' : DEV_PASSWORD);
   const liveKey = process.env.NG_SEED_AMAZOO_LIVE_API_KEY || (prod ? '' : DEV_LIVE_API_KEY);
   const publishable = process.env.NG_SEED_AMAZOO_PUBLISHABLE_KEY || (prod ? '' : DEV_PUBLISHABLE_KEY);
   const publishableLive = process.env.NG_SEED_AMAZOO_LIVE_PUBLISHABLE_KEY || (prod ? '' : DEV_LIVE_PUBLISHABLE_KEY);
-  if (prod && (!apiKey || !webhookSecret || !password || !liveKey || !publishable || !publishableLive)) {
+  if (prod && (!apiKey || !webhookSecret || !password || !adminPassword || !liveKey || !publishable || !publishableLive)) {
     throw new Error(
-      'Production seed requires NG_SEED_AMAZOO_API_KEY, NG_SEED_AMAZOO_LIVE_API_KEY, NG_SEED_AMAZOO_PUBLISHABLE_KEY, NG_SEED_AMAZOO_LIVE_PUBLISHABLE_KEY, NG_SEED_AMAZOO_WEBHOOK_SECRET and NG_SEED_PASSWORD.',
+      'Production seed requires NG_SEED_AMAZOO_API_KEY, NG_SEED_AMAZOO_LIVE_API_KEY, NG_SEED_AMAZOO_PUBLISHABLE_KEY, NG_SEED_AMAZOO_LIVE_PUBLISHABLE_KEY, NG_SEED_AMAZOO_WEBHOOK_SECRET, NG_SEED_PASSWORD and NG_SEED_ADMIN_PASSWORD.',
     );
   }
-  if (prod && password.length < 12) throw new Error('NG_SEED_PASSWORD must be at least 12 characters.');
+  if (prod && (password.length < 12 || adminPassword.length < 12)) throw new Error('NG_SEED_PASSWORD and NG_SEED_ADMIN_PASSWORD must be at least 12 characters.');
+  if (prod && password === adminPassword) throw new Error('NG_SEED_ADMIN_PASSWORD must differ from the demo password NG_SEED_PASSWORD.');
   const shop = env.seedAmazooOrigin;
   const shopHost = new URL(shop).host;
 
@@ -71,7 +77,7 @@ export async function seed(db: Db, log = console.log) {
         id,
         u.email,
         u.name,
-        hashPassword(password),
+        hashPassword('membership' in u ? password : adminPassword),
         u.role,
       ]);
       if ('membership' in u) {

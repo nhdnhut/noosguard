@@ -1,3 +1,4 @@
+import { assertPublicDestination, EgressError } from '../lib/egress';
 import type { Db, Queryable } from '../db';
 import { decryptSecret, hmacHex, uuid } from '../lib/crypto';
 import { publish } from '../lib/bus';
@@ -59,8 +60,10 @@ export async function dispatchWebhooks(db: Db) {
       let error: string | null = null;
       const started = Date.now();
       try {
+        await assertPublicDestination(d.webhook_url);
         const res = await fetch(d.webhook_url, {
           method: 'POST',
+          redirect: 'manual',
           headers: {
             'content-type': 'application/json',
             'x-noosguard-event': d.event,
@@ -72,7 +75,9 @@ export async function dispatchWebhooks(db: Db) {
         code = res.status;
         if (!res.ok) error = `HTTP ${res.status}`;
       } catch (err) {
-        error = err instanceof Error ? err.message : String(err);
+        // Generic messages only: raw network errors would turn the delivery log
+        // into a port/host oracle for the internal network.
+        error = err instanceof EgressError ? err.message : err instanceof Error && err.name === 'TimeoutError' ? 'Timed out after 8 s.' : 'Connection failed.';
       }
       const duration = Date.now() - started;
       publish({ id: d.tenant_id, livemode: d.livemode }, 'webhook.attempt', {

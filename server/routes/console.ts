@@ -3,10 +3,12 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import type { Db } from '../db';
 import { env } from '../env';
-import { SEED_USERS } from '../seed';
+import { DEMO_ACCOUNTS, SEED_USERS } from '../seed';
 import { type ConsoleUser, isPlatform, type MemberRole, tenantContext } from '../lib/access';
 import { publish } from '../lib/bus';
 import { hashPassword, randomToken, sha256Hex, uuid, verifyPassword } from '../lib/crypto';
+import { validateWebhookUrl } from '../lib/egress';
+import { clientIp, limiter } from '../lib/clientIp';
 import { badRequest, conflict, forbidden, notFound, parse, readJson, unauthorized } from '../lib/http';
 import { evaluateWindow } from '../../src/modules/ai/windowModel';
 import { createManualProposal, decideProposal, loadProposal, submitProposal, windowCounts } from '../services/ai';
@@ -28,10 +30,22 @@ type Vars = { Variables: { user: ConsoleUser } };
 
 const COOKIE = 'ng_session';
 const SESSION_HOURS = 12;
-const loginFailures = new Map<string, { n: number; until: number }>();
+const loginByAccountIp = limiter(5, 5 * 60_000);
+const loginByIp = limiter(30, 15 * 60_000);
+const createBusinessByUser = limiter(10, 24 * 3600_000);
 const signupsByIp = new Map<string, { n: number; until: number }>();
 
 const MEMBER_ROLES = ['OWNER', 'ADMIN', 'ANALYST', 'APPROVER', 'VIEWER'] as const;
+
+/** Console paths a shared demo account may not mutate (demo mode only). */
+const DEMO_LOCKED = [
+  /\/auth\/password$/,
+  /\/tenants\/[^/]+\/members/,
+  /\/tenants\/[^/]+\/keys/,
+  /\/tenants\/[^/]+\/webhook-secret$/,
+  /\/tenants\/[^/]+\/sites\/[^/]+\/delete$/,
+  /\/tenants\/[^/]+$/, // PATCH business profile / webhook URL / origins / status
+];
 
 function slugify(name: string) {
   return (
@@ -83,19 +97,23 @@ export function consoleRoutes(db: Db) {
       NG_DEMO_MODE=true (a judged demo). */
   app.get('/public/demo', (c) => {
     if (!env.demoMode && env.mode === 'production') return c.json({ enabled: false });
+    // Production demo: only the demo business accounts — never platform staff.
+    const listed = env.mode === 'production' ? SEED_USERS.filter((u) => DEMO_ACCOUNTS.includes(u.email)) : SEED_USERS;
     return c.json({
       enabled: true,
       judged: env.demoMode,
       password: env.seedPassword || 'NoosGuard!2026-demo',
-      accounts: SEED_USERS.map((u) => ({ email: u.email, name: u.name, role: 'membership' in u ? u.membership : u.role })),
+      accounts: listed.map((u) => ({ email: u.email, name: u.name, role: 'membership' in u ? u.membership : u.role })),
     });
   });
 
   app.post('/auth/login', async (c) => {
     const body = parse(z.object({ email: z.string().email(), password: z.string().min(1).max(200) }), await readJson(c));
     const key = body.email.toLowerCase();
-    const f = loginFailures.get(key);
-    if (f && f.n >= 5 && f.until > Date.now()) {
+    // Per account+IP (no targeted lockout of the real user from elsewhere) and
+    // per IP across accounts (password spraying).
+    const ip = clientIp(c);
+    if (loginByAccountIp.blocked(`${key}|${ip}`) || loginByIp.blocked(ip)) {
       return c.json({ error: { code: 'rate_limited', message: 'Too many failed attempts. Try again in a few minutes.' } }, 429);
     }
     const [u] = await db.query<ConsoleUser & { password_hash: string; disabled: boolean }>(
@@ -103,10 +121,11 @@ export function consoleRoutes(db: Db) {
       [key],
     );
     if (!u || u.disabled || !verifyPassword(body.password, u.password_hash)) {
-      loginFailures.set(key, { n: (f?.n ?? 0) + 1, until: Date.now() + 5 * 60_000 });
+      loginByAccountIp.hit(`${key}|${ip}`);
+      loginByIp.hit(ip);
       throw unauthorized('Email or password is incorrect.');
     }
-    loginFailures.delete(key);
+    loginByAccountIp.reset(`${key}|${ip}`);
     await startSession(db, c, u.id);
     await db.query(`UPDATE users SET last_login_at=NOW() WHERE id=$1`, [u.id]);
     await audit(db, { id: u.id, label: `${u.email} (${u.role})` }, 'console.login');
@@ -115,7 +134,7 @@ export function consoleRoutes(db: Db) {
 
   /** Self-serve signup: a business owner creates an account and a business. */
   app.post('/auth/signup', async (c) => {
-    const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+    const ip = clientIp(c);
     const lim = signupsByIp.get(ip);
     if (lim && lim.n >= 5 && lim.until > Date.now()) {
       return c.json({ error: { code: 'rate_limited', message: 'Too many sign-ups from this network. Try again later.' } }, 429);
@@ -176,6 +195,11 @@ export function consoleRoutes(db: Db) {
       throw forbidden('Missing console request header.');
     }
     c.set('user', u);
+    // Shared demo accounts may explore and operate, but not take account-wide
+    // actions that would lock other judges out or break the shop integration.
+    if (env.demoMode && DEMO_ACCOUNTS.includes(u.email) && c.req.method !== 'GET' && DEMO_LOCKED.some((r) => r.test(c.req.path))) {
+      throw forbidden('This shared demo account cannot change passwords, members, API keys, webhooks or business status. Create your own business to try these.');
+    }
     await next();
   });
 
@@ -194,6 +218,8 @@ export function consoleRoutes(db: Db) {
     const [row] = await db.query<{ password_hash: string }>(`SELECT password_hash FROM users WHERE id=$1`, [u.id]);
     if (!verifyPassword(body.current, row.password_hash)) throw badRequest('Current password is incorrect.');
     await db.query(`UPDATE users SET password_hash=$2 WHERE id=$1`, [u.id, hashPassword(body.next)]);
+    // Sign out every other session of this user (keep the current one).
+    await db.query(`DELETE FROM console_sessions WHERE user_id=$1 AND token_hash <> $2`, [u.id, sha256Hex(getCookie(c, COOKIE) ?? '')]);
     await audit(db, { id: u.id, label: u.email }, 'console.password_changed');
     return c.json({ ok: true });
   });
@@ -220,6 +246,14 @@ export function consoleRoutes(db: Db) {
 
   app.post('/tenants', async (c) => {
     const u = c.get('user');
+    // Each business can run heavy Lab jobs; cap how many one person creates (E-07).
+    if (!isPlatform(u)) {
+      const [{ n }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM tenant_members WHERE user_id=$1 AND role='OWNER'`, [u.id]);
+      if (Number(n) >= 5 || createBusinessByUser.blocked(u.id)) {
+        throw badRequest('Business limit reached for this account (5). Contact NoosGuard to raise it.');
+      }
+      createBusinessByUser.hit(u.id);
+    }
     const body = parse(
       z.object({
         slug: z.string().regex(/^[a-z0-9-]{2,40}$/).optional(),
@@ -289,7 +323,16 @@ export function consoleRoutes(db: Db) {
     if (body.onboarding) {
       await db.query(`UPDATE tenants SET onboarding = onboarding || $2::jsonb WHERE id=$1`, [id, JSON.stringify(body.onboarding)]);
     }
-    if (body.webhookUrl !== undefined) await set('webhook_url', body.webhookUrl);
+    if (body.webhookUrl !== undefined) {
+      if (body.webhookUrl) {
+        try {
+          validateWebhookUrl(body.webhookUrl);
+        } catch (err) {
+          throw badRequest(err instanceof Error ? err.message : 'Invalid webhook URL.');
+        }
+      }
+      await set('webhook_url', body.webhookUrl);
+    }
     if (body.allowedOrigins) await set('allowed_origins', body.allowedOrigins);
     if (body.pulseConfig) await set('pulse_config', JSON.stringify(body.pulseConfig), '::jsonb');
     await audit(db, t.actor, 'tenant.updated', { tenantId: id, detail: body as Record<string, unknown> });
@@ -420,12 +463,27 @@ export function consoleRoutes(db: Db) {
       z.object({ email: z.string().trim().email(), name: z.string().trim().min(2).max(120), role: z.enum(MEMBER_ROLES) }),
       await readJson(c),
     );
-    if (body.role === 'OWNER' && t.memberRole !== 'OWNER') throw forbidden('Only an owner can add another owner.');
+    // Ownership and the checker role shape governance: only an owner grants them,
+    // otherwise an admin could appoint their own approver (maker = checker).
+    if ((body.role === 'OWNER' || body.role === 'APPROVER') && t.memberRole !== 'OWNER' && !t.user.role.startsWith('PLATFORM')) {
+      throw forbidden(`Only an owner can grant the ${body.role} role.`);
+    }
     const email = body.email.toLowerCase();
     let initialPassword: string | null = null;
     const userId = await db.tx(async (q) => {
       const [existing] = await q.query<{ id: string; role: string }>(`SELECT id, role FROM users WHERE email=$1`, [email]);
       let id = existing?.id;
+      if (id) {
+        const [current] = await q.query<{ role: string }>(`SELECT role FROM tenant_members WHERE tenant_id=$1 AND user_id=$2`, [t.tenant.id, id]);
+        if (current?.role === 'OWNER' && body.role !== 'OWNER') {
+          if (t.memberRole !== 'OWNER') throw forbidden('Only an owner can change another owner’s role.');
+          const [{ owners }] = await q.query<{ owners: string }>(
+            `SELECT COUNT(*) AS owners FROM tenant_members WHERE tenant_id=$1 AND role='OWNER' AND user_id <> $2`,
+            [t.tenant.id, id],
+          );
+          if (Number(owners) === 0) throw badRequest('A business needs at least one owner.');
+        }
+      }
       if (!id) {
         id = uuid();
         initialPassword = `${randomToken(9)}-Ng1`;
@@ -452,6 +510,9 @@ export function consoleRoutes(db: Db) {
     t.require('members');
     const uid = c.req.param('uid');
     if (uid === t.user.id) throw badRequest('You cannot remove yourself.');
+    const [target] = await db.query<{ role: string }>(`SELECT role FROM tenant_members WHERE tenant_id=$1 AND user_id=$2`, [t.tenant.id, uid]);
+    if (!target) throw notFound('Member not found.');
+    if (target.role === 'OWNER' && t.memberRole !== 'OWNER') throw forbidden('Only an owner can remove another owner.');
     const [{ owners }] = await db.query<{ owners: string }>(
       `SELECT COUNT(*) AS owners FROM tenant_members WHERE tenant_id=$1 AND role='OWNER' AND user_id <> $2`,
       [t.tenant.id, uid],
@@ -573,8 +634,8 @@ export function consoleRoutes(db: Db) {
       await readJson(c),
     );
     const rows = await db.query<{ src: string }>(
-      `UPDATE shield_scripts SET status=$3, justification=$4, reviewed_by=$5 WHERE id=$1 AND tenant_id=$2 RETURNING src`,
-      [c.req.param('id'), t.tenant.id, body.status, body.justification, t.user.id],
+      `UPDATE shield_scripts SET status=$3, justification=$4, reviewed_by=$5 WHERE id=$1 AND tenant_id=$2 AND livemode=$6 RETURNING src`,
+      [c.req.param('id'), t.tenant.id, body.status, body.justification, t.user.id, t.livemode],
     );
     if (!rows[0]) throw notFound('Script not found.');
     await audit(db, t.actor, `shield.script.${body.status.toLowerCase()}`, { tenantId: t.tenant.id, target: rows[0].src, detail: body });
@@ -584,10 +645,11 @@ export function consoleRoutes(db: Db) {
   app.post('/shield/alerts/:id/ack', async (c) => {
     const t = await ctx(c);
     t.require('ack');
-    await db.query(`UPDATE shield_alerts SET acknowledged_by=$3, acknowledged_at=NOW() WHERE id=$1 AND tenant_id=$2`, [
+    await db.query(`UPDATE shield_alerts SET acknowledged_by=$3, acknowledged_at=NOW() WHERE id=$1 AND tenant_id=$2 AND livemode=$4`, [
       c.req.param('id'),
       t.tenant.id,
       t.user.id,
+      t.livemode,
     ]);
     await audit(db, t.actor, 'shield.alert.acknowledged', { tenantId: t.tenant.id, target: c.req.param('id') });
     return c.json({ ok: true });
@@ -610,8 +672,8 @@ export function consoleRoutes(db: Db) {
     t.require('manage');
     const body = parse(z.object({ status: z.enum(['OK', 'WATCH', 'BLOCKED']), reason: z.string().min(3).max(300) }), await readJson(c));
     const rows = await db.query<{ bin: string; last4: string }>(
-      `UPDATE cards SET status=$3, status_reason=$4 WHERE id=$1 AND tenant_id=$2 RETURNING bin, last4`,
-      [c.req.param('id'), t.tenant.id, body.status, body.reason],
+      `UPDATE cards SET status=$3, status_reason=$4 WHERE id=$1 AND tenant_id=$2 AND livemode=$5 RETURNING bin, last4`,
+      [c.req.param('id'), t.tenant.id, body.status, body.reason, t.livemode],
     );
     if (!rows[0]) throw notFound('Card not found.');
     publish(t.tenant, 'card.status', { bin: rows[0].bin, last4: rows[0].last4, status: body.status });

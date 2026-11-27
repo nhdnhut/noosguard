@@ -27,7 +27,10 @@ export const env = {
   seedAmazooApiKey: process.env.NG_SEED_AMAZOO_API_KEY ?? '',
   seedAmazooWebhookSecret: process.env.NG_SEED_AMAZOO_WEBHOOK_SECRET ?? '',
   seedAmazooWebhookUrl: str('NG_SEED_AMAZOO_WEBHOOK_URL', 'http://localhost:3000/api/webhooks/noosguard'),
+  /** Password for the demo business accounts (owner/approver of Amazoo). */
   seedPassword: process.env.NG_SEED_PASSWORD ?? '',
+  /** Separate password for platform staff (admin/analyst/auditor). Never shown on the demo login page. */
+  seedAdminPassword: process.env.NG_SEED_ADMIN_PASSWORD ?? '',
   aiIntervalMs: Number(str('NG_AI_INTERVAL_MS', '20000')),
   staticDir: str('NG_STATIC_DIR', './dist'),
   /** Public origin of the reference shop (Amazoo) for SDK origins and the seeded site. */

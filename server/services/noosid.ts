@@ -79,8 +79,12 @@ async function takeChallenge(q: Queryable, id: string, purpose: string) {
 
 /* ---------------------------------------------------------- registration */
 
-export async function beginRegistration(q: Queryable, input: { email: string; displayName: string }) {
+export const LAB_EMAIL_DOMAIN = 'sandbox.noosid.test';
+
+export async function beginRegistration(q: Queryable, input: { email: string; displayName: string }, opts: { lab?: boolean } = {}) {
   const email = input.email.trim().toLowerCase();
+  // Sandbox Lab shoppers live under a reserved domain nobody can register (E-12).
+  if (!opts.lab && email.endsWith(`@${LAB_EMAIL_DOMAIN}`)) throw badRequest('This email domain is reserved for Sandbox Lab.');
   const [exists] = await q.query(`SELECT 1 FROM noosid_users WHERE email=$1`, [email]);
   if (exists) throw conflict('This email already has a NoosID. Sign in with your passkey or use a recovery code.');
   const userHandle = crypto.randomBytes(32);
@@ -394,6 +398,7 @@ export async function claimLink(q: Queryable, userId: string, code: string) {
      WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 AND status='ACTIVE'`,
     [row.tenant_id, row.livemode, row.customer_ref],
   );
+  await expirePendingApprovals(q, row.tenant_id, row.livemode, row.customer_ref);
   const id = uuid();
   await q.query(`INSERT INTO noosid_links (id, user_id, tenant_id, livemode, customer_ref) VALUES ($1,$2,$3,$4,$5)`, [
     id,
@@ -417,7 +422,16 @@ export async function revokeLink(q: Queryable, userId: string, linkId: string) {
     [linkId, userId],
   );
   if (!rows.length) throw notFound('Link not found.');
+  await expirePendingApprovals(q, rows[0].tenant_id, rows[0].livemode, rows[0].customer_ref);
   await audit(q, { id: null, label: `noosid:${userId}` }, 'noosid.link.revoked', { tenantId: rows[0].tenant_id, target: rows[0].customer_ref });
+}
+
+async function expirePendingApprovals(q: Queryable, tenantId: string, livemode: boolean, customerRef: string) {
+  await q.query(
+    `UPDATE noosid_approvals a SET status='EXPIRED', decided_at=NOW() FROM tx_sessions s
+     WHERE a.session_id = s.id AND a.tenant_id=$1 AND a.livemode=$2 AND s.customer_ref=$3 AND a.status='PENDING'`,
+    [tenantId, livemode, customerRef],
+  );
 }
 
 export async function linkedUser(q: Queryable, tenant: Tenant, customerRef: string) {
@@ -542,6 +556,12 @@ export async function finishApproval(
   const { a, tenant, s } = await approvalContext(q, userId, input.approvalId);
   const [locked] = await q.query<{ status: string }>(`SELECT status FROM noosid_approvals WHERE id=$1 FOR UPDATE`, [a.id]);
   if (locked.status !== 'PENDING' || new Date(a.expires_at).getTime() < Date.now()) throw conflict('This approval is no longer pending.');
+  // The approver must still be the NoosID linked to this shop account (E-13):
+  // after a re-link or unlink, the previous NoosID cannot approve.
+  if ((await linkedUser(q, tenant, s.customer_ref)) !== userId) {
+    await q.query(`UPDATE noosid_approvals SET status='EXPIRED', decided_at=NOW() WHERE id=$1`, [a.id]);
+    throw conflict('This shop account is no longer linked to your NoosID.');
+  }
   // The assertion must be over THIS transaction and THIS action.
   const expected = transactionChallenge(sessionCanonical(s, tenant, input.action));
   const cred = await verifyAssertion(q, expected, input.response, userId);

@@ -22,10 +22,11 @@ if [ ! -f .env ]; then
 NG_DOMAIN=${NG_DOMAIN}
 SHOP_DOMAIN=${SHOP_DOMAIN}
 ACME_EMAIL=${ACME_EMAIL:-}
-NG_DEMO_MODE=${NG_DEMO_MODE:-true}
+NG_DEMO_MODE=${NG_DEMO_MODE:-false}
 POSTGRES_PASSWORD=$(rnd 24)
 NG_SECRETS_KEY=$(rnd 32)
 NG_SEED_PASSWORD=Ng-$(pw)
+NG_SEED_ADMIN_PASSWORD=Adm-$(pw)
 NG_AMAZOO_TEST_KEY=ngk_test_$(rnd 24)
 NG_AMAZOO_LIVE_KEY=ngk_live_$(rnd 24)
 NG_AMAZOO_TEST_PK=ngp_$(rnd 16)
@@ -69,7 +70,9 @@ NoosGuard is up.
   Amazoo shop    https://${SHOP_DOMAIN}
   Amazoo admin   https://${SHOP_DOMAIN}/admin         (admin@amazoo.local, finance@amazoo.local)
 
-  NoosGuard demo password : ${NG_SEED_PASSWORD}
+  NoosGuard demo password : ${NG_SEED_PASSWORD}   (owner@amazoo.local, approver@amazoo.local)
+  NoosGuard staff password: in deploy/.env (NG_SEED_ADMIN_PASSWORD) — keep private
+  Demo accounts on login  : ${NG_DEMO_MODE}  (set NG_DEMO_MODE=true for judging)
   Amazoo staff password   : ${AMAZOO_STAFF_PASSWORD}
   Amazoo super-admin      : superadmin@amazoo.local — password in deploy/.env (keep private)
 

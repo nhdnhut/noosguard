@@ -332,6 +332,18 @@ export async function decide(
     throw conflict(`Session already ${s.status.toLowerCase()} with verdict ${s.verdict}.`, { verdict: s.verdict });
   }
 
+  // Customers who linked NoosID approve with a passkey only; a browser key
+  // (which a merchant integration could re-bind) must not bypass that.
+  const [linked] = await q.query(
+    `SELECT 1 FROM noosid_links WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 AND status='ACTIVE'`,
+    [tenant.id, tenant.livemode, s.customer_ref],
+  );
+  if (linked) {
+    throw conflict('This customer approves payments with a NoosID passkey; browser device-key decisions are not accepted.', {
+      code: 'noosid_required',
+    });
+  }
+
   let out: { verdict: 'ALLOW' | 'HOLD' | 'DENY'; reasons: string[] };
   const device = await activeDevice(q, tenant, s.customer_ref);
   const message = sessionCanonical(s, tenant, input.action);
@@ -346,6 +358,16 @@ export async function decide(
     out = await verdictFor(q, tenant, s, input.action, new Date(device.enrolled_at), 'signature_valid', 'customer_denied_on_device');
   }
 
+  // A device bound right after another one was unlinked is the signature of an
+  // account takeover: hold the first payments for a human for 24 hours.
+  if (device && out.verdict === 'ALLOW') {
+    const [swap] = await q.query(
+      `SELECT 1 FROM devices WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 AND status='UNLINKED'
+         AND unlinked_at > NOW() - interval '24 hours' AND unlinked_at <= $4`,
+      [tenant.id, tenant.livemode, s.customer_ref, device.enrolled_at],
+    );
+    if (swap) out = { verdict: 'HOLD', reasons: ['device:replaced within 24 h — human review required'] };
+  }
   if (device && out.reasons[0] !== 'signature_invalid') {
     await q.query(`UPDATE devices SET last_signed_at=NOW() WHERE id=$1`, [device.id]);
   }

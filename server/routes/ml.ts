@@ -2,7 +2,10 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '../db';
 import { type ConsoleUser, tenantContext } from '../lib/access';
-import { notFound, parse, readJson } from '../lib/http';
+import { ApiError, notFound, parse, readJson } from '../lib/http';
+import { limiter } from '../lib/clientIp';
+
+const trainLimiter = limiter(1, 20_000);
 import { audit } from '../services/audit';
 import { listPlaybooks, PLAYBOOKS, playbook, recentRuns, setPlaybook, type PlaybookKey } from '../services/ml/playbooks';
 import {
@@ -47,7 +50,11 @@ export function mlRoutes(db: Db) {
 
   app.post('/ml/train', async (c) => {
     const t = await ctx(c, 'propose');
-    return c.json(await trainModel(db, t.scope, t.actor), 201);
+    // Training is CPU-bound and synchronous: one per business per 20 s (E-07).
+    if (trainLimiter.blocked(t.tenant.id)) throw new ApiError(429, 'rate_limited', 'A model was trained moments ago. Try again in a few seconds.');
+    const out = await trainModel(db, t.scope, t.actor);
+    trainLimiter.hit(t.tenant.id); // only completed trainings count
+    return c.json(out, 201);
   });
 
   app.post('/ml/models/:id/shadow', async (c) => {
@@ -95,6 +102,14 @@ export function mlRoutes(db: Db) {
     const key = c.req.param('key') as PlaybookKey;
     if (!(key in PLAYBOOKS)) throw notFound('Unknown playbook.');
     const body = parse(z.object({ enabled: z.boolean(), params: z.record(z.number()).default({}) }), await readJson(c));
+    // Weakening a protection (switching it off, or loosening a risk threshold)
+    // needs checker rights, so an admin alone cannot undo an approved model (E-14).
+    const current = await playbook(db, t.scope, key);
+    const loosens =
+      (current.enabled && !body.enabled) ||
+      (key === 'hold_high_risk' && (body.params.threshold ?? current.params.threshold) > current.params.threshold) ||
+      (key === 'waive_low_risk_challenge' && (body.params.maxRisk ?? current.params.maxRisk) > current.params.maxRisk);
+    if (loosens) t.require('approve');
     await setPlaybook(db, t.scope, key, body.enabled, body.params, t.actor);
     return c.json({ ok: true });
   });

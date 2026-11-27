@@ -43,6 +43,7 @@ services:
       NG_RP_ID: ${NG_DOMAIN}
       NG_RP_ORIGINS: https://${NG_DOMAIN}
       NG_SEED_PASSWORD: ${NG_SEED_PASSWORD:?set NG_SEED_PASSWORD}
+      NG_SEED_ADMIN_PASSWORD: ${NG_SEED_ADMIN_PASSWORD:?set NG_SEED_ADMIN_PASSWORD}
       NG_SEED_AMAZOO_ORIGIN: https://${SHOP_DOMAIN}
       NG_SEED_AMAZOO_API_KEY: ${NG_AMAZOO_TEST_KEY:?set NG_AMAZOO_TEST_KEY}
       NG_SEED_AMAZOO_LIVE_API_KEY: ${NG_AMAZOO_LIVE_KEY:?set NG_AMAZOO_LIVE_KEY}
@@ -51,6 +52,8 @@ services:
       NG_SEED_AMAZOO_WEBHOOK_SECRET: ${NG_AMAZOO_WEBHOOK_SECRET:?set NG_AMAZOO_WEBHOOK_SECRET}
       # Webhooks travel on the internal network.
       NG_SEED_AMAZOO_WEBHOOK_URL: http://amazoo:3000/api/webhooks/noosguard
+      # The only internal host webhooks may reach (SSRF protection blocks all others).
+      NG_WEBHOOK_INTERNAL_HOSTS: amazoo
       NG_DEMO_MODE: ${NG_DEMO_MODE:-false}
     logging: *logging
 

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app';
 import { migrate, openDb, type Db } from './db';
@@ -193,5 +194,34 @@ describe('NoosID passkeys', () => {
   it('requires the NoosID header on mutations (CSRF)', async () => {
     const res = await app.request('/noosid/api/logout', { method: 'POST', headers: { cookie: person.cookie } });
     expect(res.status).toBe(403);
+  });
+});
+
+describe('device-key bypass protections (security review E-08)', () => {
+  const sign = (pem: crypto.KeyObject, text: string) =>
+    crypto.sign('sha256', Buffer.from(text), { key: pem, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+
+  it('a NoosID-linked customer cannot be approved with a browser device key', async () => {
+    const keys = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    // user:mai is linked to NoosID earlier in this file; an attacker binds a browser key.
+    await v1('/devices/unlink', { customerRef: 'user:mai' });
+    expect((await v1('/devices/enroll', { customerRef: 'user:mai', publicJwk: keys.publicKey.export({ format: 'jwk' }) })).status).toBe(201);
+    const created = await (await v1('/sessions', { orderRef: 'AMZ-E08-1', amountCents: 990000, currency: 'VND', customerRef: 'user:mai' })).json();
+    const res = await v1(`/sessions/${created.session.id}/decide`, { action: 'approve', signature: sign(keys.privateKey, created.session.canonical.approve) });
+    expect(res.status).toBe(409);
+    expect((await (await v1(`/sessions/${created.session.id}`)).json()).verdict).toBeNull();
+  });
+
+  it('a device bound right after another was unlinked is held for review', async () => {
+    const first = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const second = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    expect((await v1('/devices/enroll', { customerRef: 'user:swap', publicJwk: first.publicKey.export({ format: 'jwk' }) })).status).toBe(201);
+    await new Promise((r) => setTimeout(r, 20));
+    await v1('/devices/unlink', { customerRef: 'user:swap' });
+    expect((await v1('/devices/enroll', { customerRef: 'user:swap', publicJwk: second.publicKey.export({ format: 'jwk' }) })).status).toBe(201);
+    const created = await (await v1('/sessions', { orderRef: 'AMZ-E08-2', amountCents: 50000, currency: 'VND', customerRef: 'user:swap' })).json();
+    const out = await (await v1(`/sessions/${created.session.id}/decide`, { action: 'approve', signature: sign(second.privateKey, created.session.canonical.approve) })).json();
+    expect(out.verdict).toBe('HOLD');
+    expect(out.reasons[0]).toMatch(/^device:replaced/);
   });
 });

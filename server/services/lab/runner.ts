@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { Db } from '../../db';
 import { publish } from '../../lib/bus';
 import { decryptSecret, encryptSecret, randomToken, uuid } from '../../lib/crypto';
-import { conflict } from '../../lib/http';
+import { ApiError, conflict } from '../../lib/http';
 import { SoftAuthenticator, type SoftAuthenticatorState } from '../../lib/softAuthenticator';
 import { audit, type Actor } from '../audit';
 import { startNoosidSession } from '../noosid';
@@ -57,6 +57,7 @@ interface TenantRow {
 }
 
 const running = new Map<string, { stop: boolean }>();
+const MAX_CONCURRENT_RUNS = Number(process.env.NG_LAB_MAX_CONCURRENT ?? 3);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const clamp = (v: unknown, lo: number, hi: number, d: number) => {
@@ -535,6 +536,10 @@ export async function startRun(db: Db, tenant: TenantRow, actor: Actor, scenario
   if (ds?.status !== 'READY') throw conflict('Generate the Lab dataset first.');
   const [busy] = await db.query(`SELECT 1 FROM lab_runs WHERE tenant_id=$1 AND status='RUNNING'`, [tenant.id]);
   if (busy) throw conflict('Another Lab run is in progress. Stop it or wait for it to finish.');
+  // Platform-wide cap so many businesses cannot saturate the server together (E-07).
+  if (running.size >= MAX_CONCURRENT_RUNS) {
+    throw new ApiError(429, 'lab_busy', `The Sandbox Lab is busy (${MAX_CONCURRENT_RUNS} runs in progress). Try again in a minute.`);
+  }
   const params = normaliseParams(scenario, rawParams);
   const id = uuid();
   // A short-lived Test-mode key, revoked when the run ends.

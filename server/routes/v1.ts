@@ -8,6 +8,7 @@ import { publish } from '../lib/bus';
 import { recordCard } from '../services/cards';
 import { DEFAULT_PULSE, pulseCheck } from '../services/pulse';
 import { ingestBeacon, ingestCspReport } from '../services/shield';
+import { LAB_ORIGIN } from '../services/lab/dataset';
 import { attachApproval, createLinkCode, linkedUser } from '../services/noosid';
 import { onPaymentOutcome } from '../services/ml/playbooks';
 import { labelByOrderRef } from '../services/ml/registry';
@@ -47,8 +48,8 @@ async function idempotent<T>(
   const reqHash = sha256Hex(JSON.stringify(body ?? null));
   const result = await db.tx(async (q) => {
     const [prev] = await q.query<{ request_hash: string; status_code: number; response: unknown }>(
-      `SELECT request_hash, status_code, response FROM idempotency_records WHERE tenant_id=$1 AND op=$2 AND key=$3`,
-      [tenant.id, op, key],
+      `SELECT request_hash, status_code, response FROM idempotency_records WHERE tenant_id=$1 AND op=$2 AND key=$3 AND livemode=$4`,
+      [tenant.id, op, key, tenant.livemode],
     );
     if (prev) {
       if (prev.request_hash !== reqHash) {
@@ -58,8 +59,8 @@ async function idempotent<T>(
     }
     const out = await fn(q);
     await q.query(
-      `INSERT INTO idempotency_records (tenant_id, op, key, request_hash, status_code, response) VALUES ($1,$2,$3,$4,$5,$6)`,
-      [tenant.id, op, key, reqHash, status, JSON.stringify(out)],
+      `INSERT INTO idempotency_records (tenant_id, op, key, request_hash, status_code, response, livemode) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [tenant.id, op, key, reqHash, status, JSON.stringify(out), tenant.livemode],
     );
     return { replay: false, status, body: out };
   });
@@ -101,6 +102,10 @@ export function v1Routes(db: Db) {
     }
     return tenant;
   };
+  /** Telemetry writes need an Origin from the merchant's own sites (security review E-10):
+      a script without one, or from elsewhere, cannot plant alerts with the public key. */
+  const telemetryAllowed = (c: Context, tenant: { allowed_origins: string[]; livemode: boolean }, origin = c.req.header('origin')) =>
+    Boolean(origin && (tenant.allowed_origins.includes(origin) || (!tenant.livemode && origin === LAB_ORIGIN)));
 
   app.options('/shield/*', async (c) => {
     await corsFor(c, c.req.query('pk'));
@@ -111,6 +116,7 @@ export function v1Routes(db: Db) {
 
   app.post('/shield/beacon', async (c) => {
     const tenant = await corsFor(c, c.req.query('pk'));
+    if (!telemetryAllowed(c, tenant)) return c.body(null, 403);
     const raw = await c.req.text();
     if (raw.length > 64_000) return c.body(null, 413);
     const body = parse(
@@ -133,6 +139,8 @@ export function v1Routes(db: Db) {
 
   app.post('/shield/csp', async (c) => {
     const tenant = await corsFor(c, c.req.query('pk'));
+    // Browsers send CSP reports without an Origin header; accept those only
+    // when the report's document belongs to an allowed site.
     const raw = await c.req.text();
     let report: Record<string, unknown> = {};
     try {
@@ -141,7 +149,17 @@ export function v1Routes(db: Db) {
       return c.body(null, 204);
     }
     const list = Array.isArray(report) ? report.map((r) => (r as { body?: Record<string, unknown> }).body ?? r) : [report];
-    for (const r of list.slice(0, 10)) await ingestCspReport(db, tenant, r as Record<string, unknown>);
+    for (const r of list.slice(0, 10)) {
+      const doc = String((r as Record<string, unknown>)['document-uri'] ?? (r as Record<string, unknown>).documentURL ?? '');
+      let docOrigin: string | undefined;
+      try {
+        docOrigin = new URL(doc).origin;
+      } catch {
+        docOrigin = undefined;
+      }
+      if (!telemetryAllowed(c, tenant, docOrigin)) continue;
+      await ingestCspReport(db, tenant, r as Record<string, unknown>);
+    }
     return c.body(null, 204);
   });
 

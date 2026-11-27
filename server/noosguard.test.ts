@@ -203,8 +203,15 @@ describe('NoosAI + human-in-the-loop', () => {
 describe('NoosShield', () => {
   it('learns a page inventory, then alerts on a newly injected foreign script', async () => {
     const [t] = await db.query<{ publishable_key: string }>(`SELECT publishable_key FROM tenants`);
-    const beacon = (b: object) =>
-      app.request(`/v1/shield/beacon?pk=${t.publishable_key}`, { method: 'POST', body: JSON.stringify(b) });
+    const beacon = (b: object, origin: string | null = 'http://localhost:3000') =>
+      app.request(`/v1/shield/beacon?pk=${t.publishable_key}`, {
+        method: 'POST',
+        body: JSON.stringify(b),
+        headers: origin ? { origin } : {},
+      });
+    // Forged telemetry (no Origin, or a foreign one) is refused (security review E-10).
+    expect((await beacon({ page: '/x', origin: 'http://localhost:3000', kind: 'inventory' }, null)).status).toBe(403);
+    expect((await beacon({ page: '/x', origin: 'https://evil.example', kind: 'inventory' }, 'https://evil.example')).status).toBe(403);
     await beacon({ page: '/checkout/card-gateway/:id', origin: 'http://localhost:3000', kind: 'inventory', scripts: [{ src: 'http://localhost:3000/app.js', hash: 'aa' }] });
     await db.query(`UPDATE shield_scripts SET first_seen = NOW() - interval '5 minutes'`);
     await beacon({

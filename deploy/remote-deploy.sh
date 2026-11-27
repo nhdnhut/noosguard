@@ -25,4 +25,4 @@ git -C "$HERE" archive --format=tar HEAD | ssh "$HOST" "tar -xf - -C $REMOTE_DIR
 git -C "$AMAZOO_LOCAL" archive --format=tar HEAD | ssh "$HOST" "tar -xf - -C $REMOTE_DIR/amazoo"
 
 ssh -t "$HOST" "cd $REMOTE_DIR/noosguard/deploy && chmod +x bootstrap.sh && \
-  NG_DOMAIN='${NG_DOMAIN:-}' SHOP_DOMAIN='${SHOP_DOMAIN:-}' ACME_EMAIL='${ACME_EMAIL:-}' AMAZOO_DIR=../../amazoo ./bootstrap.sh $*"
+  NG_DOMAIN='${NG_DOMAIN:-}' SHOP_DOMAIN='${SHOP_DOMAIN:-}' ACME_EMAIL='${ACME_EMAIL:-}' NG_DEMO_MODE='${NG_DEMO_MODE:-false}' AMAZOO_DIR=../../amazoo ./bootstrap.sh $*"
