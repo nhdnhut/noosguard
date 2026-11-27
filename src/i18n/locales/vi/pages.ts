@@ -48,12 +48,12 @@ export const pagesVi: PagesMessages = {
       {
         id: 'protection',
         title: 'Bảo vệ Trang Thanh toán & Vận tốc (NoosShield / NoosPulse)',
-        status: 'ROADMAP',
-        summary: 'Hai mô-đun mở rộng nhằm che phủ điểm mù skimming phía trình duyệt và tấn công dò thẻ theo BIN.',
+        status: 'AVAILABLE',
+        summary: 'Bảo vệ toàn vẹn trang thanh toán và vận tốc trước ủy quyền ở sandbox, đang chạy trên cửa hàng tham chiếu Amazoo.',
         points: [
-          'NoosShield: Giám sát DOM 100% phiên và kiểm kê script theo định hướng PCI DSS 6.4.3 / 11.6.1.',
-          'NoosPulse: Bộ đếm vận tốc dãy BIN trên Redis và chấm điểm hành vi bot tiền cấp phép.',
-          'Trạng thái hiện tại là LỘ TRÌNH — chưa kích hoạt trên sản xuất.',
+          'NoosShield: kiểm kê, cấp phép script và cảnh báo can thiệp / CSP theo tinh thần PCI DSS 6.4.3 / 11.6.1 — không phải chứng nhận.',
+          'NoosPulse: cửa sổ trượt theo thiết bị và BIN, chặn dò thẻ hoặc chuyển đột biến sang rà soát của con người.',
+          'Mở rộng Redis, phân tích script AST/ML và chấm điểm bot vẫn thuộc Lộ trình.',
         ],
       },
     ],

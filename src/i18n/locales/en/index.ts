@@ -1,6 +1,7 @@
 import type { LocaleMessages } from '../../../types/i18n';
 import { adminEn } from './admin';
 import { commonEn } from './common';
+import { consoleEn } from './console';
 import { enterpriseEn } from './enterprise';
 import { homeEn } from './home';
 import { pagesEn } from './pages';
@@ -13,4 +14,5 @@ export const enMessages: LocaleMessages = {
   products: productsEn,
   pages: pagesEn,
   admin: adminEn,
+  console: consoleEn,
 };

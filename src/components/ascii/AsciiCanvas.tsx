@@ -88,6 +88,19 @@ export interface AsciiBuffer {
   toPlainText: () => string;
 }
 
+/**
+ * One caption voice across every ASCII drawing: "A E G I S   ·   S H I E L D"
+ * becomes "AEGIS · SHIELD". Plain captions pass through untouched.
+ */
+export function normalizeCaption(raw: string): string {
+  const trimmed = raw.trim();
+  if (!/^\S( \S){3,}/.test(trimmed)) return trimmed;
+  return trimmed
+    .split(/\s{2,}/)
+    .map((token) => (/^\S( \S)*$/.test(token) ? token.replace(/ /g, '') : token))
+    .join(' ');
+}
+
 export function fitAsciiCaption(raw: string, cols: number): string {
   const budget = Math.max(8, cols - 2);
   if (raw.length <= budget) return raw;
@@ -130,7 +143,7 @@ export function createAsciiBuffer(rows: number, cols: number): AsciiBuffer {
   };
 
   const centerText = (r: number, str: string, tone: AsciiTone = 'label') => {
-    const fitted = fitAsciiCaption(str, safeCols);
+    const fitted = fitAsciiCaption(normalizeCaption(str), safeCols);
     const start = Math.floor((safeCols - fitted.length) / 2);
     text(r, start, fitted, tone);
   };
@@ -219,13 +232,15 @@ export function createAsciiBuffer(rows: number, cols: number): AsciiBuffer {
     const exact = clamped * safeWidth;
     const full = Math.floor(exact);
     const rem = exact - full;
+    // Line-alphabet meter: a drawn run, a head node, a dotted remainder.
+    const head = Math.min(safeWidth - 1, rem >= 0.35 ? full : Math.max(0, full - 1));
     for (let i = 0; i < safeWidth; i++) {
-      if (i < full) {
-        set(r, c + i, '█', fillTone);
-      } else if (i === full && rem >= 0.35) {
-        set(r, c + i, '▓', fillTone);
+      if (clamped > 0 && i === head) {
+        set(r, c + i, '●', fillTone);
+      } else if (clamped > 0 && i < head) {
+        set(r, c + i, '━', fillTone);
       } else {
-        set(r, c + i, '░', emptyTone);
+        set(r, c + i, '·', emptyTone);
       }
     }
   };

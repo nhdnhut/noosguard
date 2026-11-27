@@ -1,180 +1,104 @@
 import { useState } from 'react';
-import { MagnifyingGlass } from '@phosphor-icons/react';
-import { StatusBadge } from '../../../components/common/StatusBadge';
-import { ADMIN_ORGANIZATIONS } from '../../../config/adminDemoData';
+import { api } from '../../../console/api';
+import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
+import { usePoll } from '../../../console/usePoll';
+import { Btn, ErrorNote, Field, fmtTime, PageHeader, Panel, Pill, Table, Td, useAction, verdictTone } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
-import { usePreferences } from '../../../hooks/usePreferences';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { OrganizationRecord, RelationshipType } from '../../../types/admin';
 
-const RELATIONSHIP_TYPES: RelationshipType[] = [
-  'Internal Organization',
-  'Merchant',
-  'Enterprise Customer',
-  'Integration Partner',
-  'Technology Partner',
-];
+interface DeviceRow {
+  id: string;
+  customer_ref: string;
+  thumbprint: string;
+  status: string;
+  enrolled_at: string;
+  last_signed_at: string | null;
+}
 
 export default function AdminOrganizationsPage() {
-  const { t, pick } = useI18n();
-  const { adminTheme } = usePreferences();
-  const isDark = adminTheme === 'dark';
-  const { organizations, meta } = t.admin;
+  const { t, locale } = useI18n();
+  const c = t.console;
+  const o = c.orgs;
+  const { tenants, refreshTenants, can } = useConsole();
+  const tp = useTenantPath();
+  const devices = usePoll<{ devices: DeviceRow[] }>(tp('/devices'), 6000);
+  const act = useAction();
+  const [form, setForm] = useState({ slug: '', name: '', origins: '', webhookUrl: '' });
 
-  const [query, setQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'ALL' | RelationshipType>('ALL');
-  const [selectedOrg, setSelectedOrg] = useState<OrganizationRecord>(ADMIN_ORGANIZATIONS[1]);
-
-  useDocumentMeta({
-    title: `${organizations.title} | ${meta.title}`,
-    description: meta.description,
-    canonicalPath: ROUTES.adminOrganizations,
-  });
-
-  const filtered = ADMIN_ORGANIZATIONS.filter((org) => {
-    const matchesType = typeFilter === 'ALL' || org.type === typeFilter;
-    const q = query.trim().toLowerCase();
-    const matchesQuery =
-      !q || org.name.toLowerCase().includes(q) || org.identifier.toLowerCase().includes(q);
-    return matchesType && matchesQuery;
-  });
+  useDocumentMeta({ title: `${o.title} | NoosGuard Console`, description: o.subtitle, canonicalPath: ROUTES.adminOrganizations });
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-[var(--ng-admin-text)]">
-          {organizations.title}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--ng-admin-text-muted)]">{organizations.subtitle}</p>
-      </div>
-
-      {/* Filters */}
-      <div className="cf-admin-panel flex flex-wrap items-center gap-3 rounded-xl p-4">
-        <div className="relative min-w-[220px] flex-1">
-          <MagnifyingGlass
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ng-admin-text-muted)]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={organizations.searchPlaceholder}
-            aria-label={organizations.searchPlaceholder}
-            className="min-h-[42px] w-full rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] pl-9 pr-3 text-xs text-[var(--ng-admin-text)] placeholder:text-[var(--ng-admin-text-muted)] focus:border-[#0051C3] focus:outline-none"
-          />
-        </div>
-
-        <select
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value as 'ALL' | RelationshipType)}
-          aria-label={organizations.allTypesFilter}
-          className="min-h-[42px] rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] px-3 text-xs font-medium text-[var(--ng-admin-text)] focus:border-[#0051C3] focus:outline-none"
-        >
-          <option value="ALL">{organizations.allTypesFilter}</option>
-          {RELATIONSHIP_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
+      <PageHeader title={o.title} subtitle={o.subtitle} />
+      <ErrorNote error={act.error} />
+      <Panel title={o.title}>
+        <Table head={Object.values(o.columns)}>
+          {tenants.map((tn) => (
+            <tr key={tn.id}>
+              <Td>
+                <span className="font-semibold text-[var(--ng-admin-text)]">{tn.name}</span>
+                <span className="block font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">{tn.slug}</span>
+              </Td>
+              <Td>
+                <Pill tone="info">{tn.status}</Pill>
+              </Td>
+              <Td mono>{tn.active_keys}</Td>
+              <Td mono>{tn.active_devices}</Td>
+              <Td mono>{tn.sessions_24h}</Td>
+              <Td mono className="text-[11px]">{tn.allowed_origins.join(', ') || '—'}</Td>
+              <Td mono className="max-w-[220px] break-all text-[11px]">{tn.webhook_url ?? '—'}</Td>
+            </tr>
           ))}
-        </select>
-      </div>
+        </Table>
+      </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        {/* Table */}
-        <div className="cf-admin-panel overflow-x-auto rounded-xl p-4">
-          {filtered.length === 0 ? (
-            <div className="py-12 text-center text-sm text-[var(--ng-admin-text-muted)]">
-              {organizations.emptyState}
-            </div>
-          ) : (
-            <table className="w-full min-w-[620px] text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--ng-admin-border)] font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">
-                  <th className="py-2.5 pr-3">{organizations.columns.name}</th>
-                  <th className="py-2.5 pr-3">{organizations.columns.identifier}</th>
-                  <th className="py-2.5 pr-3">{organizations.columns.type}</th>
-                  <th className="py-2.5 pr-3">{organizations.columns.status}</th>
-                  <th className="py-2.5 pr-3">{organizations.columns.modules}</th>
-                  <th className="py-2.5">{organizations.columns.created}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((org) => {
-                  const isSelected = selectedOrg.id === org.id;
-                  return (
-                    <tr
-                      key={org.id}
-                      onClick={() => setSelectedOrg(org)}
-                      className={`cursor-pointer border-b border-[var(--ng-admin-border)]/70 transition-colors ${
-                        isSelected
-                          ? isDark
-                            ? 'bg-sky-400/15'
-                            : 'bg-sky-50'
-                          : 'hover:bg-[var(--ng-admin-hover)]'
-                      }`}
-                    >
-                      <td className="py-3 pr-3 font-semibold text-[var(--ng-admin-text)]">
-                        <div className="flex items-center gap-2">
-                          <span>{org.name}</span>
-                          {org.isDemo && <StatusBadge variant="DEMO" surface={adminTheme} />}
-                        </div>
-                      </td>
-                      <td className="py-3 pr-3 font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">
-                        {org.identifier}
-                      </td>
-                      <td className="py-3 pr-3 text-[var(--ng-admin-text)]">{org.type}</td>
-                      <td className="py-3 pr-3">
-                        <span className="rounded-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] px-2.5 py-0.5 font-mono-tabular text-[10px]">
-                          {org.integrationStatus}
-                        </span>
-                      </td>
-                      <td
-                        className={`py-3 pr-3 font-mono-tabular text-[11px] font-medium ${
-                          isDark ? 'text-blue-400' : 'text-[#0051C3]'
-                        }`}
-                      >
-                        {org.enabledModules.join(', ')}
-                      </td>
-                      <td className="py-3 font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">
-                        {org.createdAt}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        {/* Scope Inspector */}
-        <aside className="cf-admin-panel rounded-xl p-5">
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--ng-admin-border)] pb-3">
-            <h2 className="font-display text-sm font-bold text-[var(--ng-admin-text)]">
-              {organizations.detailTitle}
-            </h2>
-            {selectedOrg.isDemo && <StatusBadge variant="DEMO" surface={adminTheme} />}
-          </div>
-          <h3 className="mt-4 font-display text-lg font-bold text-[var(--ng-admin-text)]">
-            {selectedOrg.name}
-          </h3>
-          <p
-            className={`mt-1 font-mono-tabular text-xs font-medium ${
-              isDark ? 'text-sky-300' : 'text-[#0369A1]'
-            }`}
+      {can('PLATFORM_ADMIN') && (
+        <Panel title={o.createTitle}>
+          <form
+            className="grid gap-3 md:grid-cols-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act.run('create', async () => {
+                await api.post('/tenants', {
+                  slug: form.slug.trim(),
+                  name: form.name.trim(),
+                  allowedOrigins: form.origins.split(',').map((s) => s.trim()).filter(Boolean),
+                  webhookUrl: form.webhookUrl.trim() || null,
+                });
+                setForm({ slug: '', name: '', origins: '', webhookUrl: '' });
+                await refreshTenants();
+              });
+            }}
           >
-            {selectedOrg.identifier} · {selectedOrg.type}
-          </p>
-          <p className="mt-3 text-xs font-semibold text-[var(--ng-admin-text)]">
-            {pick(selectedOrg.relationshipStatus)}
-          </p>
-          <p className="mt-3 rounded-xl border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-3.5 text-xs leading-relaxed text-[var(--ng-admin-text)]">
-            {pick(selectedOrg.scopeNote)}
-          </p>
-        </aside>
-      </div>
+            <Field label={o.slug} value={form.slug} pattern="[a-z0-9-]{2,40}" onChange={(e) => setForm({ ...form, slug: e.target.value })} />
+            <Field label={o.name} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Field label={o.origins} value={form.origins} placeholder="https://shop.example.com" onChange={(e) => setForm({ ...form, origins: e.target.value })} />
+            <Field label={o.webhookUrl} value={form.webhookUrl} type="url" onChange={(e) => setForm({ ...form, webhookUrl: e.target.value })} />
+            <div className="md:col-span-2">
+              <Btn type="submit" variant="primary" busy={act.busy === 'create'} disabled={!form.slug || form.name.length < 2}>
+                {o.create}
+              </Btn>
+            </div>
+          </form>
+        </Panel>
+      )}
+
+      <Panel title={o.devicesTitle}>
+        <Table head={Object.values(o.deviceColumns)} empty={devices.data && devices.data.devices.length === 0 ? c.common.empty : false}>
+          {(devices.data?.devices ?? []).map((d) => (
+            <tr key={d.id}>
+              <Td mono>{d.customer_ref}</Td>
+              <Td mono className="max-w-[200px] truncate">{d.thumbprint}</Td>
+              <Td>
+                <Pill tone={d.status === 'ACTIVE' ? 'ok' : verdictTone(d.status)}>{d.status}</Pill>
+              </Td>
+              <Td mono>{fmtTime(d.enrolled_at, locale)}</Td>
+              <Td mono>{d.last_signed_at ? fmtTime(d.last_signed_at, locale) : c.common.never}</Td>
+            </tr>
+          ))}
+        </Table>
+      </Panel>
     </div>
   );
 }

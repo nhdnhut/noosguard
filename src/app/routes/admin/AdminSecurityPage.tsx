@@ -1,132 +1,217 @@
 import { useState } from 'react';
-import { Info } from '@phosphor-icons/react';
-import { AsciiShieldEmblem } from '../../../components/ascii/AsciiEmblems';
-import { AsciiLiveIndicator } from '../../../components/ascii/AsciiIllustrations';
-import { StatusBadge } from '../../../components/common/StatusBadge';
-import { ADMIN_SECURITY_EVENTS } from '../../../config/adminDemoData';
+import { api } from '../../../console/api';
+import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
+import { usePoll } from '../../../console/usePoll';
+import {
+  Btn,
+  ErrorNote,
+  fill,
+  fmtTime,
+  LoadState,
+  PageHeader,
+  Panel,
+  Pill,
+  Table,
+  Td,
+  useAction,
+  verdictTone,
+} from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
-import { usePreferences } from '../../../hooks/usePreferences';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { SecurityEventRecord } from '../../../types/admin';
 
-type TabKey = 'all' | 'Device Identity' | 'Signed Decision' | 'Policy Snapshot' | 'Audit Schema';
+interface ShieldData {
+  scripts: Array<{ id: string; page: string; src: string; status: 'UNREVIEWED' | 'AUTHORIZED' | 'BLOCKED'; justification: string | null; first_seen: string; last_seen: string }>;
+  alerts: Array<{ id: string; page: string; kind: string; severity: 'low' | 'medium' | 'high'; detail: Record<string, unknown>; acknowledged_at: string | null; created_at: string }>;
+}
+interface PulseData {
+  attempts: Array<{ id: string; card_bin: string; device_ref: string; verdict: 'ALLOW' | 'CHALLENGE' | 'BLOCK'; reasons: string[]; created_at: string }>;
+  config: { deviceDistinctCards: number; deviceWindowSeconds: number; binAttempts: number; binWindowSeconds: number };
+}
+interface AuditData {
+  events: Array<{ id: string; actor_label: string; action: string; target: string | null; created_at: string }>;
+}
+
+type Tab = 'shield' | 'pulse' | 'audit';
 
 export default function AdminSecurityPage() {
-  const { t, pick } = useI18n();
-  const { adminTheme } = usePreferences();
-  const isDark = adminTheme === 'dark';
-  const { security, meta } = t.admin;
-  const [activeTab, setActiveTab] = useState<TabKey>('all');
+  const { t, locale } = useI18n();
+  const c = t.console;
+  const s = c.security;
+  const { can } = useConsole();
+  const tp = useTenantPath();
+  const [tab, setTab] = useState<Tab>('shield');
+  const shield = usePoll<ShieldData>(tab === 'shield' ? tp('/shield') : null, 5000);
+  const pulse = usePoll<PulseData>(tab === 'pulse' ? tp('/pulse') : null, 5000);
+  const audit = usePoll<AuditData>(tab === 'audit' && can('PLATFORM_ADMIN', 'AUDITOR') ? '/audit' : null, 8000);
+  const act = useAction();
 
-  useDocumentMeta({
-    title: `${security.title} | ${meta.title}`,
-    description: meta.description,
-    canonicalPath: ROUTES.adminSecurity,
-  });
+  useDocumentMeta({ title: `${s.title} | NoosGuard Console`, description: s.subtitle, canonicalPath: ROUTES.adminSecurity });
 
-  const tabs: { key: TabKey; label: string }[] = [
-    { key: 'all', label: security.tabs.all },
-    { key: 'Device Identity', label: security.tabs.identity },
-    { key: 'Signed Decision', label: security.tabs.decisions },
-    { key: 'Policy Snapshot', label: security.tabs.policies },
-    { key: 'Audit Schema', label: security.tabs.audit },
-  ];
-
-  const rows: SecurityEventRecord[] =
-    activeTab === 'all'
-      ? ADMIN_SECURITY_EVENTS
-      : ADMIN_SECURITY_EVENTS.filter((e) => e.category === activeTab);
+  const setScript = (id: string, status: 'AUTHORIZED' | 'BLOCKED') => {
+    const justification = window.prompt(s.justification);
+    if (!justification || justification.trim().length < 3) return;
+    void act.run(`${status}-${id}`, async () => {
+      await api.post(tp(`/shield/scripts/${id}`), { status, justification });
+      await shield.reload();
+    });
+  };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-[var(--ng-admin-text)]">
-          {security.title}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--ng-admin-text-muted)]">{security.subtitle}</p>
-      </div>
-
-      <div
-        className={`flex items-start gap-2.5 rounded-xl border p-4 text-xs leading-relaxed ${
-          isDark
-            ? 'border-blue-400/30 bg-blue-500/10 text-blue-100'
-            : 'border-[#BFDBFE] bg-[#EFF6FF] text-[#0051C3]'
-        }`}
-      >
-        <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <p>{security.demoRecordNote}</p>
-      </div>
-
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={security.title}>
-        {tabs.map((tab) => (
+      <PageHeader title={s.title} subtitle={s.subtitle} />
+      <div role="tablist" aria-label={s.title} className="inline-flex gap-1.5 rounded-full border border-[var(--ng-admin-border)] p-1">
+        {(['shield', 'pulse', 'audit'] as const).map((id) => (
           <button
-            key={tab.key}
-            type="button"
+            key={id}
             role="tab"
-            aria-selected={activeTab === tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold ${
-              activeTab === tab.key
-                ? 'cf-admin-keycap-active text-[#061826]'
-                : 'cf-admin-keycap text-[var(--ng-admin-text-muted)] hover:text-[var(--ng-admin-text)]'
-            }`}
+            type="button"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`min-h-[34px] px-4 text-xs font-semibold ${tab === id ? 'cf-admin-keycap-active' : 'cf-admin-keycap'}`}
           >
-            <span className="relative z-10">{tab.label}</span>
+            {s.tabs[id]}
           </button>
         ))}
       </div>
+      <ErrorNote error={act.error} />
 
-      <section aria-hidden="true" className="cf-admin-panel rounded-xl p-4">
-        <AsciiShieldEmblem
-          size="xs"
-          status={activeTab === 'Policy Snapshot' ? 'review' : 'active'}
-          caption="A E G I S   ·   A U D I T   &   K E Y   G U A R D"
-        />
-      </section>
+      {tab === 'shield' && (
+        <>
+          <p className="text-xs text-[var(--ng-admin-text-muted)]">{s.shieldNote}</p>
+          {!shield.data && <LoadState loading={shield.loading} error={shield.error} onRetry={shield.reload} />}
+          {shield.data && (
+            <>
+              <Panel title={s.alertsTitle}>
+                <Table head={[...Object.values(s.alertColumns), c.common.actions]} empty={shield.data.alerts.length === 0 ? c.common.empty : false}>
+                  {shield.data.alerts.map((a) => (
+                    <tr key={a.id} className={a.acknowledged_at ? 'opacity-60' : ''}>
+                      <Td mono>{a.kind}</Td>
+                      <Td>
+                        <Pill tone={verdictTone(a.severity)}>{a.severity}</Pill>
+                      </Td>
+                      <Td mono>{a.page}</Td>
+                      <Td mono className="max-w-[340px] break-all text-[11px]">
+                        {Object.entries(a.detail)
+                          .map(([k, v]) => `${k}: ${String(v)}`)
+                          .join(' · ')}
+                      </Td>
+                      <Td mono>{fmtTime(a.created_at, locale)}</Td>
+                      <Td>
+                        {a.acknowledged_at ? (
+                          <Pill tone="ok">{s.acked}</Pill>
+                        ) : can('PLATFORM_ADMIN', 'MERCHANT_APPROVER', 'FRAUD_ANALYST') ? (
+                          <Btn
+                            busy={act.busy === `ack-${a.id}`}
+                            onClick={() => act.run(`ack-${a.id}`, async () => {
+                              await api.post(tp(`/shield/alerts/${a.id}/ack`));
+                              await shield.reload();
+                            })}
+                          >
+                            {s.ack}
+                          </Btn>
+                        ) : (
+                          '—'
+                        )}
+                      </Td>
+                    </tr>
+                  ))}
+                </Table>
+              </Panel>
+              <Panel title={s.scriptsTitle}>
+                <Table head={[...Object.values(s.scriptColumns), c.common.actions]} empty={shield.data.scripts.length === 0 ? c.common.empty : false}>
+                  {shield.data.scripts.map((sc) => (
+                    <tr key={sc.id}>
+                      <Td mono>{sc.page}</Td>
+                      <Td mono className="max-w-[360px] break-all text-[11px]">
+                        {sc.src}
+                        {sc.justification && <span className="block text-[var(--ng-admin-text-muted)]">↳ {sc.justification}</span>}
+                      </Td>
+                      <Td>
+                        <Pill tone={verdictTone(sc.status)}>{c.scriptStatus[sc.status]}</Pill>
+                      </Td>
+                      <Td mono>{fmtTime(sc.first_seen, locale)}</Td>
+                      <Td mono>{fmtTime(sc.last_seen, locale)}</Td>
+                      <Td>
+                        {can('PLATFORM_ADMIN', 'MERCHANT_APPROVER') ? (
+                          <span className="flex gap-1.5">
+                            {sc.status !== 'AUTHORIZED' && (
+                              <Btn busy={act.busy === `AUTHORIZED-${sc.id}`} onClick={() => setScript(sc.id, 'AUTHORIZED')}>
+                                {s.authorize}
+                              </Btn>
+                            )}
+                            {sc.status !== 'BLOCKED' && (
+                              <Btn variant="danger" busy={act.busy === `BLOCKED-${sc.id}`} onClick={() => setScript(sc.id, 'BLOCKED')}>
+                                {s.block}
+                              </Btn>
+                            )}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </Td>
+                    </tr>
+                  ))}
+                </Table>
+              </Panel>
+            </>
+          )}
+        </>
+      )}
 
-      <AsciiLiveIndicator
-        status={activeTab === 'Policy Snapshot' ? 'review' : 'active'}
-        label={`FEED :: ${activeTab.toUpperCase()} (${rows.length})`}
-      />
+      {tab === 'pulse' && (
+        <>
+          {!pulse.data && <LoadState loading={pulse.loading} error={pulse.error} onRetry={pulse.reload} />}
+          {pulse.data && (
+            <Panel title={s.pulseTitle}>
+              <p className="mb-3 text-xs text-[var(--ng-admin-text-muted)]">
+                {fill(s.pulseConfig, {
+                  cards: pulse.data.config.deviceDistinctCards,
+                  deviceWindow: pulse.data.config.deviceWindowSeconds,
+                  bin: pulse.data.config.binAttempts,
+                  binWindow: pulse.data.config.binWindowSeconds,
+                })}
+              </p>
+              <Table head={Object.values(s.pulseColumns)} empty={pulse.data.attempts.length === 0 ? c.common.empty : false}>
+                {pulse.data.attempts.map((a) => (
+                  <tr key={a.id}>
+                    <Td mono>{fmtTime(a.created_at, locale)}</Td>
+                    <Td mono>{a.card_bin}</Td>
+                    <Td mono className="max-w-[180px] truncate">{a.device_ref}</Td>
+                    <Td>
+                      <Pill tone={verdictTone(a.verdict)}>{c.pulseVerdict[a.verdict]}</Pill>
+                    </Td>
+                    <Td mono className="text-[11px]">{a.reasons.join(' · ') || '—'}</Td>
+                  </tr>
+                ))}
+              </Table>
+            </Panel>
+          )}
+        </>
+      )}
 
-      <div className="space-y-3">
-        {rows.map((evt) => (
-          <article key={evt.id} className="cf-admin-panel rounded-xl p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge variant="DEMO" surface={adminTheme} />
-                <span
-                  className={`font-mono-tabular text-xs font-bold ${
-                    isDark ? 'text-blue-400' : 'text-[#0051C3]'
-                  }`}
-                >
-                  {evt.referenceCode}
-                </span>
-                <span className="rounded-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] px-2.5 py-0.5 text-[11px] font-medium">
-                  {evt.category}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {evt.outcome === 'verified' ? (
-                  <StatusBadge variant="AVAILABLE" surface={adminTheme} customLabel="VERIFIED" />
-                ) : (
-                  <StatusBadge variant={evt.outcome} surface={adminTheme} />
-                )}
-                <span className="font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">
-                  {evt.timestamp}
-                </span>
-              </div>
-            </div>
-
-            <p className="mt-2.5 text-sm text-[var(--ng-admin-text)]">{pick(evt.summary)}</p>
-            <p className="mt-1 font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">
-              {evt.organizationName}
-            </p>
-          </article>
+      {tab === 'audit' &&
+        (can('PLATFORM_ADMIN', 'AUDITOR') ? (
+          <>
+            {!audit.data && <LoadState loading={audit.loading} error={audit.error} onRetry={audit.reload} />}
+            {audit.data && (
+              <Panel title={s.auditTitle}>
+                <Table head={Object.values(s.auditColumns)}>
+                  {audit.data.events.map((e) => (
+                    <tr key={e.id}>
+                      <Td mono>{fmtTime(e.created_at, locale)}</Td>
+                      <Td mono>{e.actor_label}</Td>
+                      <Td mono>{e.action}</Td>
+                      <Td mono className="max-w-[260px] truncate">{e.target ?? '—'}</Td>
+                    </tr>
+                  ))}
+                </Table>
+              </Panel>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-[var(--ng-admin-text-muted)]">{s.auditForbidden}</p>
         ))}
-      </div>
     </div>
   );
 }

@@ -28,10 +28,17 @@ describe('i18n key parity and honest claims enforcement', () => {
     expect(viKeys).toEqual(enKeys);
   });
 
-  it('keeps NoosShield and NoosPulse strictly marked as ROADMAP', () => {
-    expect(getProductById('noosshield').status).toBe('ROADMAP');
-    expect(getProductById('noospulse').status).toBe('ROADMAP');
-    expect(getProductById('api').status).toBe('IN_DEVELOPMENT');
+  it('marks sandbox-live modules AVAILABLE while their unbuilt capabilities stay ROADMAP', () => {
+    for (const id of ['noosshield', 'noospulse', 'api'] as const) {
+      const p = getProductById(id);
+      expect(p.status).toBe('AVAILABLE');
+      expect(p.statusNote.en.toLowerCase()).toContain('sandbox');
+    }
+    const cap = (pid: 'noosshield' | 'noospulse' | 'api', cid: string) =>
+      getProductById(pid).capabilities.find((c) => c.id === cid)?.status;
+    expect(cap('noosshield', 'ast-analyzer')).toBe('ROADMAP');
+    expect(cap('noospulse', 'bot-sequence')).toBe('ROADMAP');
+    expect(cap('api', 'psp-webhooks')).toBe('ROADMAP');
     expect(PRODUCT_CATALOG).toHaveLength(5);
   });
 

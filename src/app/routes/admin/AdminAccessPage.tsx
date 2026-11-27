@@ -1,130 +1,127 @@
-import { ShieldCheck, WarningOctagon } from '@phosphor-icons/react';
-import { ADMIN_RBAC_ROLES } from '../../../config/adminDemoData';
+import { useState } from 'react';
+import { api, type Role } from '../../../console/api';
+import { useConsole } from '../../../console/ConsoleAuth';
+import { usePoll } from '../../../console/usePoll';
+import { Btn, ErrorNote, Field, fmtTime, LoadState, PageHeader, Panel, Pill, Select, Table, Td, useAction } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
-import { usePreferences } from '../../../hooks/usePreferences';
 import { useI18n } from '../../../i18n/I18nProvider';
 
-export default function AdminAccessPage() {
-  const { t, pick } = useI18n();
-  const { adminTheme } = usePreferences();
-  const isDark = adminTheme === 'dark';
-  const { access, meta } = t.admin;
+interface UserRow {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  tenant_name: string | null;
+  disabled: boolean;
+  last_login_at: string | null;
+}
 
-  useDocumentMeta({
-    title: `${access.title} | ${meta.title}`,
-    description: meta.description,
-    canonicalPath: ROUTES.adminAccess,
-  });
+const ROLES: Role[] = ['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'MERCHANT_APPROVER', 'AUDITOR'];
+
+export default function AdminAccessPage() {
+  const { t, locale } = useI18n();
+  const c = t.console;
+  const a = c.access;
+  const { can, tenants, user } = useConsole();
+  const canRead = can('PLATFORM_ADMIN', 'AUDITOR');
+  const users = usePoll<{ users: UserRow[] }>(canRead ? '/users' : null, 0);
+  const act = useAction();
+  const [form, setForm] = useState({ email: '', name: '', role: 'FRAUD_ANALYST' as Role, tenantId: '', password: '' });
+
+  useDocumentMeta({ title: `${a.title} | NoosGuard Console`, description: a.subtitle, canonicalPath: ROUTES.adminAccess });
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-[var(--ng-admin-text)]">
-          {access.title}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--ng-admin-text-muted)]">{access.subtitle}</p>
-      </div>
-
-      {/* Explicit Auth Boundary Disclosure */}
-      <div
-        className={`rounded-xl border p-5 ${
-          isDark
-            ? 'border-amber-400/35 bg-amber-500/10 text-amber-100'
-            : 'border-amber-200 bg-amber-50 text-amber-950'
-        }`}
-      >
-        <div
-          className={`flex items-center gap-2 ${isDark ? 'text-amber-300' : 'text-amber-800'}`}
-        >
-          <WarningOctagon size={20} weight="bold" aria-hidden="true" />
-          <h2 className="font-display text-sm font-bold uppercase tracking-[0.06em]">
-            {access.authBoundaryWarningTitle}
-          </h2>
-        </div>
-        <p className="mt-2 text-xs leading-relaxed">{access.authBoundaryWarningBody}</p>
-      </div>
-
-      {/* RBAC Matrix */}
-      <section className="cf-admin-panel overflow-x-auto rounded-xl p-5">
-        <table className="w-full min-w-[740px] text-left text-xs">
-          <thead>
-            <tr className="border-b border-[var(--ng-admin-border)] font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">
-              <th className="py-2.5 pr-3">{access.matrixColumns.role}</th>
-              <th className="py-2.5 pr-3">{access.matrixColumns.organizations}</th>
-              <th className="py-2.5 pr-3">{access.matrixColumns.policies}</th>
-              <th className="py-2.5 pr-3">{access.matrixColumns.integrations}</th>
-              <th className="py-2.5 pr-3">{access.matrixColumns.aiConsole}</th>
-              <th className="py-2.5 pr-3">{access.matrixColumns.auditLogs}</th>
-              <th className="py-2.5">{access.matrixColumns.accessControl}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ADMIN_RBAC_ROLES.map((role) => (
-              <tr key={role.id} className="border-b border-[var(--ng-admin-border)]/70">
-                <td className="py-3 pr-3">
-                  <div className="font-bold text-[var(--ng-admin-text)]">{pick(role.title)}</div>
-                  <div className="mt-0.5 text-[11px] text-[var(--ng-admin-text-muted)]">
-                    {role.name}
-                  </div>
-                </td>
-                <td className="py-3 pr-3 font-mono-tabular">{role.permissions.organizations}</td>
-                <td className="py-3 pr-3 font-mono-tabular">{role.permissions.policies}</td>
-                <td className="py-3 pr-3 font-mono-tabular">{role.permissions.integrations}</td>
-                <td className="py-3 pr-3 font-mono-tabular">{role.permissions.aiConsole}</td>
-                <td className="py-3 pr-3 font-mono-tabular">{role.permissions.auditLogs}</td>
-                <td className="py-3 font-mono-tabular">{role.permissions.accessControl}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      {/* Role Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {ADMIN_RBAC_ROLES.map((role) => (
-          <article key={role.id} className="cf-admin-panel rounded-xl p-4">
-            <h3 className="font-display text-sm font-bold text-[var(--ng-admin-text)]">
-              {pick(role.title)}
-            </h3>
-            <p
-              className={`mt-0.5 font-mono-tabular text-[11px] font-medium ${
-                isDark ? 'text-sky-300' : 'text-[#0369A1]'
-              }`}
-            >
-              {role.name}
-            </p>
-            <p className="mt-2 text-xs leading-relaxed text-[var(--ng-admin-text-muted)]">
-              {pick(role.scope)}
-            </p>
-          </article>
-        ))}
-      </div>
-
-      {/* Required Backend Contracts */}
-      <section className="cf-admin-panel rounded-xl p-5">
-        <div
-          className={`flex items-center gap-2 ${isDark ? 'text-blue-400' : 'text-[#0051C3]'}`}
-        >
-          <ShieldCheck size={18} weight="bold" aria-hidden="true" />
-          <h2 className="font-display text-base font-bold text-[var(--ng-admin-text)]">
-            {access.backendContractsTitle}
-          </h2>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {access.backendContracts.map((item) => (
-            <div
-              key={item.contract}
-              className="rounded-xl border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-3.5"
-            >
-              <h3 className="text-xs font-bold text-[var(--ng-admin-text)]">{item.contract}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--ng-admin-text-muted)]">
-                {item.detail}
-              </p>
-            </div>
+      <PageHeader title={a.title} subtitle={a.subtitle} />
+      <Panel title={c.roles[user?.role ?? 'AUDITOR']}>
+        <ul className="grid gap-2 text-xs sm:grid-cols-2">
+          {ROLES.map((r) => (
+            <li key={r} className="flex items-center gap-2">
+              <Pill tone={r === user?.role ? 'info' : 'neutral'}>{r}</Pill>
+              <span className="text-[var(--ng-admin-text-secondary)]">{c.roles[r]}</span>
+            </li>
           ))}
-        </div>
-      </section>
+        </ul>
+      </Panel>
+      {!canRead ? (
+        <p className="text-sm text-[var(--ng-admin-text-muted)]">{c.common.forbidden}</p>
+      ) : (
+        <>
+          <ErrorNote error={act.error} />
+          {!users.data && <LoadState loading={users.loading} error={users.error} onRetry={users.reload} />}
+          {users.data && (
+            <Panel title={a.title}>
+              <Table head={[...Object.values(a.columns), c.common.actions]}>
+                {users.data.users.map((u) => (
+                  <tr key={u.id} className={u.disabled ? 'opacity-55' : ''}>
+                    <Td>{u.name}</Td>
+                    <Td mono>{u.email}</Td>
+                    <Td>
+                      <Pill tone="info">{u.role}</Pill>
+                    </Td>
+                    <Td>{u.tenant_name ?? '—'}</Td>
+                    <Td mono>{u.last_login_at ? fmtTime(u.last_login_at, locale) : c.common.never}</Td>
+                    <Td>{u.disabled ? <Pill tone="bad">{a.disabled}</Pill> : <Pill tone="ok">{a.active}</Pill>}</Td>
+                    <Td>
+                      {can('PLATFORM_ADMIN') && !u.disabled && u.id !== user?.id ? (
+                        <Btn
+                          variant="danger"
+                          busy={act.busy === u.id}
+                          onClick={() => act.run(u.id, async () => {
+                            await api.post(`/users/${u.id}/disable`);
+                            await users.reload();
+                          })}
+                        >
+                          {a.disable}
+                        </Btn>
+                      ) : (
+                        '—'
+                      )}
+                    </Td>
+                  </tr>
+                ))}
+              </Table>
+            </Panel>
+          )}
+          {can('PLATFORM_ADMIN') && (
+            <Panel title={a.createTitle}>
+              <form
+                className="grid gap-3 md:grid-cols-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void act.run('create', async () => {
+                    await api.post('/users', { ...form, tenantId: form.tenantId || null });
+                    setForm({ email: '', name: '', role: 'FRAUD_ANALYST', tenantId: '', password: '' });
+                    await users.reload();
+                  });
+                }}
+              >
+                <Field label={a.name} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                <Field label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <Select
+                  label={a.role}
+                  value={form.role}
+                  onChange={(v) => setForm({ ...form, role: v as Role })}
+                  options={ROLES.map((r) => ({ value: r, label: c.roles[r] }))}
+                />
+                <Select
+                  label={c.common.tenant}
+                  value={form.tenantId}
+                  onChange={(v) => setForm({ ...form, tenantId: v })}
+                  options={[{ value: '', label: a.tenantNone }, ...tenants.map((tn) => ({ value: tn.id, label: tn.name }))]}
+                />
+                <Field label={a.password} type="password" minLength={12} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                <div className="flex items-end">
+                  <Btn type="submit" variant="primary" busy={act.busy === 'create'} disabled={form.password.length < 12 || !form.email || form.name.length < 2}>
+                    {a.create}
+                  </Btn>
+                </div>
+              </form>
+            </Panel>
+          )}
+        </>
+      )}
     </div>
   );
 }

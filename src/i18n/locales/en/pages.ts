@@ -48,12 +48,12 @@ export const pagesEn: PagesMessages = {
       {
         id: 'protection',
         title: 'Transaction Protection (NoosShield & NoosPulse)',
-        status: 'ROADMAP',
-        summary: 'Planned client-side DOM integrity and pre-authorization BIN velocity protection layers.',
+        status: 'AVAILABLE',
+        summary: 'Sandbox payment-page integrity and pre-authorization velocity protection, running on the Amazoo reference store.',
         points: [
-          'NoosShield: Zero-sampling DOM monitoring and script inventory aligned with PCI DSS 6.4.3 / 11.6.1.',
-          'NoosPulse: Redis sliding-window BIN velocity counters and automated bot sequence scoring.',
-          'Status is ROADMAP — not yet active in production environments.',
+          'NoosShield: script inventory, authorization and tamper / CSP alerts mapped to PCI DSS 6.4.3 / 11.6.1 intent — not a certification.',
+          'NoosPulse: device and BIN sliding windows that block card testing or route bursts to human review.',
+          'Redis scale-out, AST/ML script analysis and bot scoring remain on the Roadmap.',
         ],
       },
     ],

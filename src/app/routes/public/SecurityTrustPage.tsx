@@ -1,6 +1,5 @@
 import { ShieldCheck } from '@phosphor-icons/react';
 import {
-  AsciiLiveTelemetryMicroStrip,
   AsciiPageHeroBanner,
 } from '../../../components/architecture/AsciiArtPrimitives';
 import { Button } from '../../../components/common/Button';
@@ -62,7 +61,6 @@ export default function SecurityTrustPage() {
                       {p.detail}
                     </p>
                   </div>
-                  <AsciiLiveTelemetryMicroStrip channel="zero-replace" label={`CTRL_0${idx + 1}`} />
                 </GlassCard>
               </StaggerItem>
             ))}

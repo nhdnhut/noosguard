@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { StatusBadge } from '../../../components/common/StatusBadge';
-import { ADMIN_ORGANIZATIONS } from '../../../config/adminDemoData';
+import { useConsole } from '../../../console/ConsoleAuth';
 import { ROUTES } from '../../../config/brand';
 import { PRODUCT_CATALOG } from '../../../config/products';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
@@ -14,6 +14,7 @@ export default function AdminProductsPage() {
   const { adminTheme } = usePreferences();
   const isDark = adminTheme === 'dark';
   const { products, meta } = t.admin;
+  const { tenants } = useConsole();
   const [filter, setFilter] = useState<'ALL' | ProductStatus>('ALL');
 
   useDocumentMeta({
@@ -60,9 +61,7 @@ export default function AdminProductsPage() {
 
       <div className="grid gap-4 md:grid-cols-2">
         {visibleProducts.map((product) => {
-          const assignedOrgs = ADMIN_ORGANIZATIONS.filter((o) =>
-            o.enabledModules.includes(product.id),
-          );
+          const assignedOrgs = tenants;
           return (
             <article
               key={product.id}

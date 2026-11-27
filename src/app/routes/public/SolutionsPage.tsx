@@ -1,6 +1,5 @@
 import { CheckCircle, Info } from '@phosphor-icons/react';
 import {
-  AsciiLiveTelemetryMicroStrip,
   AsciiPageHeroBanner,
 } from '../../../components/architecture/AsciiArtPrimitives';
 import { Button } from '../../../components/common/Button';
@@ -115,7 +114,6 @@ export default function SolutionsPage() {
                   </div>
                 </div>
 
-                <AsciiLiveTelemetryMicroStrip channel="sector" label={sector.id.toUpperCase()} />
 
                 <p className="mt-4 border-t border-[var(--ng-border-subtle)] pt-3 text-xs font-medium text-[var(--ng-text-muted)]">
                   {sector.regulatoryAlignment}

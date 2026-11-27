@@ -5,13 +5,12 @@ import { useI18n } from '../../i18n/I18nProvider';
 export function DemoBanner() {
   const { t } = useI18n();
   const { adminTheme } = usePreferences();
-  const { shell } = t.admin;
   const isDark = adminTheme === 'dark';
 
   return (
     <div
       role="region"
-      aria-label={shell.demoBannerTitle}
+      aria-label={t.console.common.sandboxTitle}
       className={`mb-6 flex flex-col gap-2 rounded-xl border p-4 text-xs sm:flex-row sm:items-center sm:justify-between ${
         isDark
           ? 'border-sky-400/35 bg-sky-400/10 text-slate-200'
@@ -31,9 +30,9 @@ export function DemoBanner() {
               isDark ? 'text-sky-200' : 'text-[#0369A1]'
             }`}
           >
-            {shell.demoBannerTitle}
+            {t.console.common.sandboxTitle}
           </p>
-          <p className="mt-0.5 leading-relaxed opacity-90">{shell.demoBannerBody}</p>
+          <p className="mt-0.5 leading-relaxed opacity-90">{t.console.common.sandboxBody}</p>
         </div>
       </div>
     </div>

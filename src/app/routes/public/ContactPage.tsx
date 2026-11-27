@@ -1,5 +1,4 @@
 import {
-  AsciiLiveTelemetryMicroStrip,
   AsciiPageHeroBanner,
 } from '../../../components/architecture/AsciiArtPrimitives';
 import { GlassCard } from '../../../components/common/GlassCard';
@@ -42,7 +41,7 @@ export default function ContactPage() {
         </RevealSection>
 
         <StaggerContainer className="mt-10 grid gap-5 md:grid-cols-3">
-          {contact.channels.map((ch, idx) => (
+          {contact.channels.map((ch) => (
             <StaggerItem key={ch.detail}>
               <GlassCard interactive className="flex h-full min-w-0 flex-col justify-between p-5">
                 <div>
@@ -56,7 +55,6 @@ export default function ContactPage() {
                     {ch.note}
                   </p>
                 </div>
-                <AsciiLiveTelemetryMicroStrip channel="stage" label={`CH_0${idx + 1}`} />
               </GlassCard>
             </StaggerItem>
           ))}

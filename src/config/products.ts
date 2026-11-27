@@ -48,8 +48,8 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
           en: '10-Field Canonical Transaction Signing',
         },
         detail: {
-          vi: 'Ký ECDSA SHA-256 theo thứ tự cố định gồm phiên bản, điểm bán, ID đơn, SKU, số lượng, số tiền, tiền tệ, nonce, hạn dùng và quyết định approve/deny.',
-          en: 'ECDSA SHA-256 signatures cover a fixed sequence covering version, merchant, order ID, SKU, quantity, amount, currency, nonce, expiry, and approve/deny.',
+          vi: 'Ký ECDSA SHA-256 theo thứ tự cố định gồm phiên bản, tenant, phiên, mã đơn, số tiền, tiền tệ, khách hàng, nonce, hạn dùng và quyết định approve/deny; số tiền do máy chủ merchant cấp, trình duyệt không thể sửa.',
+          en: 'ECDSA SHA-256 signatures cover a fixed sequence: version, tenant, session, order, amount, currency, customer, nonce, expiry and approve/deny. The amount comes from the merchant server; the browser cannot change it.',
         },
         status: 'AVAILABLE',
       },
@@ -195,12 +195,12 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
       vi: 'NoosGuard API đóng vai trò cầu nối giữa ứng dụng web/mobile, nền tảng thương mại điện tử và tầng tin cậy NoosGuard mà không yêu cầu thay thế cổng thanh toán. Giao thức sandbox hiện định nghĩa hợp đồng 6 thao tác cốt lõi cùng kiểm soát trùng lặp HTTP 409, làm nền cho bộ REST API đa tenant và adapter PSP tiền thật.',
       en: 'NoosGuard API connects web/mobile apps, commerce backends, and enterprise risk workflows to the NoosGuard trust layer without replacing existing PSPs. The current sandbox specification defines a 6-operation REST contract with HTTP 409 idempotency guarantees, establishing the foundation for multi-tenant enterprise endpoints and live PSP adapters.',
     },
-    status: 'IN_DEVELOPMENT',
+    status: 'AVAILABLE',
     statusNote: {
-      vi: 'Đặc tả hợp đồng Sandbox (6 op, HTTP 409, policy snapshot) đang hoàn thiện chuẩn hóa đa tenant & webhook PSP.',
-      en: 'Sandbox contract (6 ops, HTTP 409, policy snapshots) is evolving toward multi-tenant RBAC and raw-body PSP webhooks.',
+      vi: 'Khả dụng ở Sandbox: 6 thao tác, HTTP 409 idempotency, khóa API theo tenant (lưu hash), webhook ký HMAC; đang chạy cùng Amazoo. Adapter PSP tiền thật thuộc Lộ trình.',
+      en: 'Available in sandbox: 6 operations, HTTP 409 idempotency, tenant-scoped API keys (stored hashed), HMAC-signed webhooks — running with Amazoo. Live-money PSP adapters are on the Roadmap.',
     },
-    releaseStage: 'v0.9-spec · Multi-Tenant Gateway In Development',
+    releaseStage: 'v1.0-sandbox · Live PSP Adapters Roadmap',
     intendedAudience: [
       { vi: 'Kỹ sư Backend & Kiến trúc hệ thống', en: 'Backend & Systems Engineers' },
       { vi: 'Đối tác Tích hợp & Cổng thanh toán', en: 'Integration Partners & PSPs' },
@@ -217,7 +217,7 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
           vi: 'Chuẩn hóa thao tác create, enroll, decide, unlink, policy, merchantDecision; trả HTTP 409 khi trùng requestId nhưng khác nội dung.',
           en: 'Standardizes create, enroll, decide, unlink, policy, and merchantDecision with strict HTTP 409 conflict checks on requestId mismatches.',
         },
-        status: 'IN_DEVELOPMENT',
+        status: 'AVAILABLE',
       },
       {
         id: 'policy-snapshot',
@@ -229,7 +229,7 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
           vi: 'Đơn đã tạo giữ nguyên chính sách tại thời điểm khởi tạo ngay cả khi quản trị thay đổi trạng thái chính sách 15 phút sau đó.',
           en: 'Orders preserve the policy state active at creation time even when administrators approve or revoke a 15-minute policy later.',
         },
-        status: 'IN_DEVELOPMENT',
+        status: 'AVAILABLE',
       },
       {
         id: 'psp-webhooks',
@@ -246,8 +246,8 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
     ],
     boundaries: [
       {
-        vi: 'Trang web giới thiệu hiện tại không phơi bày secret sản xuất và không chạy máy chủ API tiền thật.',
-        en: 'This corporate portal does not expose production credentials or simulate live payment gateway calls.',
+        vi: 'API sandbox không chuyển tiền thật; khóa bí mật chỉ hiển thị một lần và chỉ lưu dưới dạng hash.',
+        en: 'The sandbox API moves no real money; secret keys are shown once and stored only as hashes.',
       },
       {
         vi: 'Không thay thế cổng thanh toán hoặc lõi Core Banking của doanh nghiệp.',
@@ -266,18 +266,18 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
     },
     shortDescription: {
       vi: 'Kiến trúc giám sát toàn vẹn DOM/JavaScript 100% phiên thực, phát hiện mã độc đánh cắp thẻ (Magecart / e-Skimming) và kiểm kê script.',
-      en: 'Planned browser telemetry and server-side AST analysis architecture to detect Magecart/e-skimming attacks and monitor script integrity.',
+      en: 'Browser telemetry that inventories payment-page scripts and alerts on injected or changed scripts, foreign form actions and CSP violations (Magecart / e-skimming).',
     },
     fullDescription: {
       vi: 'NoosShield được thiết kế để lấp khoảng trống phía trình duyệt nơi WAF và kiểm tra API máy chủ không thể quan sát hành vi mã JavaScript bên thứ ba. Hệ thống kết hợp cảm biến DOM MutationObserver, phân tích payload phía máy chủ dựa trên Cây Cú pháp Trừu tượng (AST/ML) và tự động hóa kiểm kê script theo định hướng các yêu cầu 6.4.3 và 11.6.1 của PCI DSS v4.0.1.',
       en: 'NoosShield targets the client-side blind spot where server WAFs cannot observe third-party JavaScript stealing card inputs in the DOM. The planned architecture combines zero-sampling MutationObserver telemetry, server-side AST/ML payload inspection, and script inventory workflows aligned with PCI DSS v4.0.1 requirements 6.4.3 and 11.6.1.',
     },
-    status: 'ROADMAP',
+    status: 'AVAILABLE',
     statusNote: {
-      vi: 'Kiến trúc mở rộng thuộc Lộ trình; chưa triển khai cảm biến hoặc chứng nhận tuân thủ tự động.',
-      en: 'Planned expansion module on Roadmap; client sensors and compliance automation are not yet implemented.',
+      vi: 'Khả dụng ở Sandbox: cảm biến MutationObserver, kiểm kê & cấp phép script, cảnh báo thay đổi hash và CSP report-only trên trang thẻ của Amazoo. Phân tích AST/ML thuộc Lộ trình; không phải chứng nhận PCI DSS.',
+      en: 'Available in sandbox: MutationObserver sensor, script inventory & authorization, hash-change and CSP report-only alerts on Amazoo’s card page. AST/ML analysis is on the Roadmap; not a PCI DSS certification.',
     },
-    releaseStage: 'Architecture Defined · Roadmap Phase',
+    releaseStage: 'v1.0-sandbox · AST/ML Analyzer Roadmap',
     intendedAudience: [
       { vi: 'Doanh nghiệp Thương mại Điện tử & Bán lẻ', en: 'E-Commerce & Retail Engineering' },
       { vi: 'Đội ngũ An ninh Ứng dụng & AppSec', en: 'Application Security Teams' },
@@ -294,7 +294,7 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
           vi: 'Theo dõi chèn thẻ script trái phép, form giả đè iframe và kênh xuất dữ liệu bất thường (fetch, XHR, WebSocket, sendBeacon).',
           en: 'Monitors unauthorized DOM script injections, overlay forms, and outbound exfiltration across fetch, XHR, WebSocket, and sendBeacon.',
         },
-        status: 'ROADMAP',
+        status: 'AVAILABLE',
       },
       {
         id: 'ast-analyzer',
@@ -318,13 +318,13 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
           vi: 'Thiết kế hỗ trợ quy trình kiểm kê, giải trình nghiệp vụ và cảnh báo thay đổi header/script theo định hướng PCI DSS 6.4.3 & 11.6.1.',
           en: 'Designed to support script justification inventories and header/script diff alerts aligned with PCI DSS 6.4.3 & 11.6.1 workflows.',
         },
-        status: 'ROADMAP',
+        status: 'AVAILABLE',
       },
     ],
     boundaries: [
       {
-        vi: 'Trạng thái hiện tại là LỘ TRÌNH — NoosShield không tuyên bố đã đạt chứng nhận PCI DSS.',
-        en: 'Currently on the ROADMAP — NoosGuard makes no claim of completed PCI DSS certification.',
+        vi: 'Telemetry ánh xạ theo tinh thần PCI DSS 6.4.3 & 11.6.1 — NoosShield không tuyên bố đã đạt chứng nhận PCI DSS. Cảm biến hiện theo dõi chèn script, iframe và form action; theo dõi kênh xuất dữ liệu (fetch/XHR/WebSocket) thuộc Lộ trình.',
+        en: 'Telemetry mapped to the intent of PCI DSS 6.4.3 & 11.6.1 — NoosGuard makes no claim of PCI DSS certification. The sensor watches script, iframe and form-action changes; exfiltration-channel monitoring (fetch/XHR/WebSocket) is on the Roadmap.',
       },
     ],
     route: '/products/noosshield',
@@ -339,18 +339,18 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
     },
     shortDescription: {
       vi: 'Lớp chắn tiền cấp phép phát hiện tấn công thử thẻ hàng loạt xoay vòng theo đầu số BIN, phân tích chuỗi hành vi bot và giảm chi phí phí từ chối.',
-      en: 'Planned pre-authorization velocity shield tracking BIN-range bursts, issuer decline ratios, and automated card-testing loops prior to PSP routing.',
+      en: 'Pre-authorization velocity guard that blocks devices cycling through cards and steps up bursts on a BIN range before the card reaches the PSP.',
     },
     fullDescription: {
       vi: 'Tấn công dò thẻ tự động (Loop Card Checker / Card Testing) né tránh bộ đếm theo từng số thẻ bằng cách xoay vòng hàng trăm thẻ trong cùng một dãy đầu số BIN qua proxy dân cư. NoosPulse đề xuất kiến trúc bộ đếm trượt trên Redis theo dãy BIN và phân bố mã lỗi kết hợp tín hiệu bot để kích hoạt thử thách động hoặc ngắt yêu cầu trước cổng thanh toán.',
       en: 'Automated card-testing loops bypass per-card velocity rules by rotating hundreds of PANs across a shared BIN range behind residential proxies. NoosPulse outlines a pre-authorization Redis sliding-window architecture tracking BIN velocity and decline-code skew alongside bot telemetry to challenge or drop abusive traffic before PSP fees incur.',
     },
-    status: 'ROADMAP',
+    status: 'AVAILABLE',
     statusNote: {
-      vi: 'Mô-đun mở rộng thuộc Lộ trình; chưa kết nối Redis velocity hoặc PSP tiền thật.',
-      en: 'Planned expansion module on Roadmap; live Redis velocity and PSP pre-auth hooks are not yet deployed.',
+      vi: 'Khả dụng ở Sandbox: cửa sổ trượt theo thiết bị và BIN trên PostgreSQL, chặn hoặc chuyển rà soát qua NoosID trước khi ủy quyền thẻ trên Amazoo. Redis quy mô lớn và chấm điểm bot thuộc Lộ trình.',
+      en: 'Available in sandbox: device and BIN sliding windows on PostgreSQL that block or route to NoosID-backed review before card authorization on Amazoo. Redis at scale and bot scoring are on the Roadmap.',
     },
-    releaseStage: 'Architecture Defined · Roadmap Phase',
+    releaseStage: 'v1.0-sandbox · Redis & Bot Scoring Roadmap',
     intendedAudience: [
       { vi: 'Cổng Thanh toán & Nền tảng Fintech', en: 'Payment Gateways & Fintech Platforms' },
       { vi: 'Đội ngũ Vận hành Chống Gian lận', en: 'Fraud Operations Teams' },
@@ -360,14 +360,14 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
       {
         id: 'bin-velocity',
         title: {
-          vi: 'Bộ đếm Vận tốc theo Dãy BIN & Phân bố Mã lỗi (Redis)',
-          en: 'Sliding-Window BIN Velocity & Decline Skew Counters',
+          vi: 'Cửa sổ trượt theo Thiết bị & Dãy BIN',
+          en: 'Device & BIN Sliding-Window Velocity',
         },
         detail: {
-          vi: 'Theo dõi cửa sổ 1 phút, 5 phút và 1 giờ theo đầu số 6–8 chữ số BIN để phát hiện vòng lặp thử thẻ.',
-          en: 'Tracks 1-minute, 5-minute, and 1-hour windows grouped by 6–8 digit BIN prefixes and issuer decline distributions.',
+          vi: 'Chặn khi một thiết bị thử nhiều thẻ khác nhau trong cửa sổ thiết bị; chuyển rà soát khi một BIN 6–8 chữ số tăng đột biến. Ngưỡng cấu hình theo tenant; phân bố mã lỗi nhà phát hành thuộc Lộ trình.',
+          en: 'Blocks a device cycling through distinct cards within its window and routes bursts on a 6–8 digit BIN to review. Thresholds are configurable per tenant; issuer decline-code skew is on the Roadmap.',
         },
-        status: 'ROADMAP',
+        status: 'AVAILABLE',
       },
       {
         id: 'bot-sequence',
@@ -391,13 +391,13 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
           vi: 'Yêu cầu xác thực bổ sung bằng khóa NoosID hoặc chặn trước khi đẩy lệnh qua mạng lưới thẻ.',
           en: 'Escalates suspicious traffic to cryptographic NoosID step-up or early drop prior to card-network authorization.',
         },
-        status: 'ROADMAP',
+        status: 'AVAILABLE',
       },
     ],
     boundaries: [
       {
-        vi: 'Trạng thái hiện tại là LỘ TRÌNH — các chỉ số lưu lượng hoặc tỷ lệ chặn thử thẻ chỉ được đánh giá khi thí điểm chính thức.',
-        en: 'Currently on the ROADMAP — no live production interception claims are made prior to pilot telemetry.',
+        vi: 'Chạy ở Sandbox — chưa có tuyên bố về tỷ lệ chặn trong môi trường thật trước khi có dữ liệu thí điểm chính thức.',
+        en: 'Runs in sandbox — no live production interception rates are claimed before official pilot telemetry.',
       },
     ],
     route: '/products/noospulse',

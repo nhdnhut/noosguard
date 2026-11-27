@@ -22,6 +22,9 @@
   --ng-border-strong: #314866;
   --ng-rail-color: #1b2a3e;
   --ng-dot-color: rgba(125, 211, 252, 0.12);
+  --ng-grid-line: rgba(125, 211, 252, 0.045);
+  --ng-sheet-top: #0d1624;
+  --ng-sheet-bottom: #09101a;
   --ng-corner-bg: #0b111b;
   --ng-corner-border: #3b597d;
 
@@ -90,6 +93,9 @@
   --ng-border-strong: #93b8dc;
   --ng-rail-color: #c5d9ed;
   --ng-dot-color: rgba(2, 132, 199, 0.14);
+  --ng-grid-line: rgba(2, 132, 199, 0.055);
+  --ng-sheet-top: #f1f8ff;
+  --ng-sheet-bottom: #edf5fd;
   --ng-corner-bg: #ffffff;
   --ng-corner-border: #7da8d1;
 

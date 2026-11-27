@@ -8,6 +8,7 @@ import {
   type Icon as PhosphorIcon,
   PlugsConnected,
   ShieldCheck,
+  SignOut,
   SlidersHorizontal,
   UsersThree,
   X,
@@ -16,7 +17,7 @@ import { ROUTES } from '../../config/brand';
 import type { AdminTheme } from '../../hooks/usePreferences';
 import { useI18n } from '../../i18n/I18nProvider';
 import { BrandLogo } from '../common/BrandLogo';
-import { StatusBadge } from '../common/StatusBadge';
+import { useConsole } from '../../console/ConsoleAuth';
 
 interface AdminSidebarProps {
   mobileOpen: boolean;
@@ -38,6 +39,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
   const { t } = useI18n();
   const { shell } = t.admin;
   const isDark = adminTheme === 'dark';
+  const { user, logout, tenants, tenantId, setTenantId } = useConsole();
 
   const groups: SidebarGroup[] = [
     {
@@ -91,17 +93,30 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
           </button>
         </div>
 
-        {/* Organization Context Card */}
+        {/* Tenant context */}
         <div className="mx-3 mt-4 rounded-xl border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-3">
-          <div className="flex items-center justify-between gap-2">
+          <label className="block">
             <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--ng-admin-text-muted)]">
               {shell.orgContextLabel}
             </span>
-            <StatusBadge variant="DEMO" surface={adminTheme} />
-          </div>
-          <p className="mt-1.5 text-xs font-semibold text-[var(--ng-admin-text)]">
-            {shell.orgContextValue}
-          </p>
+            {tenants.length > 1 ? (
+              <select
+                value={tenantId ?? ''}
+                onChange={(e) => setTenantId(e.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-2 py-1.5 text-xs font-semibold text-[var(--ng-admin-text)]"
+              >
+                {tenants.map((tn) => (
+                  <option key={tn.id} value={tn.id}>
+                    {tn.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="mt-1.5 block text-xs font-semibold text-[var(--ng-admin-text)]">
+                {tenants[0]?.name ?? '—'}
+              </span>
+            )}
+          </label>
         </div>
 
         {/* Navigation Groups */}
@@ -145,12 +160,18 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
       {/* Bottom Operator & Back Link */}
       <div className="border-t border-[var(--ng-admin-border)] p-3">
         <div className="rounded-xl border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-2.5">
-          <div className="text-xs font-semibold text-[var(--ng-admin-text)]">
-            {shell.operatorLabel}
+          <div className="truncate text-xs font-semibold text-[var(--ng-admin-text)]">{user?.name}</div>
+          <div className="mt-0.5 truncate text-[11px] text-[var(--ng-admin-text-muted)]">
+            {user ? t.console.roles[user.role] : ''}
           </div>
-          <div className="mt-0.5 text-[11px] text-[var(--ng-admin-text-muted)]">
-            {shell.operatorRole}
-          </div>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="mt-2 inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold text-[var(--ng-admin-text-secondary)] hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)]"
+          >
+            <SignOut size={14} aria-hidden="true" />
+            {t.console.common.signOut}
+          </button>
         </div>
         <Link
           to={ROUTES.home}

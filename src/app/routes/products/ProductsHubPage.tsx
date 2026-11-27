@@ -11,7 +11,6 @@ import {
 } from '@phosphor-icons/react';
 import { Link } from 'react-router-dom';
 import {
-  AsciiLiveTelemetryMicroStrip,
   AsciiModuleBlueprint,
   useAsciiTick,
 } from '../../../components/architecture/AsciiArtPrimitives';
@@ -178,20 +177,6 @@ export default function ProductsHubPage() {
                     </div>
 
                     <div className="mt-4">
-                      <AsciiLiveTelemetryMicroStrip
-                        channel={
-                          product.id === 'noosid'
-                            ? 'p256'
-                            : product.id === 'noosai'
-                              ? 'brain'
-                              : product.id === 'api'
-                                ? 'zero-replace'
-                                : product.id === 'noosshield'
-                                  ? 'shield'
-                                  : 'pulse'
-                        }
-                        label={product.id.toUpperCase()}
-                      />
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ng-border-subtle)] pt-4">
                         <span className="font-mono-tabular text-[11px] text-[var(--ng-text-muted)]">
                           {product.releaseStage}
