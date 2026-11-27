@@ -3,6 +3,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import type { Db } from '../db';
 import { env } from '../env';
+import { SEED_USERS } from '../seed';
 import { type ConsoleUser, isPlatform, type MemberRole, tenantContext } from '../lib/access';
 import { publish } from '../lib/bus';
 import { hashPassword, randomToken, sha256Hex, uuid, verifyPassword } from '../lib/crypto';
@@ -77,6 +78,18 @@ export function consoleRoutes(db: Db) {
   const ctx = (c: Parameters<typeof tenantContext>[1], id?: string | null) => tenantContext(db, c, c.get('user'), id);
 
   /* ----------------------------------------------------------- public */
+
+  /** Demo accounts to try: always outside production; in production only when
+      NG_DEMO_MODE=true (a judged demo). */
+  app.get('/public/demo', (c) => {
+    if (!env.demoMode && env.mode === 'production') return c.json({ enabled: false });
+    return c.json({
+      enabled: true,
+      judged: env.demoMode,
+      password: env.seedPassword || 'NoosGuard!2026-demo',
+      accounts: SEED_USERS.map((u) => ({ email: u.email, name: u.name, role: 'membership' in u ? u.membership : u.role })),
+    });
+  });
 
   app.post('/auth/login', async (c) => {
     const body = parse(z.object({ email: z.string().email(), password: z.string().min(1).max(200) }), await readJson(c));

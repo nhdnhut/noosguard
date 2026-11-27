@@ -543,7 +543,8 @@ export const consoleEn = {
     submit: 'Sign in',
     submitting: 'Signing in…',
     devTitle: 'Local development accounts',
-    devNote: 'Seeded only outside production. Password for all: NoosGuard!2026-demo',
+    devNote: 'Click an account to fill the form. Shared password: {password}. Owner proposes, Approver approves — try both to see maker-checker. Or create your own business.',
+    judgeTitle: 'Judge access — demo accounts',
   },
   roles: {
     PLATFORM_ADMIN: 'Platform admin',

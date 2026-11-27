@@ -545,7 +545,8 @@ export const consoleVi: ConsoleMessages = {
     submit: 'Đăng nhập',
     submitting: 'Đang đăng nhập…',
     devTitle: 'Tài khoản phát triển cục bộ',
-    devNote: 'Chỉ được seed ngoài môi trường production. Mật khẩu chung: NoosGuard!2026-demo',
+    devNote: 'Bấm một tài khoản để điền sẵn. Mật khẩu chung: {password}. Owner đề xuất, Approver phê duyệt — thử cả hai để thấy maker-checker. Hoặc tự tạo doanh nghiệp của bạn.',
+    judgeTitle: 'Dành cho Ban giám khảo — tài khoản demo',
   },
   roles: {
     PLATFORM_ADMIN: 'Quản trị nền tảng',

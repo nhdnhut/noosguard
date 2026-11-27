@@ -1,0 +1,28 @@
+# Automatic HTTPS for both hostnames (DNS A/AAAA records must point here).
+{
+	email {$ACME_EMAIL}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	encode zstd gzip
+}
+
+{$NG_DOMAIN} {
+	import security_headers
+	# Server-Sent Events (/api/stream) must not be buffered.
+	reverse_proxy noosguard:8787 {
+		flush_interval -1
+	}
+}
+
+{$SHOP_DOMAIN} {
+	import security_headers
+	reverse_proxy amazoo:3000
+}

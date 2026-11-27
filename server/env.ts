@@ -30,6 +30,10 @@ export const env = {
   seedPassword: process.env.NG_SEED_PASSWORD ?? '',
   aiIntervalMs: Number(str('NG_AI_INTERVAL_MS', '20000')),
   staticDir: str('NG_STATIC_DIR', './dist'),
+  /** Public origin of the reference shop (Amazoo) for SDK origins and the seeded site. */
+  seedAmazooOrigin: str('NG_SEED_AMAZOO_ORIGIN', 'http://localhost:3000').replace(/\/$/, ''),
+  /** Judge / public demo: the login page lists the seeded demo accounts. Off unless set. */
+  demoMode: (process.env.NG_DEMO_MODE ?? '') === 'true',
 };
 
 /* WebAuthn relying party for NoosID passkeys. The RP ID is the registrable
