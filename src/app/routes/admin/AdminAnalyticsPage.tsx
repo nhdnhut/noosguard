@@ -90,6 +90,14 @@ export default function AdminAnalyticsPage() {
         title={a.title}
         subtitle={a.subtitle}
         aside={
+          <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={tp(`/api/export/sessions.csv?range=${range === '1h' ? '24h' : range}`)}
+            className="cf-admin-keycap inline-flex min-h-[32px] items-center px-3 text-xs font-semibold"
+            download
+          >
+            {t.console.ops.exportCsv}
+          </a>
           <div role="group" aria-label={a.title} className="inline-flex gap-1 rounded-lg border border-[var(--ng-admin-border)] p-0.5 text-xs">
             {(['1h', '24h', '7d', '30d'] as const).map((r) => (
               <button
@@ -102,6 +110,7 @@ export default function AdminAnalyticsPage() {
                 {a.ranges[r]}
               </button>
             ))}
+          </div>
           </div>
         }
       />

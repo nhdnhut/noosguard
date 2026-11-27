@@ -9,6 +9,7 @@ import {
   CreditCard,
   Cube,
   Flask,
+  Heartbeat,
   IdentificationCard,
   type Icon as PhosphorIcon,
   PlugsConnected,
@@ -103,6 +104,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
             items: [
               { to: ROUTES.adminOrganizations, label: n.businesses, icon: Buildings },
               { to: ROUTES.adminAccess, label: n.users, icon: UserGear },
+              { to: ROUTES.adminSystem, label: n.system, icon: Heartbeat },
               { to: ROUTES.adminProducts, label: n.products, icon: Cube },
             ],
           },

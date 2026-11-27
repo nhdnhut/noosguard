@@ -20,6 +20,7 @@ import { dispatchWebhooks, enqueueWebhook } from '../services/webhooks';
 import { insightsRoutes } from './insights';
 import { labRoutes } from './lab';
 import { mlRoutes } from './ml';
+import { opsRoutes } from './ops';
 
 /* Console API for the NoosGuard dashboard. Sessions are random tokens stored
    as SHA-256 hashes in HttpOnly SameSite=Strict cookies; mutations also need
@@ -748,6 +749,7 @@ export function consoleRoutes(db: Db) {
   app.route('/', insightsRoutes(db));
   app.route('/', labRoutes(db));
   app.route('/', mlRoutes(db));
+  app.route('/', opsRoutes(db));
 
   return app;
 }

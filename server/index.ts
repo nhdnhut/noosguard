@@ -6,6 +6,8 @@ import { seed } from './seed';
 import { runAiCycle } from './services/ai';
 import { dispatchWebhooks } from './services/webhooks';
 import { recoverInterruptedRuns } from './services/lab/runner';
+import { purgeExpired } from './services/retention';
+import { track } from './lib/heartbeat';
 
 const db = await openDb();
 await migrate(db);
@@ -19,10 +21,11 @@ serve({ fetch: app.fetch, port: env.port }, (info) => {
   console.log(`[noosguard] ${env.mode} · ${db.driver} · http://localhost:${info.port}`);
 });
 
-const safe = (name: string, fn: () => Promise<void>) => () =>
-  fn().catch((err) => console.error(`[noosguard] ${name} failed`, err));
 
 if (role !== 'web') {
-  setInterval(safe('ai', () => runAiCycle(db)), env.aiIntervalMs);
-  setInterval(safe('webhooks', () => dispatchWebhooks(db)), 3000);
+  setInterval(track('noosai-cycle', env.aiIntervalMs, () => runAiCycle(db)), env.aiIntervalMs);
+  setInterval(track('webhook-dispatcher', 3000, () => dispatchWebhooks(db)), 3000);
+  const purge = track('retention-purge', 3_600_000, () => purgeExpired(db));
+  setInterval(purge, 3_600_000);
+  setTimeout(purge, 60_000);
 }

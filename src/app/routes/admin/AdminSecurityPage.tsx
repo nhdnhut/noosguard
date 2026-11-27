@@ -195,7 +195,14 @@ export default function AdminSecurityPage() {
           <>
             {!audit.data && <LoadState loading={audit.loading} error={audit.error} onRetry={audit.reload} />}
             {audit.data && (
-              <Panel title={s.auditTitle}>
+              <Panel
+                title={s.auditTitle}
+                aside={
+                  <a href={tp('/api/export/audit.csv')} download className="cf-admin-keycap inline-flex min-h-[32px] items-center px-3 text-xs font-semibold">
+                    {t.console.ops.exportCsv}
+                  </a>
+                }
+              >
                 <Table head={Object.values(s.auditColumns)}>
                   {audit.data.events.map((e) => (
                     <tr key={e.id}>
