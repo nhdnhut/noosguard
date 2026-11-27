@@ -3,7 +3,7 @@ import { X } from '@phosphor-icons/react';
 import type { TrustSession } from '../../../console/api';
 import { useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
-import { Field, fmtMoney, fmtTime, LoadState, PageHeader, Panel, Pill, Table, Td, verdictTone } from '../../../console/ui';
+import { Field, fill, fmtMoney, fmtTime, LoadState, PageHeader, Panel, Pill, Table, Td, verdictTone } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -32,6 +32,7 @@ interface Detail {
   sessions: TrustSession[];
   devices: Array<{ id: string; thumbprint: string; status: string; enrolled_at: string; last_signed_at: string | null }>;
   cards: CardRow[];
+  noosid: { linked: true; since: string; passkeys: number; securityKeys: number } | { linked: false };
 }
 
 function CustomerDrawer({ customerRef, onClose }: { customerRef: string; onClose: () => void }) {
@@ -54,6 +55,13 @@ function CustomerDrawer({ customerRef, onClose }: { customerRef: string; onClose
         {!data && <LoadState loading={loading} error={error} onRetry={reload} />}
         {data && (
           <div className="space-y-4">
+            <Panel title={c.customers.noosidTitle} aside={<Pill tone={data.noosid.linked ? 'ok' : 'neutral'}>{data.noosid.linked ? '✓' : '—'}</Pill>}>
+              <p className="text-xs leading-relaxed text-[var(--ng-admin-text-secondary)]">
+                {data.noosid.linked
+                  ? fill(c.customers.noosidLinked, { date: fmtTime(data.noosid.since, locale), n: data.noosid.passkeys, keys: data.noosid.securityKeys })
+                  : c.customers.noosidNone}
+              </p>
+            </Panel>
             <Panel title={c.customers.devices}>
               <ul className="space-y-1.5 text-xs">
                 {data.devices.map((d) => (
@@ -94,7 +102,8 @@ function CustomerDrawer({ customerRef, onClose }: { customerRef: string; onClose
                       {s.verdict && <Pill tone={verdictTone(s.verdict)}>{c.verdict[s.verdict]}</Pill>}
                     </div>
                     <p className="mt-1 font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">
-                      {fmtTime(s.createdAt, locale)} · {s.reasons.join(' · ')}
+                      {fmtTime(s.createdAt, locale)}
+                      {s.approvalMethod ? ` · ${c.customers.methods[s.approvalMethod as 'passkey' | 'device_key'] ?? s.approvalMethod}` : ''} · {s.reasons.join(' · ')}
                     </p>
                   </li>
                 ))}

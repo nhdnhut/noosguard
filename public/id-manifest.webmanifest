@@ -1,0 +1,15 @@
+{
+  "name": "NoosID — payments approved by you",
+  "short_name": "NoosID",
+  "description": "Approve card payments with a passkey. No passwords, no SMS codes.",
+  "id": "/id/",
+  "start_url": "/id/",
+  "scope": "/id/",
+  "display": "standalone",
+  "background_color": "#0b111b",
+  "theme_color": "#0b1b33",
+  "icons": [
+    { "src": "/id-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/id-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

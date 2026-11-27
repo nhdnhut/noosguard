@@ -1,7 +1,7 @@
 import type { Queryable } from '../db';
 import { canonicalString, type CanonicalAction } from '../lib/canonical';
 import { jwkThumbprint, normaliseJwk, randomToken, uuid, verifyP256, type P256Jwk } from '../lib/crypto';
-import { badRequest, conflict, forbidden, notFound } from '../lib/http';
+import { badRequest, conflict, notFound } from '../lib/http';
 import { audit, type Actor } from './audit';
 import { activePolicies, policyHoldReasons } from './policy';
 import { pulseCheck, type PulseConfig } from './pulse';
@@ -20,7 +20,7 @@ export interface Tenant {
 
 const SESSION_TTL_MS = 10 * 60 * 1000;
 
-interface SessionRow {
+export interface SessionRow {
   id: string;
   tenant_id: string;
   order_ref: string;
@@ -79,6 +79,7 @@ export function publicSession(s: SessionRow, tenant: Tenant) {
     verdict: s.verdict,
     reasons: s.reasons,
     pulseVerdict: s.pulse_verdict,
+    approvalMethod: (s as SessionRow & { approval_method?: string | null }).approval_method ?? null,
     review: s.review_status ? { status: s.review_status, at: s.reviewed_at, note: s.review_note } : null,
     expiresAt: new Date(s.expires_at).toISOString(),
     createdAt: new Date(s.created_at).toISOString(),
@@ -233,20 +234,8 @@ export async function unlinkDevice(q: Queryable, tenant: Tenant, input: { custom
 
 /* --------------------------------------------------------------- decide --- */
 
-export async function decide(
-  q: Queryable,
-  tenant: Tenant,
-  input: { sessionId: string; action: CanonicalAction; signature: string },
-) {
-  const s = await loadSession(q, tenant, input.sessionId, true);
-  if (s.status !== 'CREATED') {
-    throw conflict(`Session already ${s.status.toLowerCase()} with verdict ${s.verdict}.`, { verdict: s.verdict });
-  }
-
-  const reasons: string[] = [];
-  let verdict: 'ALLOW' | 'HOLD' | 'DENY';
-  const device = await activeDevice(q, tenant, s.customer_ref);
-  const message = canonicalString(
+export function sessionCanonical(s: SessionRow, tenant: Tenant, action: CanonicalAction) {
+  return canonicalString(
     {
       tenant: tenant.slug,
       session: s.id,
@@ -257,50 +246,118 @@ export async function decide(
       nonce: s.nonce,
       expiresAt: s.expires_at,
     },
-    input.action,
+    action,
   );
+}
 
-  if (new Date(s.expires_at).getTime() < Date.now()) {
-    verdict = 'DENY';
-    reasons.push('session_expired');
-  } else if (!device) {
-    verdict = 'DENY';
-    reasons.push('no_enrolled_device');
-  } else if (!verifyP256(device.public_jwk, message, input.signature)) {
-    verdict = 'DENY';
-    reasons.push('signature_invalid');
-  } else if (input.action === 'deny') {
-    verdict = 'DENY';
-    reasons.push('customer_denied_on_device');
-  } else {
-    const holds = policyHoldReasons(await activePolicies(q, tenant.id, tenant.livemode), {
-      amountCents: Number(s.amount_cents),
-      deviceEnrolledAt: new Date(device.enrolled_at),
-    });
-    if (s.pulse_verdict === 'CHALLENGE') holds.push('pulse:CHALLENGE (BIN velocity) — human review required');
-    verdict = holds.length ? 'HOLD' : 'ALLOW';
-    reasons.push(...(holds.length ? holds : ['signature_valid']));
-  }
+/** Shared verdict logic once the customer's authenticator has been verified. */
+async function verdictFor(
+  q: Queryable,
+  tenant: Tenant,
+  s: SessionRow,
+  action: CanonicalAction,
+  authenticatorSince: Date,
+  okReason: string,
+  denyReason: string,
+): Promise<{ verdict: 'ALLOW' | 'HOLD' | 'DENY'; reasons: string[] }> {
+  if (action === 'deny') return { verdict: 'DENY', reasons: [denyReason] };
+  const holds = policyHoldReasons(await activePolicies(q, tenant.id, tenant.livemode), {
+    amountCents: Number(s.amount_cents),
+    deviceEnrolledAt: authenticatorSince,
+  });
+  if (s.pulse_verdict === 'CHALLENGE') holds.push('pulse:CHALLENGE (BIN velocity) — human review required');
+  return holds.length ? { verdict: 'HOLD', reasons: holds } : { verdict: 'ALLOW', reasons: [okReason] };
+}
 
+async function recordDecision(
+  q: Queryable,
+  tenant: Tenant,
+  s: SessionRow,
+  input: { action: CanonicalAction; verdict: 'ALLOW' | 'HOLD' | 'DENY'; reasons: string[]; deviceId: string | null; method: string; noosidUserId?: string | null },
+) {
   const [row] = await q.query<SessionRow>(
     `UPDATE tx_sessions SET status='DECIDED', action=$3, verdict=$4, reasons=$5, device_id=$6, decided_at=NOW(),
-       review_status = CASE WHEN $4 = 'HOLD' THEN 'PENDING' ELSE NULL END
+       review_status = CASE WHEN $4 = 'HOLD' THEN 'PENDING' ELSE NULL END, approval_method=$7, noosid_user_id=$8
      WHERE id=$1 AND tenant_id=$2 RETURNING *`,
-    [s.id, tenant.id, input.action, verdict, JSON.stringify(reasons), device?.id ?? null],
+    [s.id, tenant.id, input.action, input.verdict, JSON.stringify(input.reasons), input.deviceId, input.method, input.noosidUserId ?? null],
   );
-  if (device && reasons[0] !== 'signature_invalid') {
-    await q.query(`UPDATE devices SET last_signed_at=NOW() WHERE id=$1`, [device.id]);
-  }
-  publish(tenant, 'session.decided', { id: s.id, orderRef: s.order_ref, verdict, reasons, amountCents: Number(s.amount_cents) });
-  if (verdict === 'HOLD') {
+  publish(tenant, 'session.decided', {
+    id: s.id,
+    orderRef: s.order_ref,
+    verdict: input.verdict,
+    reasons: input.reasons,
+    amountCents: Number(s.amount_cents),
+    method: input.method,
+  });
+  if (input.verdict === 'HOLD') {
     await enqueueWebhook(q, tenant, 'session.held', {
       sessionId: s.id,
       orderRef: s.order_ref,
       paymentRef: s.payment_ref,
-      reasons,
+      reasons: input.reasons,
     });
   }
   return publicSession(row, tenant);
+}
+
+export async function decide(
+  q: Queryable,
+  tenant: Tenant,
+  input: { sessionId: string; action: CanonicalAction; signature: string },
+) {
+  const s = await loadSession(q, tenant, input.sessionId, true);
+  if (s.status !== 'CREATED') {
+    throw conflict(`Session already ${s.status.toLowerCase()} with verdict ${s.verdict}.`, { verdict: s.verdict });
+  }
+
+  let out: { verdict: 'ALLOW' | 'HOLD' | 'DENY'; reasons: string[] };
+  const device = await activeDevice(q, tenant, s.customer_ref);
+  const message = sessionCanonical(s, tenant, input.action);
+
+  if (new Date(s.expires_at).getTime() < Date.now()) {
+    out = { verdict: 'DENY', reasons: ['session_expired'] };
+  } else if (!device) {
+    out = { verdict: 'DENY', reasons: ['no_enrolled_device'] };
+  } else if (!verifyP256(device.public_jwk, message, input.signature)) {
+    out = { verdict: 'DENY', reasons: ['signature_invalid'] };
+  } else {
+    out = await verdictFor(q, tenant, s, input.action, new Date(device.enrolled_at), 'signature_valid', 'customer_denied_on_device');
+  }
+
+  if (device && out.reasons[0] !== 'signature_invalid') {
+    await q.query(`UPDATE devices SET last_signed_at=NOW() WHERE id=$1`, [device.id]);
+  }
+  // A browser-key decision supersedes any NoosID app approval still pending.
+  await q.query(`UPDATE noosid_approvals SET status='EXPIRED', decided_at=NOW() WHERE session_id=$1 AND status='PENDING'`, [s.id]);
+  return recordDecision(q, tenant, s, { action: input.action, ...out, deviceId: device?.id ?? null, method: 'device_key' });
+}
+
+/** Decision signed with a NoosID passkey (WebAuthn). The caller has verified
+    the assertion against the canonical challenge for this exact action. */
+export async function decideWithPasskey(
+  q: Queryable,
+  tenant: Tenant,
+  input: { sessionId: string; action: CanonicalAction; userId: string; credentialSince: Date },
+) {
+  const s = await loadSession(q, tenant, input.sessionId, true);
+  if (s.status !== 'CREATED') {
+    throw conflict(`Session already ${s.status.toLowerCase()} with verdict ${s.verdict}.`, { verdict: s.verdict });
+  }
+  const out =
+    new Date(s.expires_at).getTime() < Date.now()
+      ? { verdict: 'DENY' as const, reasons: ['session_expired'] }
+      : await verdictFor(q, tenant, s, input.action, input.credentialSince, 'passkey_verified', 'customer_denied_in_noosid_app');
+  return recordDecision(q, tenant, s, {
+    action: input.action,
+    ...out,
+    deviceId: null,
+    method: 'passkey',
+    noosidUserId: input.userId,
+  });
+}
+
+export async function loadSessionRow(q: Queryable, tenant: Tenant, id: string) {
+  return loadSession(q, tenant, id);
 }
 
 /* --------------------------------------------------- merchantDecision ----- */
@@ -344,8 +401,4 @@ export async function getSession(q: Queryable, tenant: Tenant, id: string) {
   return publicSession(await loadSession(q, tenant, id), tenant);
 }
 
-export function assertMerchantApprover(role: string, userTenant: string | null, tenantId: string) {
-  if (role !== 'MERCHANT_APPROVER' || userTenant !== tenantId) {
-    throw forbidden('Only the merchant approver of this tenant can release or reject held orders (maker-checker).');
-  }
-}
+

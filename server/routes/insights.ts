@@ -406,7 +406,24 @@ export function insightsRoutes(db: Db) {
        WHERE k.tenant_id=$1 AND k.livemode=$2 AND cc.customer_ref=$3 ORDER BY k.last_seen DESC`,
       p,
     );
-    return c.json({ customerRef: ref, sessions: sessions.map((s) => publicSession(s as never, t.tenant)), devices, cards });
+    // NoosID link: whether this customer approves payments with passkeys. The
+    // merchant sees the link and passkey count, never the person's identity.
+    const [noosid] = await db.query<{ created_at: string; passkeys: string; security_keys: string }>(
+      `SELECT l.created_at,
+         (SELECT COUNT(*) FROM noosid_credentials c WHERE c.user_id=l.user_id AND c.status='ACTIVE') AS passkeys,
+         (SELECT COUNT(*) FROM noosid_credentials c WHERE c.user_id=l.user_id AND c.status='ACTIVE' AND c.kind='security_key') AS security_keys
+       FROM noosid_links l WHERE l.tenant_id=$1 AND l.livemode=$2 AND l.customer_ref=$3 AND l.status='ACTIVE'`,
+      p,
+    );
+    return c.json({
+      customerRef: ref,
+      sessions: sessions.map((s) => publicSession(s as never, t.tenant)),
+      devices,
+      cards,
+      noosid: noosid
+        ? { linked: true, since: noosid.created_at, passkeys: Number(noosid.passkeys), securityKeys: Number(noosid.security_keys) }
+        : { linked: false },
+    });
   });
 
   app.get('/cards', async (c) => {

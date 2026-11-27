@@ -212,6 +212,10 @@ export const consoleVi: ConsoleMessages = {
     devices: 'Thiết bị',
     cards: 'Thẻ',
     close: 'Đóng',
+    noosidTitle: 'NoosID',
+    noosidLinked: 'Liên kết {date} · {n} passkey ({keys} khóa phần cứng). Thanh toán chờ khách duyệt bằng passkey trong app NoosID.',
+    noosidNone: 'Chưa liên kết. Thanh toán dùng khóa thiết bị trên trình duyệt. Gửi mã liên kết cho khách từ ứng dụng của bạn để bật duyệt bằng passkey.',
+    methods: { passkey: 'Passkey NoosID', device_key: 'Khóa thiết bị trình duyệt' },
     empty: 'Chưa có khách hàng.',
   },
   cards: {

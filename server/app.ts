@@ -8,6 +8,8 @@ import { env } from './env';
 import { errorResponse } from './lib/http';
 import { consoleRoutes } from './routes/console';
 import { v1Routes } from './routes/v1';
+import { noosidRoutes } from './routes/noosid';
+import QRCode from 'qrcode';
 
 const SDK_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sdk');
 
@@ -38,6 +40,19 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
     return c.body(body);
   });
 
+  // QR codes for NoosID links/approvals. Only URLs of this NoosID origin are
+  // rendered, so this is not an open QR generator.
+  app.get('/sdk/qr.svg', async (c) => {
+    const u = c.req.query('u') ?? '';
+    if (!u.startsWith(`${env.publicUrl}/id/`) || u.length > 300) return c.text('Unsupported QR payload.', 400);
+    const svg = await QRCode.toString(u, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0b1b33', light: '#ffffff' } });
+    c.header('content-type', 'image/svg+xml');
+    c.header('cache-control', 'public, max-age=600');
+    c.header('cross-origin-resource-policy', 'cross-origin');
+    return c.body(svg);
+  });
+
+  app.route('/noosid/api', noosidRoutes(db));
   app.route('/v1', v1Routes(db));
   app.route('/api', consoleRoutes(db));
 
@@ -45,7 +60,7 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
     const root = path.resolve(env.staticDir);
     app.use('/assets/*', serveStatic({ root }));
     app.get('*', async (c, next) => {
-      if (c.req.path.startsWith('/api') || c.req.path.startsWith('/v1')) return next();
+      if (c.req.path.startsWith('/api') || c.req.path.startsWith('/v1') || c.req.path.startsWith('/noosid/api')) return next();
       const file = path.join(root, c.req.path);
       if (file.startsWith(root) && fs.existsSync(file) && fs.statSync(file).isFile()) {
         return serveStatic({ root })(c, next);

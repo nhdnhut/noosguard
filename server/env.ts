@@ -32,6 +32,17 @@ export const env = {
   staticDir: str('NG_STATIC_DIR', './dist'),
 };
 
+/* WebAuthn relying party for NoosID passkeys. The RP ID is the registrable
+   domain passkeys are bound to; origins are where the NoosID app is served. */
+export const webauthn = {
+  rpName: str('NG_RP_NAME', 'NoosID'),
+  rpId: str('NG_RP_ID', new URL(env.publicUrl).hostname),
+  origins: str('NG_RP_ORIGINS', `${env.publicUrl},http://localhost:5173`)
+    .split(',')
+    .map((s) => s.trim().replace(/\/$/, ''))
+    .filter(Boolean),
+};
+
 if (env.mode === 'production' && env.secretsKey === DEV_SECRETS_KEY) {
   throw new Error('NG_SECRETS_KEY must be set to a unique 64-hex value in production.');
 }

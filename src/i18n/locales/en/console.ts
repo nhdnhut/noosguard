@@ -210,6 +210,10 @@ export const consoleEn = {
     devices: 'Devices',
     cards: 'Cards',
     close: 'Close',
+    noosidTitle: 'NoosID',
+    noosidLinked: 'Linked {date} · {n} passkeys ({keys} hardware keys). Payments wait for a passkey approval in the customer’s NoosID app.',
+    noosidNone: 'Not linked. Payments use the browser device key. Send the customer a link code from your app to enable passkey approvals.',
+    methods: { passkey: 'NoosID passkey', device_key: 'Browser device key' },
     empty: 'No customers yet.',
   },
   cards: {

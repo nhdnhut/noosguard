@@ -33,10 +33,20 @@ dashboard duy nhất.
 | --- | --- | --- |
 | 0 | Dịch vụ NoosGuard, console thật, tích hợp Amazoo (sandbox) | ✅ `platform-v2` |
 | 1 | **Dashboard kiểu Cloudflare + onboarding**: doanh nghiệp tự đăng ký, site, khóa test/live, snippet theo nền tảng, kiểm tra kết nối real-time (SSE), biểu đồ giao dịch, nhật ký sự kiện bảo mật, sổ đăng ký thẻ/ngân hàng/khách hàng/thiết bị, thành viên & phân quyền theo doanh nghiệp, Test/Live mode. Amazoo demo dùng khóa **live**; dữ liệu giả lập dùng khóa test | ✅ |
-| 2 | **NoosID cho người dùng**: tài khoản, passkey phần cứng (WebAuthn), app NoosID (PWA) duyệt giao dịch qua QR/đẩy, liên kết động số tiền + người nhận, quản lý thẻ & thiết bị, khôi phục không hạ cấp về SMS OTP | ⏳ |
+| 2 | **NoosID cho người dùng**: tài khoản, passkey phần cứng (WebAuthn), app NoosID (PWA) duyệt giao dịch qua QR/đẩy, liên kết động số tiền + người nhận, quản lý thẻ & thiết bị, khôi phục không hạ cấp về SMS OTP | ✅ |
 | 3 | **Sandbox Lab (cửa sổ config test)**: sinh 10.000 thẻ, người dùng & điện thoại ảo, kịch bản tấn công (skimmer, auto card checker, auto order bot, ATO), xem hệ thống chặn; dữ liệu chảy vào Test mode của cả NoosGuard và Amazoo | ⏳ |
 | 4 | **AI training & tự động hóa**: nhãn từ quyết định của con người, huấn luyện lại mô hình, model registry, shadow mode, duyệt phát hành mô hình, playbook tự động xử lý bất thường | ⏳ |
 | 5 | **Admin Amazoo + triển khai VPS**: bảng rủi ro trong admin Amazoo, Caddy HTTPS + docker compose trên VPS, tài khoản dùng thử cho BGK | ⏳ |
+
+### Đợt 2 — NoosID cho người dùng (đã xong)
+
+- **App NoosID** tại `/id` (PWA cài được): tạo tài khoản chỉ bằng passkey (không mật khẩu, không SMS OTP), thêm nhiều passkey (điện thoại, laptop, khóa bảo mật USB/NFC), không cho gỡ passkey cuối cùng.
+- **Khôi phục**: 10 mã khôi phục dùng một lần (băm SHA-256, hiển thị một lần). Phiên khôi phục chỉ được phép thêm passkey mới; chặn thử sai 5 lần/15 phút.
+- **Liên kết cửa hàng**: merchant gọi `POST /v1/noosid/link-codes {customerRef}` → mã 8 ký tự + QR (`/sdk/qr.svg`, chỉ render URL NoosID), hiệu lực 10 phút, dùng một lần. Amazoo chỉ cho chủ tài khoản đã đăng nhập tạo mã.
+- **Duyệt giao dịch với liên kết động**: khi khách đã liên kết, `POST /v1/sessions` trả `noosid.approvalId/approveUrl/qrUrl`; challenge WebAuthn = SHA-256 của chuỗi chính tắc (số tiền, tiền tệ, cửa hàng, đơn, hành động). Chữ ký cho "từ chối" không thể dùng để "duyệt"; passkey dùng qua trang giả mạo bị từ chối vì sai origin.
+- **Chủ thẻ tự khóa thẻ** trong app → NoosPulse chặn thẻ đó ngay (BLOCK) tại cửa hàng.
+- Console: chi tiết khách hàng hiển thị trạng thái liên kết NoosID, số passkey/khóa phần cứng, và phương thức duyệt của từng phiên.
+- Kiểm thử: `server/noosid.test.ts` (11 ca, dùng `SoftAuthenticator` — authenticator WebAuthn bằng phần mềm, cũng sẽ dùng cho điện thoại ảo trong Sandbox Lab); E2E trên Chrome với virtual authenticator: Amazoo checkout → duyệt trong NoosID → PAID.
 
 ## 3. Ranh giới trung thực
 

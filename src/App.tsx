@@ -32,6 +32,7 @@ const AdminAiPage = lazy(() => import('./app/routes/admin/AdminAiPage'));
 const AdminAccessPage = lazy(() => import('./app/routes/admin/AdminAccessPage'));
 const AdminSettingsPage = lazy(() => import('./app/routes/admin/AdminSettingsPage'));
 const AdminLoginPage = lazy(() => import('./app/routes/admin/AdminLoginPage'));
+const NoosIdApp = lazy(() => import('./app/routes/noosid/NoosIdApp'));
 const AdminSignupPage = lazy(() => import('./app/routes/admin/AdminSignupPage'));
 const AdminOnboardingPage = lazy(() => import('./app/routes/admin/AdminOnboardingPage'));
 const AdminAnalyticsPage = lazy(() => import('./app/routes/admin/AdminAnalyticsPage'));
@@ -183,6 +184,9 @@ export function AppRoutes() {
               </PublicLayout>
             }
           />
+
+          {/* NoosID: the person-facing passkey app (installable PWA) */}
+          <Route path="/id/*" element={<NoosIdApp />} />
 
           {/* Admin console: one auth provider for every console route */}
           <Route path={ROUTES.admin} element={<ConsoleShell />}>

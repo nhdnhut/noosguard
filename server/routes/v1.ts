@@ -8,6 +8,7 @@ import { publish } from '../lib/bus';
 import { recordCard } from '../services/cards';
 import { DEFAULT_PULSE, pulseCheck } from '../services/pulse';
 import { ingestBeacon, ingestCspReport } from '../services/shield';
+import { attachApproval, createLinkCode, linkedUser } from '../services/noosid';
 import { tenantFromApiKey, tenantFromPublishableKey } from '../services/tenants';
 import {
   createSession,
@@ -156,7 +157,34 @@ export function v1Routes(db: Db) {
   app.post('/sessions', async (c) => {
     const tenant = c.get('tenant');
     const body = parse(createSchema, await readJson(c));
-    return idempotent(db, c, tenant, 'create', body, (q) => createSession(q, tenant, body), 201);
+    return idempotent(
+      db,
+      c,
+      tenant,
+      'create',
+      body,
+      async (q) => {
+        const out = await createSession(q, tenant, body);
+        // Linked NoosID customers approve in the NoosID app with a passkey.
+        const noosid = await attachApproval(q, tenant, out.session.id, body.customerRef, out.session.verdict);
+        return { ...out, noosid };
+      },
+      201,
+    );
+  });
+
+  /* ------------------------------------------------ NoosID (people) ---- */
+
+  app.post('/noosid/link-codes', async (c) => {
+    const tenant = c.get('tenant');
+    const body = parse(z.object({ customerRef: ref }), await readJson(c));
+    return c.json(await db.tx((q) => createLinkCode(q, tenant, body.customerRef)), 201);
+  });
+
+  app.get('/noosid/customers/:customerRef', async (c) => {
+    const tenant = c.get('tenant');
+    const userId = await linkedUser(db, tenant, c.req.param('customerRef'));
+    return c.json({ linked: Boolean(userId) });
   });
 
   app.get('/sessions/:id', async (c) => c.json(await getSession(db, c.get('tenant'), c.req.param('id'))));
