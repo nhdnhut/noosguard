@@ -1,0 +1,33 @@
+# Override: use a managed PostgreSQL (for example DigitalOcean Managed PostgreSQL in
+# SGP1) instead of the bundled postgres container. Apply it on top of the main file:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.managed-db.yml --env-file .env config   # check first
+#   docker compose -f docker-compose.prod.yml -f docker-compose.managed-db.yml --env-file .env up -d --build
+# Requires Docker Compose >= 2.24.4 for the !reset / !override tags.
+# NOT validated here (no Docker on the authoring machine). Run `config` before `up`.
+#
+# - The bundled postgres service moves to the "bundled-db" profile, so it does not start.
+# - Both apps connect with TLS and verify the server against the provider's CA
+#   (sslmode=verify-full&sslrootcert=...). Put the CA file at deploy/certs/db-ca.crt.
+# - Create the two databases (noosguard, amazoo) and their users in the provider's
+#   console first. NoosGuard and Amazoo run their own migrations on boot.
+# - deploy/backup.sh dumps the bundled container and does not apply here. Use the
+#   provider's backups plus the off-site pg_dump in deploy/README.md.
+
+services:
+  postgres:
+    profiles: [bundled-db]
+
+  noosguard:
+    depends_on: !reset {}
+    environment:
+      NG_DATABASE_URL: ${NG_DATABASE_URL:?set NG_DATABASE_URL (managed Postgres URL for the noosguard database)}
+    volumes:
+      - ./certs/db-ca.crt:/certs/db-ca.crt:ro
+
+  amazoo:
+    depends_on: !override
+      noosguard: { condition: service_healthy }
+    environment:
+      DATABASE_URL: ${AMAZOO_DATABASE_URL:?set AMAZOO_DATABASE_URL (managed Postgres URL for the amazoo database)}
+    volumes:
+      - ./certs/db-ca.crt:/certs/db-ca.crt:ro
