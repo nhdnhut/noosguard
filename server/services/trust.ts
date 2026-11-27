@@ -265,7 +265,7 @@ async function verdictFor(
     amountCents: Number(s.amount_cents),
     deviceEnrolledAt: authenticatorSince,
   });
-  if (s.pulse_verdict === 'CHALLENGE') holds.push('pulse:CHALLENGE (BIN velocity) — human review required');
+  if (s.pulse_verdict === 'CHALLENGE') holds.push('pulse:CHALLENGE (velocity) — human review required');
   return holds.length ? { verdict: 'HOLD', reasons: holds } : { verdict: 'ALLOW', reasons: [okReason] };
 }
 

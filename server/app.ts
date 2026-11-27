@@ -10,6 +10,7 @@ import { consoleRoutes } from './routes/console';
 import { v1Routes } from './routes/v1';
 import { noosidRoutes } from './routes/noosid';
 import QRCode from 'qrcode';
+import { setLabTransport } from './services/lab/runner';
 
 const SDK_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sdk');
 
@@ -53,6 +54,8 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   });
 
   app.route('/noosid/api', noosidRoutes(db));
+  // Sandbox Lab drives the public API in-process, through this same app.
+  setLabTransport((req) => Promise.resolve(app.fetch(req)));
   app.route('/v1', v1Routes(db));
   app.route('/api', consoleRoutes(db));
 

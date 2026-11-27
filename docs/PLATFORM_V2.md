@@ -34,7 +34,7 @@ dashboard duy nhất.
 | 0 | Dịch vụ NoosGuard, console thật, tích hợp Amazoo (sandbox) | ✅ `platform-v2` |
 | 1 | **Dashboard kiểu Cloudflare + onboarding**: doanh nghiệp tự đăng ký, site, khóa test/live, snippet theo nền tảng, kiểm tra kết nối real-time (SSE), biểu đồ giao dịch, nhật ký sự kiện bảo mật, sổ đăng ký thẻ/ngân hàng/khách hàng/thiết bị, thành viên & phân quyền theo doanh nghiệp, Test/Live mode. Amazoo demo dùng khóa **live**; dữ liệu giả lập dùng khóa test | ✅ |
 | 2 | **NoosID cho người dùng**: tài khoản, passkey phần cứng (WebAuthn), app NoosID (PWA) duyệt giao dịch qua QR/đẩy, liên kết động số tiền + người nhận, quản lý thẻ & thiết bị, khôi phục không hạ cấp về SMS OTP | ✅ |
-| 3 | **Sandbox Lab (cửa sổ config test)**: sinh 10.000 thẻ, người dùng & điện thoại ảo, kịch bản tấn công (skimmer, auto card checker, auto order bot, ATO), xem hệ thống chặn; dữ liệu chảy vào Test mode của cả NoosGuard và Amazoo | ⏳ |
+| 3 | **Sandbox Lab (cửa sổ config test)**: sinh 10.000 thẻ, người dùng & điện thoại ảo, kịch bản tấn công (skimmer, auto card checker, auto order bot, ATO), xem hệ thống chặn; dữ liệu chảy vào Test mode của cả NoosGuard và Amazoo | ✅ NoosGuard · Amazoo admin ở đợt 5 |
 | 4 | **AI training & tự động hóa**: nhãn từ quyết định của con người, huấn luyện lại mô hình, model registry, shadow mode, duyệt phát hành mô hình, playbook tự động xử lý bất thường | ⏳ |
 | 5 | **Admin Amazoo + triển khai VPS**: bảng rủi ro trong admin Amazoo, Caddy HTTPS + docker compose trên VPS, tài khoản dùng thử cho BGK | ⏳ |
 
@@ -47,6 +47,18 @@ dashboard duy nhất.
 - **Chủ thẻ tự khóa thẻ** trong app → NoosPulse chặn thẻ đó ngay (BLOCK) tại cửa hàng.
 - Console: chi tiết khách hàng hiển thị trạng thái liên kết NoosID, số passkey/khóa phần cứng, và phương thức duyệt của từng phiên.
 - Kiểm thử: `server/noosid.test.ts` (11 ca, dùng `SoftAuthenticator` — authenticator WebAuthn bằng phần mềm, cũng sẽ dùng cho điện thoại ảo trong Sandbox Lab); E2E trên Chrome với virtual authenticator: Amazoo checkout → duyệt trong NoosID → PAID.
+
+### Đợt 3 — Sandbox Lab (đã xong)
+
+- **Console → Sandbox Lab** (`/admin/lab`), chỉ chạy ở chế độ Test, cần quyền `lab`.
+- **Thế giới giả lập**: tới 10.000 thẻ hợp lệ Luhn trên BIN của danh mục ngân hàng (Napas chiếm đa số, Visa/MC), loại thẻ ghi nợ/tín dụng, hạn dùng, và "phản hồi ngân hàng" ẩn (hợp lệ / không đủ số dư / báo mất cắp / hết hạn); 300 khách hàng tên Việt, mỗi người một **điện thoại ảo** (khóa P-256 đã đăng ký) và 15% có **NoosID passkey** (SoftAuthenticator) đã liên kết. Như merchant thật, chỉ lưu BIN + 4 số cuối + dấu vân tay. 10.000 thẻ + 300 khách sinh trong ~6 giây.
+- **Kịch bản** (mỗi lượt cấp một khóa API test riêng, thu hồi khi xong; mọi bước đi qua API công khai thật):
+  khách mua thật · auto card checker (1 thiết bị hoặc botnet phân tán) · card skimmer Magecart (NoosShield phát hiện, liệt kê thẻ bị lộ) · rút tiền bằng thẻ bị skim · bot đặt hàng tự động · chiếm đoạt tài khoản (ATO).
+- **Ngân hàng giả lập** trả lời ủy quyền theo trạng thái ẩn của thẻ; kết quả được báo qua `/v1/events` nên NoosAI thấy cụm từ chối và soạn chính sách (đã kiểm chứng: botnet → cửa sổ `review` → bản nháp `HOLD_NEW_DEVICES`).
+- **Năng lực chặn thật**: chặn hàng loạt thẻ bị lộ, chặn thiết bị kẻ tấn công (danh sách `blocked_devices`, NoosPulse BLOCK), luật mới **tốc độ thiết bị** (8 lần/60s → CHALLENGE, 16 → BLOCK). Tab "Thiết bị bị chặn" ở Thẻ & ngân hàng.
+- Theo dõi trực tiếp qua SSE (`lab.step`, `lab.progress`), nhật ký từng bước, kết quả theo lớp phòng thủ, chỉ số thiệt hại/ngăn chặn.
+- Kiểm thử: `server/lab.test.ts` (9 ca) + E2E trình duyệt.
+- **Chưa làm**: Admin Amazoo hiển thị dữ liệu Lab/rủi ro — thuộc đợt 5.
 
 ## 3. Ranh giới trung thực
 

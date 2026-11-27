@@ -60,6 +60,7 @@ export function AdminTopbar({
     [ROUTES.adminEvents]: nv.events,
     [ROUTES.adminAi]: nv.ai,
     [ROUTES.adminSecurity]: nv.shield,
+    [ROUTES.adminLab]: nv.lab,
     [ROUTES.adminCustomers]: nv.customers,
     [ROUTES.adminCards]: nv.cards,
     [ROUTES.adminConnections]: nv.connections,

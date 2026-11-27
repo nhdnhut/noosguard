@@ -7,6 +7,7 @@ import {
   Cpu,
   CreditCard,
   Cube,
+  Flask,
   IdentificationCard,
   type Icon as PhosphorIcon,
   PlugsConnected,
@@ -69,6 +70,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
       items: [
         { to: ROUTES.adminAi, label: n.ai, icon: Cpu },
         { to: ROUTES.adminSecurity, label: n.shield, icon: ShieldCheck },
+        { to: ROUTES.adminLab, label: n.lab, icon: Flask },
       ],
     },
     {

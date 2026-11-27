@@ -42,4 +42,5 @@ export const ROUTES = {
   adminCards: '/admin/cards',
   adminConnections: '/admin/connections',
   adminMembers: '/admin/members',
+  adminLab: '/admin/lab',
 } as const;

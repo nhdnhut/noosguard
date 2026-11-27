@@ -13,6 +13,9 @@ export interface PulseConfig {
   /** Attempts on one BIN inside the BIN window → CHALLENGE (step-up via NoosID). */
   binAttempts: number;
   binWindowSeconds: number;
+  /** Payment attempts from one device inside the window → CHALLENGE; twice the limit → BLOCK (checkout bots). */
+  deviceAttempts: number;
+  deviceAttemptsWindowSeconds: number;
 }
 
 export const DEFAULT_PULSE: PulseConfig = {
@@ -20,6 +23,8 @@ export const DEFAULT_PULSE: PulseConfig = {
   deviceWindowSeconds: 600,
   binAttempts: 12,
   binWindowSeconds: 60,
+  deviceAttempts: 8,
+  deviceAttemptsWindowSeconds: 60,
 };
 
 export type PulseVerdict = 'ALLOW' | 'CHALLENGE' | 'BLOCK';
@@ -57,21 +62,41 @@ export async function pulseCheck(
     [tenantId, input.deviceRef, input.cardFingerprint, String(cfg.deviceWindowSeconds), mode],
   );
 
+  const [velocity] = await q.query<{ n: string }>(
+    `SELECT COUNT(*) AS n FROM pulse_attempts
+     WHERE tenant_id = $1 AND livemode = $4 AND device_ref = $2 AND created_at > NOW() - ($3 || ' seconds')::interval`,
+    [tenantId, input.deviceRef, String(cfg.deviceAttemptsWindowSeconds), mode],
+  );
+  const [blockedDevice] = await q.query<{ reason: string }>(
+    `SELECT reason FROM blocked_devices WHERE tenant_id=$1 AND livemode=$2 AND device_ref=$3`,
+    [tenantId, mode, input.deviceRef],
+  );
+  const deviceAttempts = Number(velocity?.n ?? 0) + 1;
+
   // Count this attempt's card if it is new for the device.
   const deviceCards = Number(dev?.cards ?? 0) + (Number(seen?.n ?? 0) === 0 ? 1 : 0);
   const binCount = Number(bin?.n ?? 0) + 1;
   const reasons: string[] = [];
   let verdict: PulseVerdict = 'ALLOW';
 
-  if (input.cardStatus === 'BLOCKED') {
+  if (blockedDevice) {
+    verdict = 'BLOCK';
+    reasons.push(`device is on the block list (${blockedDevice.reason})`);
+  } else if (input.cardStatus === 'BLOCKED') {
     verdict = 'BLOCK';
     reasons.push('card is on the merchant block list');
+  } else if (deviceAttempts >= cfg.deviceAttempts * 2) {
+    verdict = 'BLOCK';
+    reasons.push(`device made ${deviceAttempts} payment attempts in ${cfg.deviceAttemptsWindowSeconds}s (block at ${cfg.deviceAttempts * 2})`);
   } else if (deviceCards >= cfg.deviceDistinctCards) {
     verdict = 'BLOCK';
     reasons.push(`device tried ${deviceCards} distinct cards in ${cfg.deviceWindowSeconds}s (limit ${cfg.deviceDistinctCards})`);
   } else if (binCount >= cfg.binAttempts) {
     verdict = 'CHALLENGE';
     reasons.push(`BIN ${input.cardBin} saw ${binCount} attempts in ${cfg.binWindowSeconds}s (limit ${cfg.binAttempts})`);
+  } else if (deviceAttempts >= cfg.deviceAttempts) {
+    verdict = 'CHALLENGE';
+    reasons.push(`device made ${deviceAttempts} payment attempts in ${cfg.deviceAttemptsWindowSeconds}s (limit ${cfg.deviceAttempts})`);
   }
 
   await q.query(
@@ -81,5 +106,5 @@ export async function pulseCheck(
   );
   publish(tenant, 'pulse.decision', { verdict, bin: input.cardBin, deviceRef: input.deviceRef, reasons });
 
-  return { verdict, reasons, stats: { deviceDistinctCards: deviceCards, binAttempts: binCount } };
+  return { verdict, reasons, stats: { deviceDistinctCards: deviceCards, binAttempts: binCount, deviceAttempts } };
 }

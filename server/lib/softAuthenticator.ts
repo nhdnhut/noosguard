@@ -15,11 +15,44 @@ import type {
 
 const b64u = (b: Buffer | Uint8Array) => Buffer.from(b).toString('base64url');
 
+export interface SoftAuthenticatorState {
+  origin: string;
+  attachment: 'platform' | 'cross-platform';
+  transports: string[];
+  credentialId: string;
+  privateKeyPem: string;
+  counter: number;
+  userHandle: string | null;
+}
+
 export class SoftAuthenticator {
-  readonly credentialId = crypto.randomBytes(16);
-  private readonly keys = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  credentialId = crypto.randomBytes(16);
+  private keys = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
   private counter = 0;
   private userHandle: string | null = null;
+
+  /** Serialises the authenticator (incl. private key) — store it encrypted. */
+  exportState(): SoftAuthenticatorState {
+    return {
+      origin: this.origin,
+      attachment: this.attachment,
+      transports: this.transports,
+      credentialId: b64u(this.credentialId),
+      privateKeyPem: this.keys.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string,
+      counter: this.counter,
+      userHandle: this.userHandle,
+    };
+  }
+
+  static fromState(st: SoftAuthenticatorState) {
+    const a = new SoftAuthenticator(st.origin, st.attachment, st.transports);
+    const privateKey = crypto.createPrivateKey(st.privateKeyPem);
+    a.keys = { privateKey, publicKey: crypto.createPublicKey(privateKey) };
+    a.credentialId = Buffer.from(st.credentialId, 'base64url');
+    a.counter = st.counter;
+    a.userHandle = st.userHandle;
+    return a;
+  }
 
   constructor(
     readonly origin: string,
