@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
-import { Btn, ErrorNote, Field, PageHeader, Panel, Pill, useAction } from '../../../console/ui';
+import { Btn, ErrorNote, Field, PageHeader, Panel, Pill, useAction, toneText } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -132,7 +132,7 @@ export function RetentionPanel() {
             {o.retentionSave}
           </Btn>
         )}
-        {saved && <span role="status" className="text-xs text-emerald-700 [[data-admin-theme=dark]_&]:text-emerald-300">{o.retentionSaved}</span>}
+        {saved && <span role="status" className={`text-xs ${toneText('ok')}`}>{o.retentionSaved}</span>}
       </form>
     </Panel>
   );

@@ -4,7 +4,7 @@ import { CheckCircle, Circle, CircleNotch, RocketLaunch } from '@phosphor-icons/
 import { api, type TenantRow } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { SnippetTabs, type Platform } from '../../../console/snippets';
-import { Btn, CopyValue, ErrorNote, Field, fill, PageHeader, Panel, Select, useAction } from '../../../console/ui';
+import { Btn, CopyValue, ErrorNote, Field, fill, PageHeader, Panel, Select, useAction, Callout, toneText, calloutOk } from '../../../console/ui';
 import { usePoll } from '../../../console/usePoll';
 import { useLiveStream } from '../../../console/useLiveStream';
 import { ROUTES } from '../../../config/brand';
@@ -160,7 +160,7 @@ export default function AdminOnboardingPage() {
                   }`}
                 >
                   {isDone ? (
-                    <CheckCircle size={18} weight="fill" className="shrink-0 text-emerald-600" aria-hidden="true" />
+                    <CheckCircle size={18} weight="fill" className={`shrink-0 ${toneText('ok')}`} aria-hidden="true" />
                   ) : (
                     <Circle size={18} className="shrink-0 text-[var(--ng-admin-text-muted)]" aria-hidden="true" />
                   )}
@@ -224,7 +224,7 @@ export default function AdminOnboardingPage() {
                 <ul className="space-y-1.5 text-xs">
                   {conn.data!.sites.map((s) => (
                     <li key={s.id} className="flex items-center gap-2 rounded-lg border border-[var(--ng-admin-border)] px-3 py-2">
-                      <CheckCircle size={15} weight="fill" className="text-emerald-600" aria-hidden="true" />
+                      <CheckCircle size={15} weight="fill" className={toneText('ok')} aria-hidden="true" />
                       <span className="font-semibold">{s.name}</span>
                       <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">{s.domain}</span>
                       <span className="ml-auto text-[var(--ng-admin-text-muted)]">{o.platforms[s.platform] ?? s.platform}</span>
@@ -269,10 +269,9 @@ export default function AdminOnboardingPage() {
                 <CopyValue value={tenant.publishable_key} />
               </div>
               {secret ? (
-                <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950 [[data-admin-theme=dark]_&]:border-amber-400/40 [[data-admin-theme=dark]_&]:bg-amber-500/10 [[data-admin-theme=dark]_&]:text-amber-100">
-                  <p className="mb-2 font-semibold">{o.secretShownOnce}</p>
+                <Callout tone="warn" title={o.secretShownOnce}>
                   <CopyValue value={secret} />
-                </div>
+                </Callout>
               ) : (
                 <Btn
                   variant="primary"
@@ -309,9 +308,7 @@ export default function AdminOnboardingPage() {
                 role="status"
                 aria-live="polite"
                 className={`flex items-center gap-3 rounded-xl border p-4 text-sm ${
-                  sawTraffic
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 [[data-admin-theme=dark]_&]:border-emerald-400/40 [[data-admin-theme=dark]_&]:bg-emerald-500/10 [[data-admin-theme=dark]_&]:text-emerald-200'
-                    : 'border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] text-[var(--ng-admin-text-secondary)]'
+                  sawTraffic ? calloutOk : 'border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] text-[var(--ng-admin-text-secondary)]'
                 }`}
               >
                 {sawTraffic ? (

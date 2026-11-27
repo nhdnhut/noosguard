@@ -4,7 +4,7 @@ import { BarList } from '../../../console/charts';
 import { api } from '../../../console/api';
 import { useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
-import { Btn, ErrorNote, Field, fill, fmtTime, LoadState, PageHeader, Panel, Pill, Stat, Table, Td, useAction, type Tone } from '../../../console/ui';
+import { Btn, ErrorNote, Field, fill, fmtTime, LoadState, PageHeader, Panel, Pill, Stat, Table, Td, useAction, type Tone, Callout } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -186,9 +186,9 @@ function ModelDetail({ model }: { model: ModelRow }) {
     <Panel title={`${model.version} · ${t.console.ml.models.details}`}>
       <p className="mb-3 text-xs text-[var(--ng-admin-text-muted)]">{fill(d.validation, { n: v.n, pos: v.positives })}</p>
       {(model.training.sources?.lab ?? 0) / Math.max(1, model.training.examples) >= 0.5 && (
-        <p className="mb-3 rounded-lg border border-amber-400/50 bg-amber-500/10 p-2.5 text-xs text-amber-900 [[data-admin-theme=dark]_&]:text-amber-100">
+        <Callout tone="warn" className="mb-3">
           {fill(d.labCaution, { share: Math.round(((model.training.sources?.lab ?? 0) / model.training.examples) * 100) })}
-        </p>
+        </Callout>
       )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label={d.auc} value={num(v.auc)} tone={v.auc && v.auc > 0.85 ? 'ok' : 'warn'} />

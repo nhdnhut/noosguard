@@ -33,6 +33,7 @@ import {
   Td,
   useAction,
   type Tone,
+  toneText,
 } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
@@ -538,7 +539,7 @@ function RunPanel({
             <div>
               <p className="mb-2 text-sm font-semibold text-[var(--ng-admin-text)]">{r.actions}</p>
               {notice && (
-                <p role="status" className="mb-2 text-xs text-emerald-700 [[data-admin-theme=dark]_&]:text-emerald-300">
+                <p role="status" className={`mb-2 text-xs ${toneText('ok')}`}>
                   {notice}
                 </p>
               )}

@@ -54,7 +54,7 @@ export type Tone = 'neutral' | 'ok' | 'warn' | 'bad' | 'info' | 'ai';
 
 const TONE_TEXT: Record<Tone, string> = {
   neutral: 'text-[var(--ng-admin-text)]',
-  ok: 'text-emerald-700 dark:text-emerald-300 [[data-admin-theme=dark]_&]:text-emerald-300',
+  ok: 'text-emerald-700 [[data-admin-theme=dark]_&]:text-emerald-300',
   warn: 'text-amber-700 [[data-admin-theme=dark]_&]:text-amber-300',
   bad: 'text-rose-700 [[data-admin-theme=dark]_&]:text-rose-300',
   info: 'text-[#0369A1] [[data-admin-theme=dark]_&]:text-sky-300',
@@ -78,6 +78,36 @@ export function Pill({ tone = 'neutral', children }: { tone?: Tone; children: Re
     >
       {children}
     </span>
+  );
+}
+
+/** Classes of a tone-coloured block, for custom layouts (same tokens as Callout). */
+export const calloutOk = TONE_PILL.ok;
+
+/** Text colour for a tone (inline status text, icons). */
+export const toneText = (tone: Tone) => TONE_TEXT[tone];
+
+/** Bordered message block in a status tone — the one way to show notices,
+    one-time secrets, confirmations and cautions in the console. */
+export function Callout({
+  tone = 'info',
+  title,
+  children,
+  live = false,
+  className = '',
+}: {
+  tone?: Tone;
+  title?: ReactNode;
+  children: ReactNode;
+  /** Announce changes to screen readers (role=status). */
+  live?: boolean;
+  className?: string;
+}) {
+  return (
+    <div role={live ? 'status' : undefined} className={`rounded-lg border p-3 text-xs leading-relaxed ${TONE_PILL[tone]} ${className}`}>
+      {title && <p className="mb-1 font-semibold">{title}</p>}
+      {children}
+    </div>
   );
 }
 

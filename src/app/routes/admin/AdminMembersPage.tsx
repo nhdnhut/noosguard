@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, type MemberRole } from '../../../console/api';
 import { useConsole } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
-import { Btn, CopyValue, ErrorNote, Field, fill, fmtTime, LoadState, PageHeader, Panel, Pill, Select, Table, Td, useAction } from '../../../console/ui';
+import { Btn, CopyValue, ErrorNote, Field, fill, fmtTime, LoadState, PageHeader, Panel, Pill, Select, Table, Td, useAction, Callout } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -33,10 +33,9 @@ export default function AdminMembersPage() {
       <PageHeader title={m.title} subtitle={fill(m.subtitle, { name: tenant?.name ?? '' })} />
       <ErrorNote error={act.error} />
       {reveal && (
-        <div role="status" className="cf-admin-panel space-y-2 rounded-xl border-amber-300 p-4 text-xs">
-          <p className="font-semibold">{fill(m.initialPassword, { email: reveal.email })}</p>
+        <Callout tone="warn" live title={fill(m.initialPassword, { email: reveal.email })}>
           <CopyValue value={reveal.password} />
-        </div>
+        </Callout>
       )}
       {!data && <LoadState loading={loading} error={error} onRetry={reload} />}
       {data && (
