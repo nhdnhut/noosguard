@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { AdminTopbar } from '../../components/admin/AdminTopbar';
 import { DemoBanner } from '../../components/admin/DemoBanner';
+import { RequireConsoleAuth } from '../../console/ConsoleAuth';
+import { AsciiField } from '../../components/ascii/schematic/AsciiField';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -11,6 +13,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
+    <RequireConsoleAuth>
     <div
       data-admin-theme={adminTheme}
       className="flex min-h-screen overflow-x-clip bg-[var(--ng-admin-bg)] text-[var(--ng-admin-text)]"
@@ -22,13 +25,15 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         {t.common.skipToContent}
       </a>
 
+      <AsciiField routeKey="admin" quiet />
+
       <AdminSidebar
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         adminTheme={adminTheme}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <AdminTopbar
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           adminTheme={adminTheme}
@@ -47,5 +52,6 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         </main>
       </div>
     </div>
+    </RequireConsoleAuth>
   );
 }

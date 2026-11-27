@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { PreferencesProvider } from '../hooks/usePreferences';
 import { I18nProvider } from '../i18n/I18nProvider';
@@ -97,27 +97,16 @@ describe('NoosGuard routing and bilingual experience', () => {
     pRoute.unmount();
   });
 
-  it('renders Admin Console routes with Demo labels and RBAC boundary disclosures', async () => {
-    const adminView = render(
-      <I18nProvider initialLocale="en">
-        <PreferencesProvider>
-          <MemoryRouter initialEntries={['/admin/access']}>
-            <AppRoutes />
-          </MemoryRouter>
-        </PreferencesProvider>
-      </I18nProvider>,
-    );
-
-    expect(
-      await screen.findByRole('heading', {
-        level: 1,
-        name: /User & Access Management/i,
-      }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/does not simulate fake sign-in or allow client-side role switching/i),
-    ).toBeInTheDocument();
-    adminView.unmount();
+  it('guards Admin Console routes behind the console sign-in', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/api/auth/me')) {
+        return new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'Authentication required.' } }), {
+          status: 401,
+        });
+      }
+      return new Response('{}', { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
 
     render(
       <I18nProvider initialLocale="en">
@@ -128,9 +117,11 @@ describe('NoosGuard routing and bilingual experience', () => {
         </PreferencesProvider>
       </I18nProvider>,
     );
+
     expect(
-      await screen.findByRole('heading', { level: 1, name: /AI Governance/i }),
+      await screen.findByRole('heading', { level: 1, name: /Sign in to NoosGuard Console/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText('87.17%')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/me', expect.anything());
+    vi.unstubAllGlobals();
   });
 });

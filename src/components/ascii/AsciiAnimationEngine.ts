@@ -14,6 +14,14 @@ let lastNotifyTimestamp = 0;
 let elapsedSeconds = 0;
 let visibilityBound = false;
 
+/* The span-based ASCII widgets re-render React trees; holding them still while
+   the page scrolls keeps scrolling smooth. They resume 160 ms after it stops. */
+let scrollingUntil = 0;
+let scrollBound = false;
+function onScrollActivity() {
+  scrollingUntil = performance.now() + 160;
+}
+
 function notifyAll() {
   listeners.forEach((cb) => cb());
 }
@@ -40,7 +48,9 @@ function stepFrame(now: number) {
   }
 
   const dt = now - lastNotifyTimestamp;
-  if (dt >= MIN_FRAME_MS) {
+  if (now < scrollingUntil) {
+    lastNotifyTimestamp = now;
+  } else if (dt >= MIN_FRAME_MS) {
     elapsedSeconds = (now - startTimestamp) / 1000;
     lastNotifyTimestamp = now - (dt % MIN_FRAME_MS);
     notifyAll();
@@ -57,6 +67,10 @@ function ensureClockStarted() {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     visibilityBound = true;
   }
+  if (!scrollBound) {
+    window.addEventListener('scroll', onScrollActivity, { passive: true });
+    scrollBound = true;
+  }
   if (rafId === null) {
     lastNotifyTimestamp = performance.now();
     rafId = window.requestAnimationFrame(stepFrame);
@@ -72,6 +86,10 @@ function stopClockIfIdle() {
   if (visibilityBound && typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     visibilityBound = false;
+  }
+  if (scrollBound && typeof window !== 'undefined') {
+    window.removeEventListener('scroll', onScrollActivity);
+    scrollBound = false;
   }
   startTimestamp = null;
 }

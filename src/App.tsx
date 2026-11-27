@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { ConsoleAuthProvider } from './console/ConsoleAuth';
 import HomePage from './app/routes/public/HomePage';
 import { AdminLayout } from './app/layouts/AdminLayout';
 import { PublicLayout } from './app/layouts/PublicLayout';
@@ -30,6 +31,23 @@ const AdminSecurityPage = lazy(() => import('./app/routes/admin/AdminSecurityPag
 const AdminAiPage = lazy(() => import('./app/routes/admin/AdminAiPage'));
 const AdminAccessPage = lazy(() => import('./app/routes/admin/AdminAccessPage'));
 const AdminSettingsPage = lazy(() => import('./app/routes/admin/AdminSettingsPage'));
+const AdminLoginPage = lazy(() => import('./app/routes/admin/AdminLoginPage'));
+const AdminSignupPage = lazy(() => import('./app/routes/admin/AdminSignupPage'));
+const AdminOnboardingPage = lazy(() => import('./app/routes/admin/AdminOnboardingPage'));
+const AdminAnalyticsPage = lazy(() => import('./app/routes/admin/AdminAnalyticsPage'));
+const AdminEventsPage = lazy(() => import('./app/routes/admin/AdminEventsPage'));
+const AdminCustomersPage = lazy(() => import('./app/routes/admin/AdminCustomersPage'));
+const AdminCardsPage = lazy(() => import('./app/routes/admin/AdminCardsPage'));
+const AdminConnectionsPage = lazy(() => import('./app/routes/admin/AdminConnectionsPage'));
+const AdminMembersPage = lazy(() => import('./app/routes/admin/AdminMembersPage'));
+
+function ConsoleShell() {
+  return (
+    <ConsoleAuthProvider>
+      <Outlet />
+    </ConsoleAuthProvider>
+  );
+}
 
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -166,71 +184,26 @@ export function AppRoutes() {
             }
           />
 
-          {/* Separate Enterprise Admin Application Shell */}
-          <Route
-            path={ROUTES.admin}
-            element={
-              <AdminLayout>
-                <AdminDashboardPage />
-              </AdminLayout>
-            }
-          />
-          <Route
-            path={ROUTES.adminOrganizations}
-            element={
-              <AdminLayout>
-                <AdminOrganizationsPage />
-              </AdminLayout>
-            }
-          />
-          <Route
-            path={ROUTES.adminProducts}
-            element={
-              <AdminLayout>
-                <AdminProductsPage />
-              </AdminLayout>
-            }
-          />
-          <Route
-            path={ROUTES.adminIntegrations}
-            element={
-              <AdminLayout>
-                <AdminIntegrationsPage />
-              </AdminLayout>
-            }
-          />
-          <Route
-            path={ROUTES.adminSecurity}
-            element={
-              <AdminLayout>
-                <AdminSecurityPage />
-              </AdminLayout>
-            }
-          />
-          <Route
-            path={ROUTES.adminAi}
-            element={
-              <AdminLayout>
-                <AdminAiPage />
-              </AdminLayout>
-            }
-          />
-          <Route
-            path={ROUTES.adminAccess}
-            element={
-              <AdminLayout>
-                <AdminAccessPage />
-              </AdminLayout>
-            }
-          />
-          <Route
-            path={ROUTES.adminSettings}
-            element={
-              <AdminLayout>
-                <AdminSettingsPage />
-              </AdminLayout>
-            }
-          />
+          {/* Admin console: one auth provider for every console route */}
+          <Route path={ROUTES.admin} element={<ConsoleShell />}>
+            <Route path="login" element={<AdminLoginPage />} />
+            <Route path="signup" element={<AdminSignupPage />} />
+            <Route path="onboarding" element={<AdminLayout><AdminOnboardingPage /></AdminLayout>} />
+            <Route path="analytics" element={<AdminLayout><AdminAnalyticsPage /></AdminLayout>} />
+            <Route path="events" element={<AdminLayout><AdminEventsPage /></AdminLayout>} />
+            <Route path="customers" element={<AdminLayout><AdminCustomersPage /></AdminLayout>} />
+            <Route path="cards" element={<AdminLayout><AdminCardsPage /></AdminLayout>} />
+            <Route path="connections" element={<AdminLayout><AdminConnectionsPage /></AdminLayout>} />
+            <Route path="members" element={<AdminLayout><AdminMembersPage /></AdminLayout>} />
+            <Route index element={<AdminLayout><AdminDashboardPage /></AdminLayout>} />
+            <Route path="organizations" element={<AdminLayout><AdminOrganizationsPage /></AdminLayout>} />
+            <Route path="products" element={<AdminLayout><AdminProductsPage /></AdminLayout>} />
+            <Route path="integrations" element={<AdminLayout><AdminIntegrationsPage /></AdminLayout>} />
+            <Route path="security" element={<AdminLayout><AdminSecurityPage /></AdminLayout>} />
+            <Route path="ai" element={<AdminLayout><AdminAiPage /></AdminLayout>} />
+            <Route path="access" element={<AdminLayout><AdminAccessPage /></AdminLayout>} />
+            <Route path="settings" element={<AdminLayout><AdminSettingsPage /></AdminLayout>} />
+          </Route>
 
           <Route
             path="*"

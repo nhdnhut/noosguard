@@ -1,145 +1,171 @@
 import { useState } from 'react';
-import { LockKey } from '@phosphor-icons/react';
-import { AsciiLiveIndicator } from '../../../components/ascii/AsciiIllustrations';
-import { StatusBadge } from '../../../components/common/StatusBadge';
-import { ADMIN_INTEGRATIONS } from '../../../config/adminDemoData';
+import { api } from '../../../console/api';
+import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
+import { usePoll } from '../../../console/usePoll';
+import { Btn, CopyValue, ErrorNote, Field, fmtTime, PageHeader, Panel, Pill, Table, Td, useAction, verdictTone } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
-import { usePreferences } from '../../../hooks/usePreferences';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { IntegrationRecord } from '../../../types/admin';
+
+interface KeyRow {
+  id: string;
+  label: string;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+interface Delivery {
+  id: string;
+  event: string;
+  status: 'PENDING' | 'RETRYING' | 'DELIVERED' | 'FAILED';
+  attempts: number;
+  last_status_code: number | null;
+  last_error: string | null;
+  created_at: string;
+}
 
 export default function AdminIntegrationsPage() {
-  const { t, pick } = useI18n();
-  const { adminTheme } = usePreferences();
-  const isDark = adminTheme === 'dark';
-  const { integrations, meta } = t.admin;
-  const [envFilter, setEnvFilter] = useState<'ALL' | IntegrationRecord['environment']>('ALL');
+  const { t, locale } = useI18n();
+  const c = t.console;
+  const g = c.integrations;
+  const { tenants, tenantId, can } = useConsole();
+  const tp = useTenantPath();
+  const tenant = tenants.find((x) => x.id === tenantId);
+  const keys = usePoll<{ keys: KeyRow[] }>(tenantId ? `/tenants/${tenantId}/keys` : null, 0);
+  const deliveries = usePoll<{ deliveries: Delivery[] }>(tp('/webhooks'), 5000);
+  const act = useAction();
+  const [label, setLabel] = useState('');
+  const [revealed, setRevealed] = useState<{ kind: 'key' | 'secret'; value: string } | null>(null);
 
-  useDocumentMeta({
-    title: `${integrations.title} | ${meta.title}`,
-    description: meta.description,
-    canonicalPath: ROUTES.adminIntegrations,
-  });
+  useDocumentMeta({ title: `${g.title} | NoosGuard Console`, description: g.subtitle, canonicalPath: ROUTES.adminIntegrations });
 
-  const visible =
-    envFilter === 'ALL'
-      ? ADMIN_INTEGRATIONS
-      : ADMIN_INTEGRATIONS.filter((item) => item.environment === envFilter);
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const snippet = tenant
+    ? `<script src="${origin}/sdk/noosid.js" async></script>\n<script src="${origin}/sdk/shield.js" data-pk="${tenant.publishable_key}" async></script>`
+    : '';
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-[var(--ng-admin-text)]">
-            {integrations.title}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--ng-admin-text-muted)]">{integrations.subtitle}</p>
+      <PageHeader title={g.title} subtitle={g.subtitle} />
+      <ErrorNote error={act.error} />
+      {revealed && (
+        <div role="status" className="cf-admin-panel space-y-2 rounded-xl border-amber-300 p-4 text-xs">
+          <p className="font-semibold text-amber-800 [[data-admin-theme=dark]_&]:text-amber-200">{g.shownOnce}</p>
+          <CopyValue value={revealed.value} />
         </div>
+      )}
 
-        <div className="flex flex-wrap gap-1.5">
-          {(['ALL', 'Development', 'Sandbox', 'Production'] as const).map((env) => (
-            <button
-              key={env}
-              type="button"
-              aria-pressed={envFilter === env}
-              onClick={() => setEnvFilter(env)}
-              className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold ${
-                envFilter === env
-                  ? 'cf-admin-keycap-active text-[#061826]'
-                  : 'cf-admin-keycap text-[var(--ng-admin-text-muted)] hover:text-[var(--ng-admin-text)]'
-              }`}
+      <Panel
+        title={g.keysTitle}
+        aside={
+          can('PLATFORM_ADMIN') && tenantId ? (
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act.run('key', async () => {
+                  const res = await api.post<{ key: string }>(`/tenants/${tenantId}/keys`, { label });
+                  setRevealed({ kind: 'key', value: res.key });
+                  setLabel('');
+                  await keys.reload();
+                });
+              }}
             >
-              <span className="relative z-10">
-                {env === 'ALL' ? integrations.environmentAll : env}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div
-        className={`flex items-start gap-2.5 rounded-xl border p-4 text-xs leading-relaxed ${
-          isDark
-            ? 'border-amber-400/35 bg-amber-500/10 text-gray-200'
-            : 'border-amber-200 bg-amber-50 text-amber-950'
-        }`}
+              <Field label={g.newKeyLabel} value={label} minLength={2} onChange={(e) => setLabel(e.target.value)} />
+              <Btn type="submit" variant="primary" busy={act.busy === 'key'} disabled={label.trim().length < 2}>
+                {g.createKey}
+              </Btn>
+            </form>
+          ) : undefined
+        }
       >
-        <LockKey
-          size={18}
-          weight="bold"
-          className={`mt-0.5 shrink-0 ${isDark ? 'text-amber-300' : 'text-amber-700'}`}
-          aria-hidden="true"
-        />
-        <p>{integrations.securityBoundaryNotice}</p>
-      </div>
+        <Table head={[...Object.values(g.keyColumns), c.common.actions]}>
+          {(keys.data?.keys ?? []).map((k) => (
+            <tr key={k.id}>
+              <Td>{k.label}</Td>
+              <Td mono>{k.prefix}…</Td>
+              <Td mono>{fmtTime(k.created_at, locale)}</Td>
+              <Td mono>{k.last_used_at ? fmtTime(k.last_used_at, locale) : c.common.never}</Td>
+              <Td>{k.revoked_at ? <Pill tone="bad">{g.revoked}</Pill> : <Pill tone="ok">{g.active}</Pill>}</Td>
+              <Td>
+                {!k.revoked_at && can('PLATFORM_ADMIN') ? (
+                  <Btn
+                    variant="danger"
+                    busy={act.busy === `rv-${k.id}`}
+                    onClick={() => act.run(`rv-${k.id}`, async () => {
+                      await api.post(`/tenants/${tenantId}/keys/${k.id}/revoke`);
+                      await keys.reload();
+                    })}
+                  >
+                    {g.revoke}
+                  </Btn>
+                ) : (
+                  '—'
+                )}
+              </Td>
+            </tr>
+          ))}
+        </Table>
+      </Panel>
 
-      <AsciiLiveIndicator
-        status={envFilter === 'Production' ? 'review' : 'normal'}
-        label={`ENV :: ${envFilter.toUpperCase()} (${visible.length})`}
-      />
-
-      <div className="grid gap-4 md:grid-cols-2">
-        {visible.map((item) => (
-          <article key={item.id} className="cf-admin-panel rounded-xl p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`rounded-full border px-2.5 py-0.5 font-mono-tabular text-[10px] font-bold ${
-                    isDark
-                      ? 'border-sky-400/35 bg-sky-400/15 text-sky-200'
-                      : 'border-sky-200 bg-sky-50 text-[#0369A1]'
-                  }`}
-                >
-                  {item.channel}
-                </span>
-                <span className="font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">
-                  {item.environment}
-                </span>
-              </div>
-              <StatusBadge
-                variant="DEMO"
-                surface={adminTheme}
-                customLabel={`${item.health} · DEMO`}
-              />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title={g.webhookTitle}>
+          <p className="break-all font-mono-tabular text-xs text-[var(--ng-admin-text)]">{tenant?.webhook_url ?? '—'}</p>
+          {can('PLATFORM_ADMIN') && tenantId && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Btn
+                busy={act.busy === 'ping'}
+                onClick={() => act.run('ping', async () => {
+                  await api.post(`/tenants/${tenantId}/webhook-test`);
+                  await deliveries.reload();
+                })}
+              >
+                {g.testWebhook}
+              </Btn>
+              <Btn
+                variant="danger"
+                busy={act.busy === 'rot'}
+                onClick={() => act.run('rot', async () => {
+                  const res = await api.post<{ secret: string }>(`/tenants/${tenantId}/webhook-secret`);
+                  setRevealed({ kind: 'secret', value: res.secret });
+                })}
+              >
+                {g.rotateSecret}
+              </Btn>
             </div>
-
-            <h2 className="mt-3 font-display text-base font-bold text-[var(--ng-admin-text)]">
-              {item.name}
-            </h2>
-            <p className="mt-1 text-xs font-medium text-[var(--ng-admin-text-muted)]">
-              {item.organizationName}
-            </p>
-
-            <dl className="mt-4 space-y-2 border-t border-[var(--ng-admin-border)] pt-3 text-xs">
-              <div>
-                <dt className="text-[var(--ng-admin-text-muted)]">{integrations.endpointLabel}</dt>
-                <dd
-                  className={`mt-0.5 font-mono-tabular text-[11px] font-medium ${
-                    isDark ? 'text-blue-400' : 'text-[#0051C3]'
-                  }`}
-                >
-                  {item.endpointPattern}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[var(--ng-admin-text-muted)]">{integrations.authLabel}</dt>
-                <dd className="mt-0.5 text-[var(--ng-admin-text)]">{item.authMechanism}</dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt className="text-[var(--ng-admin-text-muted)]">{integrations.healthLabel}</dt>
-                <dd className="font-mono-tabular text-[11px] text-[var(--ng-admin-text)]">
-                  {item.lastHeartbeat}
-                </dd>
-              </div>
-            </dl>
-
-            <p className="mt-3 border-t border-[var(--ng-admin-border)] pt-3 text-[11px] leading-relaxed text-[var(--ng-admin-text-muted)]">
-              {pick(item.notes)}
-            </p>
-          </article>
-        ))}
+          )}
+        </Panel>
+        <Panel title={g.sdkTitle}>
+          <p className="mb-2 text-xs text-[var(--ng-admin-text-muted)]">{g.sdkBody}</p>
+          <pre className="overflow-x-auto rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-3 font-mono-tabular text-[11px] text-[var(--ng-admin-text)]">
+            {snippet}
+          </pre>
+          {tenant && (
+            <div className="mt-3 text-xs">
+              <span className="mr-2 text-[var(--ng-admin-text-muted)]">{g.publishableKey}</span>
+              <CopyValue value={tenant.publishable_key} />
+            </div>
+          )}
+        </Panel>
       </div>
+
+      <Panel title={g.deliveriesTitle}>
+        <Table head={Object.values(g.deliveryColumns)} empty={deliveries.data && deliveries.data.deliveries.length === 0 ? c.common.empty : false}>
+          {(deliveries.data?.deliveries ?? []).map((d) => (
+            <tr key={d.id}>
+              <Td mono>{d.event}</Td>
+              <Td>
+                <Pill tone={verdictTone(d.status)}>{c.deliveryStatus[d.status]}</Pill>
+              </Td>
+              <Td mono>{d.attempts}</Td>
+              <Td mono>{d.last_status_code ?? '—'}</Td>
+              <Td mono className="max-w-[260px] truncate">{d.last_error ?? '—'}</Td>
+              <Td mono>{fmtTime(d.created_at, locale)}</Td>
+            </tr>
+          ))}
+        </Table>
+      </Panel>
     </div>
   );
 }

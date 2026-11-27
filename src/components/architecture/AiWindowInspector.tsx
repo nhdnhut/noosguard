@@ -638,7 +638,7 @@ export function AiWindowInspector() {
 
       {/* PURE ASCII INPUT CONTROLS & INFERENCE OUTPUT */}
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        {/* Left: Pure ASCII Interactive Sliders ([████░░░░░░] + [-] / [+]) */}
+        {/* Left: Pure ASCII Interactive Sliders ([━━━●·····] + [-] / [+]) */}
         <div className="min-w-0 border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
           <h3 className="break-words border-b border-dashed border-[var(--ng-border-subtle)] pb-2 text-xs font-bold uppercase tracking-[0.04em] text-[var(--ng-text-primary)]">
             +--[ {inspector.controlsTitle} ]--+

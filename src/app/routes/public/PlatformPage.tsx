@@ -1,6 +1,5 @@
 import { CheckCircle } from '@phosphor-icons/react';
 import {
-  AsciiLiveTelemetryMicroStrip,
   AsciiPageHeroBanner,
 } from '../../../components/architecture/AsciiArtPrimitives';
 import { Button } from '../../../components/common/Button';
@@ -71,7 +70,6 @@ export default function PlatformPage() {
                     ))}
                   </ul>
                 </div>
-                <AsciiLiveTelemetryMicroStrip channel="product" label={pillar.status} />
               </GlassCard>
             </StaggerItem>
           ))}

@@ -631,6 +631,8 @@ export interface AdminMessages {
   };
 }
 
+import type { ConsoleMessages } from '../i18n/locales/en/console';
+
 export interface LocaleMessages {
   common: CommonMessages;
   home: HomeMessages;
@@ -638,4 +640,5 @@ export interface LocaleMessages {
   products: ProductsMessages;
   pages: PagesMessages;
   admin: AdminMessages;
+  console: ConsoleMessages;
 }

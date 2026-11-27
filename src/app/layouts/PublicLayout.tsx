@@ -1,14 +1,19 @@
 import type { ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import { AsciiField } from '../../components/ascii/schematic/AsciiField';
 import { PublicFooter } from '../../components/navigation/PublicFooter';
 import { PublicNavbar } from '../../components/navigation/PublicNavbar';
 import { useI18n } from '../../i18n/I18nProvider';
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
+  const { pathname } = useLocation();
 
   return (
-    <div className="cf-dot-canvas relative flex min-h-screen flex-col overflow-x-clip text-[var(--ng-text-primary)]">
-      {/* Cloudflare vertical architectural dashed guide rails */}
+    <div className="ng-sheet relative flex min-h-screen flex-col overflow-x-clip text-[var(--ng-text-primary)]">
+      <AsciiField routeKey={pathname} />
+
+      {/* Drafting rails: the page trunk's packets ride these lines */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-y-0 left-1/2 z-0 hidden w-full max-w-[1320px] -translate-x-1/2 border-x border-dashed border-[var(--ng-rail-color)] lg:block"

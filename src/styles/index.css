@@ -47,6 +47,31 @@
      CLOUDFLARE-INSPIRED DRAFTING-GRID & LIGHT-BLUE DUAL-THEME STAGES
      ============================================================ */
 
+  /* Drafting sheet: base wash + major grid + dot lattice, pinned to the
+     viewport so the distant grid stays still while schematics drift. */
+  .ng-sheet {
+    background-color: var(--ng-bg-page);
+    background-image:
+      radial-gradient(var(--ng-dot-color) 1px, transparent 1.2px),
+      linear-gradient(to right, var(--ng-grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--ng-grid-line) 1px, transparent 1px),
+      linear-gradient(180deg, var(--ng-sheet-top) 0%, var(--ng-bg-page) 45%, var(--ng-sheet-bottom) 100%);
+    background-size: 24px 24px, 96px 96px, 96px 96px, 100% 100%;
+    background-position: 12px 12px, 0 0, 0 0, 0 0;
+    background-attachment: fixed;
+    color: var(--ng-text-primary);
+  }
+
+  .ng-schematic-caption {
+    margin-top: 0.5rem;
+    font-family: var(--ng-font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ng-text-muted);
+  }
+
   .cf-dot-canvas {
     background-color: var(--ng-bg-page);
     color: var(--ng-text-primary);
@@ -627,7 +652,7 @@
     color: rgba(148, 163, 184, 0.75);
   }
   .ng-tone-violet {
-    color: #a78bfa;
+    color: #a594f9;
   }
   .ng-tone-cyan {
     color: #38bdf8;
@@ -635,10 +660,9 @@
   .ng-tone-glow {
     color: #e0f2fe;
     font-weight: 700;
-    text-shadow: 0 0 10px rgba(56, 189, 248, 0.62);
   }
   .ng-tone-teal {
-    color: #34d399;
+    color: #2dd4bf;
   }
   .ng-tone-amber {
     color: #fbbf24;

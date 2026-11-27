@@ -15,23 +15,16 @@ import { Link } from 'react-router-dom';
 import { AiWindowInspector } from '../../../components/architecture/AiWindowInspector';
 import { AsciiExplainableAiObservatory } from '../../../components/ascii/AsciiExplainableAiObservatory';
 import {
-  AsciiBrainCortex,
-  AsciiCryptoLock,
-  AsciiGuardianScale,
-} from '../../../components/ascii/AsciiEmblems';
-import {
   AsciiProcessFlow,
   AsciiTriageSignature,
 } from '../../../components/ascii/AsciiIllustrations';
 import {
   AsciiBentoLiveTerminal,
   AsciiLivePipelineBus,
-  AsciiLiveTelemetryMicroStrip,
   type AsciiModuleId,
   AsciiModuleBlueprint,
-  AsciiSectionDividerRibbon,
-  AsciiStageWings,
 } from '../../../components/architecture/AsciiArtPrimitives';
+import { AsciiStage } from '../../../components/ascii/schematic/AsciiStage';
 import { FragmentedVsUnifiedDiagram } from '../../../components/architecture/FragmentedVsUnifiedDiagram';
 import { TrustNetworkHeroDiagram } from '../../../components/architecture/TrustNetworkHeroDiagram';
 import { Button } from '../../../components/common/Button';
@@ -76,14 +69,14 @@ export default function HomePage() {
   return (
     <div className="pb-14">
       {/* SECTION 1 — CLOUDFLARE-STYLE LIGHT-BLUE PIXEL-GRID HERO STAGE */}
-      <section className="px-4 pt-4 pb-14 sm:px-6 lg:px-8 lg:pb-20">
+      <section data-ascii-scene="stage" className="px-4 pt-4 pb-14 sm:px-6 lg:px-8 lg:pb-20">
         <CornerFrame
           surfaceClassName="cf-sky-stage"
           borderClassName={isLight ? 'border-[#93C5FD]' : 'border-sky-300/40'}
           className="mx-auto max-w-[1320px]"
         >
-          <div className="relative overflow-hidden px-6 py-14 text-center sm:py-24 lg:py-28">
-            <AsciiStageWings />
+          <div className="relative overflow-hidden px-6 pt-14 pb-28 text-center sm:pt-24 sm:pb-32 lg:pt-28 lg:pb-36">
+            <AsciiStage variant="hero" />
             <div className="relative z-10 mx-auto max-w-3xl">
               <span className="cf-stage-badge inline-flex items-center gap-2 rounded-full px-3.5 py-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.12em] backdrop-blur-xs">
                 <span
@@ -126,8 +119,7 @@ export default function HomePage() {
       </section>
 
       {/* SECTION 2 — ASCII EARTH TRUST SPHERE + 3-COLUMN CORNER-PINNED MATRIX */}
-      <AsciiSectionDividerRibbon variant="crypto" />
-      <section className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
+      <section data-ascii-scene="crypto" data-ascii-side="left" className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
         <div className="mx-auto max-w-[1200px]">
           <RevealSection>
             <SectionHeader
@@ -161,22 +153,7 @@ export default function HomePage() {
                     <dd className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
                       {pt.detail}
                     </dd>
-                    <div aria-hidden="true" className="ng-ascii-console mt-4 p-2.5">
-                      {idx === 0 && (
-                        <AsciiCryptoLock compact size="xs" caption="P - 2 5 6   ·   K E Y   L O C K" />
-                      )}
-                      {idx === 1 && (
-                        <AsciiBrainCortex compact size="xs" caption="N O O S A I   ·   B R A I N" />
-                      )}
-                      {idx === 2 && (
-                        <AsciiGuardianScale compact size="xs" caption="H I T L   ·   G U A R D I A N" />
-                      )}
-                    </div>
                   </div>
-                  <AsciiLiveTelemetryMicroStrip
-                    channel={idx === 0 ? 'p256' : idx === 1 ? 'brain' : 'shield'}
-                    label={`0${idx + 1}`}
-                  />
                 </div>
               ))}
             </dl>
@@ -185,8 +162,7 @@ export default function HomePage() {
       </section>
 
       {/* SECTION 3 — 50/50 OPERATIONAL SILOS VS LIGHT-BLUE UNIFIED SPLIT + 3 TRIAGE SITUATIONS */}
-      <AsciiSectionDividerRibbon variant="triage" />
-      <section className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
+      <section data-ascii-scene="radar" data-ascii-side="right" className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
         <div className="mx-auto max-w-[1200px]">
           <RevealSection>
             <SectionHeader
@@ -233,8 +209,7 @@ export default function HomePage() {
       </section>
 
       {/* SECTION 4 — TABBED PLATFORM, INLINE PIPELINE & 5-STAGE DEPLOYMENT MATRIX */}
-      <AsciiSectionDividerRibbon variant="pipeline" />
-      <section className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
+      <section data-ascii-scene="system" data-ascii-side="left" className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
         <div className="mx-auto max-w-[1200px]">
           <RevealSection>
             <SectionHeader
@@ -386,7 +361,6 @@ export default function HomePage() {
                         </span>
                       ))}
                     </div>
-                    <AsciiLiveTelemetryMicroStrip channel="stage" label={`S${stage.step}`} />
                   </div>
                 </div>
               ))}
@@ -396,8 +370,7 @@ export default function HomePage() {
       </section>
 
       {/* SECTION 5 — CLOUDFLARE ASYMMETRIC BENTO GRID + LIVE AI MATCHING WORKBENCH + PRODUCTS */}
-      <AsciiSectionDividerRibbon variant="governance" />
-      <section className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
+      <section data-ascii-scene="pipeline" data-ascii-side="right" className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
         <div className="mx-auto max-w-[1200px]">
           <RevealSection>
             <SectionHeader
@@ -677,20 +650,6 @@ export default function HomePage() {
                         </p>
                       </div>
                       <div>
-                        <AsciiLiveTelemetryMicroStrip
-                          channel={
-                            product.id === 'noosid'
-                              ? 'p256'
-                              : product.id === 'noosai'
-                                ? 'brain'
-                                : product.id === 'api'
-                                  ? 'zero-replace'
-                                  : product.id === 'noosshield'
-                                    ? 'shield'
-                                    : 'pulse'
-                          }
-                          label={product.id.toUpperCase()}
-                        />
                         <Link
                           to={product.route}
                           className="mt-3.5 inline-flex items-center gap-1 text-xs font-semibold text-[var(--ng-accent-text)] hover:underline"
@@ -712,7 +671,7 @@ export default function HomePage() {
                 </h3>
               </div>
               <div className="grid divide-y divide-[var(--ng-border-subtle)] md:grid-cols-2 lg:divide-x">
-                {home.whoWeServe.industries.map((ind, idx) => (
+                {home.whoWeServe.industries.map((ind) => (
                   <article key={ind.id} className="flex min-w-0 flex-col justify-between p-6">
                     <div>
                       <div className="flex items-center gap-2 text-[var(--ng-accent-text)]">
@@ -726,10 +685,6 @@ export default function HomePage() {
                       </p>
                     </div>
                     <div className="mt-3">
-                      <AsciiLiveTelemetryMicroStrip
-                        channel={(['shield', 'brain', 'earth', 'zero-replace'] as const)[idx % 4]}
-                        label={ind.id.toUpperCase()}
-                      />
                       <div className="mt-3.5 flex flex-wrap gap-1.5">
                         {ind.relevantModules.map((mod) => (
                           <span
@@ -750,15 +705,14 @@ export default function HomePage() {
       </section>
 
       {/* SECTION 6 — CLOUDFLARE LIGHT-BLUE BOTTOM CALLOUT STAGE + FLOATING TILES + TICKER */}
-      <AsciiSectionDividerRibbon variant="ecosystem" />
-      <section className="px-4 pt-4 sm:px-6 lg:px-8">
+      <section data-ascii-scene="stage" className="px-4 pt-4 sm:px-6 lg:px-8">
         <CornerFrame
           surfaceClassName="cf-sky-stage"
           borderClassName={isLight ? 'border-[#93C5FD]' : 'border-sky-300/40'}
           className="mx-auto max-w-[1320px]"
         >
           <div className="relative overflow-hidden">
-            <AsciiStageWings variant="cta" />
+            <AsciiStage variant="cta" />
 
             <div className="relative z-10 mx-auto max-w-2xl px-6 py-20 text-center sm:py-24">
               <h2 className="cf-stage-heading font-display text-3xl font-extrabold tracking-[-0.025em] sm:text-5xl">

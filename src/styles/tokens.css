@@ -22,6 +22,9 @@
   --ng-border-strong: #314866;
   --ng-rail-color: #1b2a3e;
   --ng-dot-color: rgba(125, 211, 252, 0.12);
+  --ng-grid-line: rgba(125, 211, 252, 0.045);
+  --ng-sheet-top: #0d1624;
+  --ng-sheet-bottom: #09101a;
   --ng-corner-bg: #0b111b;
   --ng-corner-border: #3b597d;
 
@@ -71,6 +74,16 @@
   --ng-admin-text-muted: #94a3b8;
   --ng-admin-border: #1e2d42;
   --ng-admin-hover: #1a273b;
+
+  /* Data-viz roles (dataviz reference palette; status steps are fixed). */
+  --viz-good: #0aac23;
+  --viz-warning: #fbb315;
+  --viz-serious: #f18a59;
+  --viz-critical: #dc3c3d;
+  --viz-neutral: #6b7280;
+  --viz-series-1: #338ced;
+  --viz-grid: rgba(148, 163, 184, 0.16);
+  --viz-track: rgba(148, 163, 184, 0.14);
 }
 
 [data-theme='light'] {
@@ -90,6 +103,9 @@
   --ng-border-strong: #93b8dc;
   --ng-rail-color: #c5d9ed;
   --ng-dot-color: rgba(2, 132, 199, 0.14);
+  --ng-grid-line: rgba(2, 132, 199, 0.055);
+  --ng-sheet-top: #f1f8ff;
+  --ng-sheet-bottom: #edf5fd;
   --ng-corner-bg: #ffffff;
   --ng-corner-border: #7da8d1;
 
@@ -123,6 +139,10 @@
 }
 
 [data-admin-theme='light'] {
+  --viz-neutral: #9ca3af;
+  --viz-series-1: #257de0;
+  --viz-grid: rgba(15, 23, 42, 0.08);
+  --viz-track: rgba(15, 23, 42, 0.06);
   --ng-admin-sidebar: #ffffff;
   --ng-admin-bg: #f4f9ff;
   --ng-admin-card: #ffffff;

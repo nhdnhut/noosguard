@@ -1,0 +1,45 @@
+# NoosGuard Platform v2 — Định vị & Lộ trình xây dựng
+
+> Human Centered. AI Powered. — AI làm việc nặng, con người giữ quyền quyết định.
+
+## 1. Định vị lại
+
+**NoosGuard là "Cloudflare cho thanh toán thẻ"**: một lớp tin cậy mà mọi doanh nghiệp có nhận thẻ credit/debit
+(sàn TMĐT, shop nhỏ, ví, ngân hàng) bật lên trong vài phút, không thay cổng thanh toán, và vận hành được bằng một
+dashboard duy nhất.
+
+| Đề bài | NoosGuard trả lời bằng sản phẩm chạy thật |
+| --- | --- |
+| Trợ lý AI | AI FraudOps tự phân loại cửa sổ giao dịch, giải thích lý do, soạn đề xuất chính sách và playbook; người mua có app NoosID duyệt giao dịch thay cho OTP. |
+| An ninh mạng | Khóa phần cứng (passkey/WebAuthn trong Secure Enclave/StrongBox/TPM), NoosShield chống skimmer trang thanh toán, nhật ký kiểm toán, RBAC. |
+| Chống lừa đảo | Ký số đúng đơn (chống AiTM/OTP relay), NoosPulse chặn dò thẻ, AI phát hiện cụm bất thường, người dùng thấy rõ "ai đang đòi tiền mình bao nhiêu". |
+
+**Ba nhóm người dùng trên cùng một nền tảng (B2B2C)**
+
+1. **Người mua / chủ thẻ** — tài khoản NoosID, passkey trên điện thoại, duyệt hoặc từ chối giao dịch bằng sinh trắc học, quản lý thiết bị và thẻ đã định danh.
+2. **Doanh nghiệp** — tự đăng ký, thêm site, lấy khóa, dán snippet, thấy kết nối chạy thời gian thực; SMB dùng dashboard, doanh nghiệp lớn tích hợp API/B2B.
+3. **Đội vận hành (FraudOps của doanh nghiệp và của NoosGuard)** — Future Workspace: AI đề xuất, con người duyệt; dữ liệu huấn luyện đến từ chính quyết định của con người.
+
+**Nguyên tắc "Human Centered. AI Powered." được hiện thực hóa trong code**
+
+- AI không tự chặn khách hàng ở mức chính sách: mọi chính sách đi qua maker-checker; mọi mô hình mới đi qua duyệt phát hành.
+- Mỗi quyết định của con người (giải phóng / từ chối / xác nhận cảnh báo) trở thành **nhãn huấn luyện**.
+- Sự cố kỹ thuật không bao giờ bị nhầm thành gian lận (lớp `technical` không sinh lệnh giữ đơn).
+- Test mode / Live mode như Stripe: mọi giả lập chạy qua đúng luồng thật nhưng không lẫn vào số liệu live.
+
+## 2. Lộ trình theo đợt (mỗi đợt chạy được hoàn chỉnh, push lên GitHub)
+
+| Đợt | Nội dung | Trạng thái |
+| --- | --- | --- |
+| 0 | Dịch vụ NoosGuard, console thật, tích hợp Amazoo (sandbox) | ✅ `platform-v2` |
+| 1 | **Dashboard kiểu Cloudflare + onboarding**: doanh nghiệp tự đăng ký, site, khóa test/live, snippet theo nền tảng, kiểm tra kết nối real-time (SSE), biểu đồ giao dịch, nhật ký sự kiện bảo mật, sổ đăng ký thẻ/ngân hàng/khách hàng/thiết bị, thành viên & phân quyền theo doanh nghiệp, Test/Live mode. Amazoo demo dùng khóa **live**; dữ liệu giả lập dùng khóa test | ✅ |
+| 2 | **NoosID cho người dùng**: tài khoản, passkey phần cứng (WebAuthn), app NoosID (PWA) duyệt giao dịch qua QR/đẩy, liên kết động số tiền + người nhận, quản lý thẻ & thiết bị, khôi phục không hạ cấp về SMS OTP | ⏳ |
+| 3 | **Sandbox Lab (cửa sổ config test)**: sinh 10.000 thẻ, người dùng & điện thoại ảo, kịch bản tấn công (skimmer, auto card checker, auto order bot, ATO), xem hệ thống chặn; dữ liệu chảy vào Test mode của cả NoosGuard và Amazoo | ⏳ |
+| 4 | **AI training & tự động hóa**: nhãn từ quyết định của con người, huấn luyện lại mô hình, model registry, shadow mode, duyệt phát hành mô hình, playbook tự động xử lý bất thường | ⏳ |
+| 5 | **Admin Amazoo + triển khai VPS**: bảng rủi ro trong admin Amazoo, Caddy HTTPS + docker compose trên VPS, tài khoản dùng thử cho BGK | ⏳ |
+
+## 3. Ranh giới trung thực
+
+- Passkey dùng khóa phần cứng của chính thiết bị; chứng thực attestation chuỗi Apple/Google đầy đủ và RASP cần app native (lộ trình).
+- Không có PSP tiền thật; Live mode chạy hạ tầng thật nhưng thanh toán của Amazoo vẫn là sandbox cho tới khi có adapter PSP.
+- Số liệu mô hình chỉ công bố trên tập đánh giá đã nêu rõ nguồn; dữ liệu Sandbox Lab luôn gắn nhãn giả lập.

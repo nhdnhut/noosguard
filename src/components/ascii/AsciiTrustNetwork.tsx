@@ -265,7 +265,7 @@ const DESKTOP_SLOTS: readonly NodeSlot[] = [
     coreC: 64,
     portGlyph: '┬',
     spec: 'HTTP 409 GUARD',
-    statusTag: '[IN_DEV]',
+    statusTag: '[AVAIL]',
   },
   {
     id: 'protection',
@@ -279,7 +279,7 @@ const DESKTOP_SLOTS: readonly NodeSlot[] = [
     coreC: 40,
     portGlyph: '┴',
     spec: 'DOM SRI + BIN',
-    statusTag: '[ROADMAP]',
+    statusTag: '[AVAIL]',
   },
   {
     id: 'fraudops',
@@ -464,8 +464,8 @@ const CORE_ART_MOBILE = [
 
 const MOBILE_SHORT_TAG: Record<string, string> = {
   devices: '[AVAIL]',
-  'enterprise-app': '[DEV]',
-  protection: '[MAP]',
+  'enterprise-app': '[AVL]',
+  protection: '[AVL]',
   fraudops: '[AVAIL]',
   psp: '[MAP]',
 };

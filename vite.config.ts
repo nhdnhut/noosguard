@@ -4,6 +4,16 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  server: {
+    // The NoosGuard API (npm run dev:server) serves the console API, the
+    // merchant API and the browser SDKs; the SPA proxies to it in development.
+    proxy: {
+      '/api': 'http://localhost:8787',
+      '/v1': 'http://localhost:8787',
+      '/sdk': 'http://localhost:8787',
+      '/healthz': 'http://localhost:8787',
+    },
+  },
   build: {
     rollupOptions: {
       output: {
@@ -22,5 +32,6 @@ export default defineConfig({
     css: true,
     fileParallelism: false,
     testTimeout: 10000,
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 });

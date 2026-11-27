@@ -1,0 +1,674 @@
+import { Hono } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { z } from 'zod';
+import type { Db } from '../db';
+import { env } from '../env';
+import { type ConsoleUser, isPlatform, type MemberRole, tenantContext } from '../lib/access';
+import { publish } from '../lib/bus';
+import { hashPassword, randomToken, sha256Hex, uuid, verifyPassword } from '../lib/crypto';
+import { badRequest, conflict, forbidden, notFound, parse, readJson, unauthorized } from '../lib/http';
+import { evaluateWindow } from '../../src/modules/ai/windowModel';
+import { createManualProposal, decideProposal, loadProposal, submitProposal, windowCounts } from '../services/ai';
+import { audit } from '../services/audit';
+import { DEFAULT_PULSE } from '../services/pulse';
+import { createTenant, issueApiKey, rotateWebhookSecret } from '../services/tenants';
+import { merchantDecision, publicSession } from '../services/trust';
+import { dispatchWebhooks, enqueueWebhook } from '../services/webhooks';
+import { insightsRoutes } from './insights';
+
+/* Console API for the NoosGuard dashboard. Sessions are random tokens stored
+   as SHA-256 hashes in HttpOnly SameSite=Strict cookies; mutations also need
+   a custom header that cross-site forms cannot send. Every tenant-scoped call
+   resolves membership + Test/Live mode through tenantContext(). */
+
+type Vars = { Variables: { user: ConsoleUser } };
+
+const COOKIE = 'ng_session';
+const SESSION_HOURS = 12;
+const loginFailures = new Map<string, { n: number; until: number }>();
+const signupsByIp = new Map<string, { n: number; until: number }>();
+
+const MEMBER_ROLES = ['OWNER', 'ADMIN', 'ANALYST', 'APPROVER', 'VIEWER'] as const;
+
+function slugify(name: string) {
+  return (
+    name
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/đ/gi, 'd')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32) || 'business'
+  );
+}
+
+async function startSession(db: Db, c: Parameters<typeof setCookie>[0], userId: string) {
+  const token = randomToken(32);
+  await db.query(
+    `INSERT INTO console_sessions (token_hash, user_id, expires_at) VALUES ($1,$2,NOW() + ($3 || ' hours')::interval)`,
+    [sha256Hex(token), userId, String(SESSION_HOURS)],
+  );
+  setCookie(c, COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'Strict',
+    secure: env.mode === 'production',
+    path: '/',
+    maxAge: SESSION_HOURS * 3600,
+  });
+}
+
+async function mePayload(db: Db, u: ConsoleUser) {
+  const memberships = await db.query<{ tenant_id: string; role: MemberRole; name: string; slug: string }>(
+    `SELECT m.tenant_id, m.role, t.name, t.slug FROM tenant_members m JOIN tenants t ON t.id = m.tenant_id
+     WHERE m.user_id = $1 ORDER BY m.created_at`,
+    [u.id],
+  );
+  return {
+    user: { id: u.id, email: u.email, name: u.name, role: u.role, platform: isPlatform(u) },
+    memberships: memberships.map((m) => ({ tenantId: m.tenant_id, role: m.role, name: m.name, slug: m.slug })),
+  };
+}
+
+export function consoleRoutes(db: Db) {
+  const app = new Hono<Vars>();
+  const ctx = (c: Parameters<typeof tenantContext>[1], id?: string | null) => tenantContext(db, c, c.get('user'), id);
+
+  /* ----------------------------------------------------------- public */
+
+  app.post('/auth/login', async (c) => {
+    const body = parse(z.object({ email: z.string().email(), password: z.string().min(1).max(200) }), await readJson(c));
+    const key = body.email.toLowerCase();
+    const f = loginFailures.get(key);
+    if (f && f.n >= 5 && f.until > Date.now()) {
+      return c.json({ error: { code: 'rate_limited', message: 'Too many failed attempts. Try again in a few minutes.' } }, 429);
+    }
+    const [u] = await db.query<ConsoleUser & { password_hash: string; disabled: boolean }>(
+      `SELECT id, email, name, role, password_hash, disabled FROM users WHERE email=$1`,
+      [key],
+    );
+    if (!u || u.disabled || !verifyPassword(body.password, u.password_hash)) {
+      loginFailures.set(key, { n: (f?.n ?? 0) + 1, until: Date.now() + 5 * 60_000 });
+      throw unauthorized('Email or password is incorrect.');
+    }
+    loginFailures.delete(key);
+    await startSession(db, c, u.id);
+    await db.query(`UPDATE users SET last_login_at=NOW() WHERE id=$1`, [u.id]);
+    await audit(db, { id: u.id, label: `${u.email} (${u.role})` }, 'console.login');
+    return c.json(await mePayload(db, u));
+  });
+
+  /** Self-serve signup: a business owner creates an account and a business. */
+  app.post('/auth/signup', async (c) => {
+    const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+    const lim = signupsByIp.get(ip);
+    if (lim && lim.n >= 5 && lim.until > Date.now()) {
+      return c.json({ error: { code: 'rate_limited', message: 'Too many sign-ups from this network. Try again later.' } }, 429);
+    }
+    const body = parse(
+      z.object({
+        company: z.string().trim().min(2).max(120),
+        name: z.string().trim().min(2).max(120),
+        email: z.string().trim().email().max(200),
+        password: z.string().min(12).max(200),
+        website: z.string().trim().max(200).optional(),
+        industry: z.string().trim().max(80).optional(),
+      }),
+      await readJson(c),
+    );
+    const email = body.email.toLowerCase();
+    const [exists] = await db.query(`SELECT 1 FROM users WHERE email=$1`, [email]);
+    if (exists) throw conflict('An account with this email already exists. Sign in instead.');
+
+    const userId = uuid();
+    const tenantId = await db.tx(async (q) => {
+      await q.query(`INSERT INTO users (id, email, name, password_hash, role) VALUES ($1,$2,$3,$4,'MERCHANT')`, [
+        userId,
+        email,
+        body.name,
+        hashPassword(body.password),
+      ]);
+      let slug = slugify(body.company);
+      const [taken] = await q.query(`SELECT 1 FROM tenants WHERE slug=$1`, [slug]);
+      if (taken) slug = `${slug}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`;
+      const id = await createTenant(q, { id: userId, label: email }, { slug, name: body.company, allowedOrigins: [] });
+      await q.query(
+        `UPDATE tenants SET status='ONBOARDING', website=$2, industry=$3, publishable_key_live=$4,
+           onboarding='{"profile": true}'::jsonb WHERE id=$1`,
+        [id, body.website ?? null, body.industry ?? null, `ngp_live_${randomToken(16)}`],
+      );
+      await q.query(`INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1,$2,'OWNER')`, [id, userId]);
+      await audit(q, { id: userId, label: email }, 'account.signup', { tenantId: id, target: body.company });
+      return id;
+    });
+    signupsByIp.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 60 * 60_000 });
+    await startSession(db, c, userId);
+    return c.json({ ...(await mePayload(db, { id: userId, email, name: body.name, role: 'MERCHANT' })), tenantId }, 201);
+  });
+
+  /* ----------------------------------------------------- authenticated */
+
+  app.use('*', async (c, next) => {
+    const token = getCookie(c, COOKIE);
+    if (!token) throw unauthorized();
+    const [u] = await db.query<ConsoleUser>(
+      `SELECT u.id, u.email, u.name, u.role FROM console_sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND NOT u.disabled`,
+      [sha256Hex(token)],
+    );
+    if (!u) throw unauthorized('Session expired. Please sign in again.');
+    if (c.req.method !== 'GET' && c.req.header('x-noosguard-console') !== '1') {
+      throw forbidden('Missing console request header.');
+    }
+    c.set('user', u);
+    await next();
+  });
+
+  app.post('/auth/logout', async (c) => {
+    const token = getCookie(c, COOKIE);
+    if (token) await db.query(`DELETE FROM console_sessions WHERE token_hash=$1`, [sha256Hex(token)]);
+    deleteCookie(c, COOKIE, { path: '/' });
+    return c.json({ ok: true });
+  });
+
+  app.get('/auth/me', async (c) => c.json(await mePayload(db, c.get('user'))));
+
+  app.post('/auth/password', async (c) => {
+    const u = c.get('user');
+    const body = parse(z.object({ current: z.string(), next: z.string().min(12).max(200) }), await readJson(c));
+    const [row] = await db.query<{ password_hash: string }>(`SELECT password_hash FROM users WHERE id=$1`, [u.id]);
+    if (!verifyPassword(body.current, row.password_hash)) throw badRequest('Current password is incorrect.');
+    await db.query(`UPDATE users SET password_hash=$2 WHERE id=$1`, [u.id, hashPassword(body.next)]);
+    await audit(db, { id: u.id, label: u.email }, 'console.password_changed');
+    return c.json({ ok: true });
+  });
+
+  /* ------------------------------------------------------- businesses */
+
+  app.get('/tenants', async (c) => {
+    const u = c.get('user');
+    const rows = await db.query(
+      `SELECT t.id, t.slug, t.name, t.kind, t.status, t.plan, t.industry, t.website, t.country, t.monthly_volume,
+         t.onboarding, t.modules, t.publishable_key, t.publishable_key_live, t.webhook_url, t.allowed_origins,
+         t.pulse_config, t.created_at, m.role AS member_role,
+         (t.webhook_secret_enc IS NOT NULL) AS has_webhook_secret,
+         (SELECT COUNT(*) FROM api_keys k WHERE k.tenant_id=t.id AND k.revoked_at IS NULL) AS active_keys,
+         (SELECT COUNT(*) FROM sites s WHERE s.tenant_id=t.id) AS sites,
+         (SELECT COUNT(*) FROM devices d WHERE d.tenant_id=t.id AND d.status='ACTIVE') AS active_devices,
+         (SELECT COUNT(*) FROM tx_sessions s WHERE s.tenant_id=t.id AND s.created_at > NOW() - interval '24 hours') AS sessions_24h
+       FROM tenants t LEFT JOIN tenant_members m ON m.tenant_id = t.id AND m.user_id = $1
+       ${isPlatform(u) ? '' : 'WHERE m.user_id IS NOT NULL'} ORDER BY t.created_at`,
+      [u.id],
+    );
+    return c.json({ tenants: rows, pulseDefaults: DEFAULT_PULSE });
+  });
+
+  app.post('/tenants', async (c) => {
+    const u = c.get('user');
+    const body = parse(
+      z.object({
+        slug: z.string().regex(/^[a-z0-9-]{2,40}$/).optional(),
+        name: z.string().min(2).max(120),
+        website: z.string().max(200).optional(),
+        industry: z.string().max(80).optional(),
+      }),
+      await readJson(c),
+    );
+    if (u.role !== 'PLATFORM_ADMIN' && u.role !== 'MERCHANT') throw forbidden('Your role cannot create businesses.');
+    const id = await db.tx(async (q) => {
+      const tid = await createTenant(q, { id: u.id, label: u.email }, {
+        slug: body.slug ?? `${slugify(body.name)}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`,
+        name: body.name,
+        allowedOrigins: [],
+      });
+      await q.query(
+        `UPDATE tenants SET status='ONBOARDING', website=$2, industry=$3, publishable_key_live=$4, onboarding='{"profile": true}'::jsonb WHERE id=$1`,
+        [tid, body.website ?? null, body.industry ?? null, `ngp_live_${randomToken(16)}`],
+      );
+      if (u.role === 'MERCHANT') {
+        await q.query(`INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1,$2,'OWNER')`, [tid, u.id]);
+      }
+      return tid;
+    });
+    return c.json({ id }, 201);
+  });
+
+  app.patch('/tenants/:id', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const body = parse(
+      z.object({
+        name: z.string().min(2).max(120).optional(),
+        industry: z.string().max(80).nullable().optional(),
+        website: z.string().max(200).nullable().optional(),
+        country: z.string().length(2).optional(),
+        monthlyVolume: z.string().max(40).nullable().optional(),
+        plan: z.enum(['starter', 'business', 'enterprise']).optional(),
+        status: z.enum(['ONBOARDING', 'SANDBOX', 'LIVE']).optional(),
+        modules: z.object({ noosid: z.boolean(), pulse: z.boolean(), shield: z.boolean(), ai: z.boolean() }).optional(),
+        onboarding: z.record(z.boolean()).optional(),
+        webhookUrl: z.string().url().nullable().optional(),
+        allowedOrigins: z.array(z.string().url()).max(20).optional(),
+        pulseConfig: z
+          .object({
+            deviceDistinctCards: z.number().int().min(2).max(50),
+            deviceWindowSeconds: z.number().int().min(60).max(86400),
+            binAttempts: z.number().int().min(3).max(1000),
+            binWindowSeconds: z.number().int().min(10).max(3600),
+          })
+          .optional(),
+      }),
+      await readJson(c),
+    );
+    const id = t.tenant.id;
+    const set = async (col: string, val: unknown, cast = '') =>
+      db.query(`UPDATE tenants SET ${col}=$2${cast} WHERE id=$1`, [id, val]);
+    if (body.name !== undefined) await set('name', body.name);
+    if (body.industry !== undefined) await set('industry', body.industry);
+    if (body.website !== undefined) await set('website', body.website);
+    if (body.country !== undefined) await set('country', body.country.toUpperCase());
+    if (body.monthlyVolume !== undefined) await set('monthly_volume', body.monthlyVolume);
+    if (body.plan !== undefined) await set('plan', body.plan);
+    if (body.status !== undefined) await set('status', body.status);
+    if (body.modules) await set('modules', JSON.stringify(body.modules), '::jsonb');
+    if (body.onboarding) {
+      await db.query(`UPDATE tenants SET onboarding = onboarding || $2::jsonb WHERE id=$1`, [id, JSON.stringify(body.onboarding)]);
+    }
+    if (body.webhookUrl !== undefined) await set('webhook_url', body.webhookUrl);
+    if (body.allowedOrigins) await set('allowed_origins', body.allowedOrigins);
+    if (body.pulseConfig) await set('pulse_config', JSON.stringify(body.pulseConfig), '::jsonb');
+    await audit(db, t.actor, 'tenant.updated', { tenantId: id, detail: body as Record<string, unknown> });
+    return c.json({ ok: true });
+  });
+
+  /* ------------------------------------------------------------ sites */
+
+  app.get('/tenants/:id/sites', async (c) => {
+    const t = await ctx(c);
+    return c.json({ sites: await db.query(`SELECT * FROM sites WHERE tenant_id=$1 ORDER BY created_at`, [t.tenant.id]) });
+  });
+
+  app.post('/tenants/:id/sites', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const body = parse(
+      z.object({
+        name: z.string().trim().min(2).max(120),
+        domain: z
+          .string()
+          .trim()
+          .toLowerCase()
+          .regex(/^(https?:\/\/)?[a-z0-9.-]+(:\d+)?$/, 'Use a domain such as shop.example.com'),
+        platform: z.enum(['custom', 'shopify', 'woocommerce', 'haravan', 'sapo', 'amazoo', 'mobile']).default('custom'),
+      }),
+      await readJson(c),
+    );
+    const id = uuid();
+    const domain = body.domain.replace(/^https?:\/\//, '');
+    await db.query(`INSERT INTO sites (id, tenant_id, name, domain, platform) VALUES ($1,$2,$3,$4,$5)`, [
+      id,
+      t.tenant.id,
+      body.name,
+      domain,
+      body.platform,
+    ]);
+    await db.query(`UPDATE tenants SET onboarding = onboarding || '{"site": true}'::jsonb WHERE id=$1`, [t.tenant.id]);
+    await audit(db, t.actor, 'site.created', { tenantId: t.tenant.id, target: domain });
+    return c.json({ id }, 201);
+  });
+
+  app.post('/tenants/:id/sites/:sid/delete', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    await db.query(`DELETE FROM sites WHERE id=$1 AND tenant_id=$2`, [c.req.param('sid'), t.tenant.id]);
+    await audit(db, t.actor, 'site.deleted', { tenantId: t.tenant.id, target: c.req.param('sid') });
+    return c.json({ ok: true });
+  });
+
+  /* ------------------------------------------------------------- keys */
+
+  app.get('/tenants/:id/keys', async (c) => {
+    const t = await ctx(c);
+    const rows = await db.query(
+      `SELECT id, label, prefix, livemode, created_at, last_used_at, revoked_at FROM api_keys WHERE tenant_id=$1 ORDER BY created_at DESC`,
+      [t.tenant.id],
+    );
+    const [pk] = await db.query<{ publishable_key: string; publishable_key_live: string | null }>(
+      `SELECT publishable_key, publishable_key_live FROM tenants WHERE id=$1`,
+      [t.tenant.id],
+    );
+    return c.json({ keys: rows, publishable: { test: pk.publishable_key, live: pk.publishable_key_live } });
+  });
+
+  app.post('/tenants/:id/keys', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const body = parse(z.object({ label: z.string().min(2).max(80), livemode: z.boolean().default(false) }), await readJson(c));
+    const out = await db.tx((q) => issueApiKey(q, t.actor, t.tenant.id, body.label, undefined, body.livemode));
+    await db.query(`UPDATE tenants SET onboarding = onboarding || '{"keys": true}'::jsonb WHERE id=$1`, [t.tenant.id]);
+    return c.json({ ...out, notice: 'This secret is shown once. Store it in your server-side secret manager.' }, 201);
+  });
+
+  app.post('/tenants/:id/keys/:kid/revoke', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    await db.query(`UPDATE api_keys SET revoked_at=NOW() WHERE id=$1 AND tenant_id=$2 AND revoked_at IS NULL`, [
+      c.req.param('kid'),
+      t.tenant.id,
+    ]);
+    await audit(db, t.actor, 'api_key.revoked', { tenantId: t.tenant.id, target: c.req.param('kid') });
+    return c.json({ ok: true });
+  });
+
+  app.post('/tenants/:id/webhook-secret', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const secret = await db.tx((q) => rotateWebhookSecret(q, t.actor, t.tenant.id));
+    return c.json({ secret, notice: 'Shown once. Configure it as NOOSGUARD_WEBHOOK_SECRET on your server.' });
+  });
+
+  app.post('/tenants/:id/webhook-test', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    await enqueueWebhook(db, t.tenant, 'ping', { by: t.user.email });
+    await dispatchWebhooks(db);
+    return c.json({ ok: true });
+  });
+
+  app.get('/webhooks', async (c) => {
+    const t = await ctx(c);
+    const rows = await db.query(
+      `SELECT id, event, status, attempts, last_status_code, last_error, duration_ms, created_at, delivered_at
+       FROM webhook_deliveries WHERE tenant_id=$1 AND livemode=$2 ORDER BY created_at DESC LIMIT 50`,
+      [t.tenant.id, t.livemode],
+    );
+    return c.json({ deliveries: rows });
+  });
+
+  /* ---------------------------------------------------------- members */
+
+  app.get('/tenants/:id/members', async (c) => {
+    const t = await ctx(c);
+    const rows = await db.query(
+      `SELECT u.id, u.email, u.name, m.role, u.last_login_at, u.disabled, m.created_at
+       FROM tenant_members m JOIN users u ON u.id = m.user_id WHERE m.tenant_id=$1 ORDER BY m.created_at`,
+      [t.tenant.id],
+    );
+    return c.json({ members: rows });
+  });
+
+  /** Adds a member. A new email gets an account with a one-time initial password. */
+  app.post('/tenants/:id/members', async (c) => {
+    const t = await ctx(c);
+    t.require('members');
+    const body = parse(
+      z.object({ email: z.string().trim().email(), name: z.string().trim().min(2).max(120), role: z.enum(MEMBER_ROLES) }),
+      await readJson(c),
+    );
+    if (body.role === 'OWNER' && t.memberRole !== 'OWNER') throw forbidden('Only an owner can add another owner.');
+    const email = body.email.toLowerCase();
+    let initialPassword: string | null = null;
+    const userId = await db.tx(async (q) => {
+      const [existing] = await q.query<{ id: string; role: string }>(`SELECT id, role FROM users WHERE email=$1`, [email]);
+      let id = existing?.id;
+      if (!id) {
+        id = uuid();
+        initialPassword = `${randomToken(9)}-Ng1`;
+        await q.query(`INSERT INTO users (id, email, name, password_hash, role) VALUES ($1,$2,$3,$4,'MERCHANT')`, [
+          id,
+          email,
+          body.name,
+          hashPassword(initialPassword),
+        ]);
+      }
+      await q.query(
+        `INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1,$2,$3)
+         ON CONFLICT (tenant_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
+        [t.tenant.id, id, body.role],
+      );
+      await audit(q, t.actor, 'member.added', { tenantId: t.tenant.id, target: email, detail: { role: body.role } });
+      return id;
+    });
+    return c.json({ userId, initialPassword }, 201);
+  });
+
+  app.post('/tenants/:id/members/:uid/remove', async (c) => {
+    const t = await ctx(c);
+    t.require('members');
+    const uid = c.req.param('uid');
+    if (uid === t.user.id) throw badRequest('You cannot remove yourself.');
+    const [{ owners }] = await db.query<{ owners: string }>(
+      `SELECT COUNT(*) AS owners FROM tenant_members WHERE tenant_id=$1 AND role='OWNER' AND user_id <> $2`,
+      [t.tenant.id, uid],
+    );
+    if (Number(owners) === 0) throw badRequest('A business needs at least one owner.');
+    await db.query(`DELETE FROM tenant_members WHERE tenant_id=$1 AND user_id=$2`, [t.tenant.id, uid]);
+    await audit(db, t.actor, 'member.removed', { tenantId: t.tenant.id, target: uid });
+    return c.json({ ok: true });
+  });
+
+  /* ---------------------------------------------- sessions & HITL queue */
+
+  app.get('/sessions', async (c) => {
+    const t = await ctx(c);
+    const review = c.req.query('review');
+    const rows = await db.query(
+      `SELECT * FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 ${review ? 'AND review_status = $3' : ''}
+       ORDER BY created_at DESC LIMIT 100`,
+      review ? [t.tenant.id, t.livemode, review] : [t.tenant.id, t.livemode],
+    );
+    return c.json({ sessions: rows.map((r) => ({ ...publicSession(r as never, t.tenant), cardBrand: (r as { card_brand?: string }).card_brand ?? null, cardIssuer: (r as { card_issuer?: string }).card_issuer ?? null, cardLast4: (r as { card_last4?: string }).card_last4 ?? null })) });
+  });
+
+  app.post('/sessions/:id/review', async (c) => {
+    const t = await ctx(c);
+    if (!t.can('review')) {
+      throw forbidden('Only the business owner or approver can release or reject held orders (maker-checker).');
+    }
+    const body = parse(z.object({ decision: z.enum(['release', 'reject']), note: z.string().max(500).optional() }), await readJson(c));
+    const out = await db.tx((q) => merchantDecision(q, t.tenant, { sessionId: c.req.param('id'), ...body }, t.actor));
+    void dispatchWebhooks(db);
+    return c.json(out);
+  });
+
+  app.get('/devices', async (c) => {
+    const t = await ctx(c);
+    const rows = await db.query(
+      `SELECT id, customer_ref, thumbprint, status, user_agent, enrolled_at, unlinked_at, last_signed_at
+       FROM devices WHERE tenant_id=$1 AND livemode=$2 ORDER BY enrolled_at DESC LIMIT 200`,
+      [t.tenant.id, t.livemode],
+    );
+    return c.json({ devices: rows });
+  });
+
+  /* ------------------------------------------------------------ NoosAI */
+
+  app.get('/ai', async (c) => {
+    const t = await ctx(c);
+    const counts = await windowCounts(db, t.tenant.id, t.livemode);
+    const live = evaluateWindow(counts);
+    const windows = await db.query(
+      `SELECT id, window_start, window_end, counts, prediction, predicted_class FROM ai_windows
+       WHERE tenant_id=$1 AND livemode=$2 ORDER BY window_end DESC LIMIT 60`,
+      [t.tenant.id, t.livemode],
+    );
+    const proposals = await db.query(
+      `SELECT p.*, su.email AS submitted_by_email, du.email AS decided_by_email,
+         CASE WHEN p.status='APPROVED' AND p.active_until <= NOW() THEN 'EXPIRED' ELSE p.status END AS effective_status
+       FROM policy_proposals p LEFT JOIN users su ON su.id=p.submitted_by LEFT JOIN users du ON du.id=p.decided_by
+       WHERE p.tenant_id=$1 AND p.livemode=$2 ORDER BY p.created_at DESC LIMIT 50`,
+      [t.tenant.id, t.livemode],
+    );
+    return c.json({ live: { counts, prediction: live }, windows, proposals, can: { propose: t.can('propose'), approve: t.can('approve'), review: t.can('review') } });
+  });
+
+  app.post('/policies', async (c) => {
+    const t = await ctx(c);
+    t.require('propose');
+    const body = parse(
+      z.object({
+        kind: z.enum(['HOLD_NEW_DEVICES', 'HOLD_ABOVE_AMOUNT']),
+        params: z.record(z.union([z.number(), z.string()])),
+        rationale: z.string().min(10).max(1000),
+      }),
+      await readJson(c),
+    );
+    const id = await db.tx((q) => createManualProposal(q, t.actor, { tenantId: t.tenant.id, livemode: t.livemode, ...body }));
+    return c.json({ id }, 201);
+  });
+
+  app.post('/policies/:id/submit', async (c) => {
+    const p = await loadProposal(db, c.req.param('id'));
+    const t = await ctx(c, p.tenant_id);
+    t.require('propose');
+    await db.tx((q) => submitProposal(q, t.actor, p.id));
+    return c.json({ ok: true });
+  });
+
+  app.post('/policies/:id/decide', async (c) => {
+    const p = await loadProposal(db, c.req.param('id'));
+    const t = await ctx(c, p.tenant_id);
+    if (!t.can('approve')) throw forbidden('Only the business owner or approver can activate policies (checker).');
+    const body = parse(z.object({ decision: z.enum(['approve', 'reject']), note: z.string().max(500).optional() }), await readJson(c));
+    await db.tx((q) => decideProposal(q, t.actor, p.id, body.decision, body.note));
+    void dispatchWebhooks(db);
+    return c.json({ ok: true });
+  });
+
+  /* ----------------------------------------------- NoosShield & Pulse */
+
+  app.get('/shield', async (c) => {
+    const t = await ctx(c);
+    const scripts = await db.query(`SELECT * FROM shield_scripts WHERE tenant_id=$1 AND livemode=$2 ORDER BY page, first_seen`, [
+      t.tenant.id,
+      t.livemode,
+    ]);
+    const alerts = await db.query(
+      `SELECT * FROM shield_alerts WHERE tenant_id=$1 AND livemode=$2 ORDER BY created_at DESC LIMIT 100`,
+      [t.tenant.id, t.livemode],
+    );
+    return c.json({ scripts, alerts });
+  });
+
+  app.post('/shield/scripts/:id', async (c) => {
+    const t = await ctx(c);
+    t.require('scripts');
+    const body = parse(
+      z.object({ status: z.enum(['AUTHORIZED', 'BLOCKED', 'UNREVIEWED']), justification: z.string().min(3).max(500) }),
+      await readJson(c),
+    );
+    const rows = await db.query<{ src: string }>(
+      `UPDATE shield_scripts SET status=$3, justification=$4, reviewed_by=$5 WHERE id=$1 AND tenant_id=$2 RETURNING src`,
+      [c.req.param('id'), t.tenant.id, body.status, body.justification, t.user.id],
+    );
+    if (!rows[0]) throw notFound('Script not found.');
+    await audit(db, t.actor, `shield.script.${body.status.toLowerCase()}`, { tenantId: t.tenant.id, target: rows[0].src, detail: body });
+    return c.json({ ok: true });
+  });
+
+  app.post('/shield/alerts/:id/ack', async (c) => {
+    const t = await ctx(c);
+    t.require('ack');
+    await db.query(`UPDATE shield_alerts SET acknowledged_by=$3, acknowledged_at=NOW() WHERE id=$1 AND tenant_id=$2`, [
+      c.req.param('id'),
+      t.tenant.id,
+      t.user.id,
+    ]);
+    await audit(db, t.actor, 'shield.alert.acknowledged', { tenantId: t.tenant.id, target: c.req.param('id') });
+    return c.json({ ok: true });
+  });
+
+  app.get('/pulse', async (c) => {
+    const t = await ctx(c);
+    const attempts = await db.query(
+      `SELECT id, card_bin, device_ref, verdict, reasons, created_at FROM pulse_attempts
+       WHERE tenant_id=$1 AND livemode=$2 ORDER BY created_at DESC LIMIT 100`,
+      [t.tenant.id, t.livemode],
+    );
+    return c.json({ attempts, config: { ...DEFAULT_PULSE, ...(t.tenant.pulse_config ?? {}) } });
+  });
+
+  /* ------------------------------------------------------ cards (manage) */
+
+  app.post('/cards/:id', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const body = parse(z.object({ status: z.enum(['OK', 'WATCH', 'BLOCKED']), reason: z.string().min(3).max(300) }), await readJson(c));
+    const rows = await db.query<{ bin: string; last4: string }>(
+      `UPDATE cards SET status=$3, status_reason=$4 WHERE id=$1 AND tenant_id=$2 RETURNING bin, last4`,
+      [c.req.param('id'), t.tenant.id, body.status, body.reason],
+    );
+    if (!rows[0]) throw notFound('Card not found.');
+    publish(t.tenant, 'card.status', { bin: rows[0].bin, last4: rows[0].last4, status: body.status });
+    await audit(db, t.actor, `card.${body.status.toLowerCase()}`, { tenantId: t.tenant.id, target: `${rows[0].bin}…${rows[0].last4}`, detail: body });
+    return c.json({ ok: true });
+  });
+
+  /* ---------------------------------------------- platform users & audit */
+
+  app.get('/users', async (c) => {
+    const u = c.get('user');
+    if (u.role !== 'PLATFORM_ADMIN' && u.role !== 'AUDITOR') throw forbidden('Platform staff only.');
+    const rows = await db.query(
+      `SELECT u.id, u.email, u.name, u.role, u.disabled, u.created_at, u.last_login_at,
+         COALESCE(json_agg(json_build_object('tenant', t.name, 'role', m.role)) FILTER (WHERE m.tenant_id IS NOT NULL), '[]') AS memberships
+       FROM users u LEFT JOIN tenant_members m ON m.user_id = u.id LEFT JOIN tenants t ON t.id = m.tenant_id
+       GROUP BY u.id ORDER BY u.created_at`,
+    );
+    return c.json({ users: rows });
+  });
+
+  app.post('/users', async (c) => {
+    const u = c.get('user');
+    if (u.role !== 'PLATFORM_ADMIN') throw forbidden('Platform admins only.');
+    const body = parse(
+      z.object({
+        email: z.string().email(),
+        name: z.string().min(2).max(120),
+        role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR']),
+        password: z.string().min(12).max(200),
+      }),
+      await readJson(c),
+    );
+    const id = uuid();
+    await db.query(`INSERT INTO users (id, email, name, password_hash, role) VALUES ($1,$2,$3,$4,$5)`, [
+      id,
+      body.email.toLowerCase(),
+      body.name,
+      hashPassword(body.password),
+      body.role,
+    ]);
+    await audit(db, { id: u.id, label: u.email }, 'user.created', { target: body.email, detail: { role: body.role } });
+    return c.json({ id }, 201);
+  });
+
+  app.post('/users/:id/disable', async (c) => {
+    const u = c.get('user');
+    if (u.role !== 'PLATFORM_ADMIN') throw forbidden('Platform admins only.');
+    if (c.req.param('id') === u.id) throw badRequest('You cannot disable your own account.');
+    await db.query(`UPDATE users SET disabled=TRUE WHERE id=$1`, [c.req.param('id')]);
+    await db.query(`DELETE FROM console_sessions WHERE user_id=$1`, [c.req.param('id')]);
+    await audit(db, { id: u.id, label: u.email }, 'user.disabled', { target: c.req.param('id') });
+    return c.json({ ok: true });
+  });
+
+  app.get('/audit', async (c) => {
+    const u = c.get('user');
+    if (u.role === 'PLATFORM_ADMIN' || u.role === 'AUDITOR') {
+      const tenant = c.req.query('tenant');
+      const rows = tenant
+        ? await db.query(`SELECT * FROM audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200`, [tenant])
+        : await db.query(`SELECT * FROM audit_events ORDER BY created_at DESC LIMIT 200`);
+      return c.json({ events: rows });
+    }
+    const t = await ctx(c);
+    t.require('audit');
+    return c.json({
+      events: await db.query(`SELECT * FROM audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200`, [t.tenant.id]),
+    });
+  });
+
+  app.route('/', insightsRoutes(db));
+
+  return app;
+}

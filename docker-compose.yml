@@ -1,0 +1,76 @@
+# One-command local demo: NoosGuard + Amazoo (reference merchant) + PostgreSQL.
+#   git clone https://github.com/nhdnhut/amazoo.git ../amazoo   (or set AMAZOO_DIR)
+#   docker compose up --build
+# Console:  http://localhost:8787/admin   (dev accounts in README)
+# Store:    http://localhost:3000
+# All keys below are sandbox-only development values. Replace them before any
+# non-local deployment.
+
+x-dev-secrets: &dev-secrets
+  NG_SEED_AMAZOO_API_KEY: ngk_sbx_amazoo_local_development_only_key
+  NG_SEED_AMAZOO_WEBHOOK_SECRET: whsec_amazoo_local_development_only_secret
+  NG_SEED_AMAZOO_PUBLISHABLE_KEY: ngp_amazoo_local_development
+  NG_SEED_AMAZOO_LIVE_API_KEY: ngk_live_amazoo_local_development_only_key
+  NG_SEED_AMAZOO_LIVE_PUBLISHABLE_KEY: ngp_live_amazoo_local_development
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo_local_only
+      POSTGRES_DB: postgres
+    volumes:
+      - ./deploy/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U demo -d amazoo']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  noosguard:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '8787:8787'
+    environment:
+      <<: *dev-secrets
+      NG_MODE: sandbox
+      NG_DATABASE_URL: postgresql://demo:demo_local_only@postgres:5432/noosguard
+      NG_SECRETS_KEY: 6e6f6f73677561726400000000000000000000000000000000000000000000ff
+      NG_PUBLIC_URL: http://localhost:8787
+      NG_SDK_ORIGINS: http://localhost:3000
+      NG_SEED_AMAZOO_WEBHOOK_URL: http://amazoo:3000/api/webhooks/noosguard
+
+  amazoo:
+    build:
+      context: ${AMAZOO_DIR:-../amazoo}
+      args:
+        NEXT_PUBLIC_NOOSGUARD_URL: http://localhost:8787
+        NEXT_PUBLIC_NOOSGUARD_PK: ngp_live_amazoo_local_development
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      noosguard:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+    environment:
+      APP_MODE: sandbox
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      DATABASE_URL: postgresql://demo:demo_local_only@postgres:5432/amazoo
+      SESSION_SECRET: local-demo-session-secret-change-me-0123456789abcdef
+      SECRETS_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      NOOSGUARD_URL: http://noosguard:8787
+      NOOSGUARD_API_KEY: ngk_live_amazoo_local_development_only_key
+      NOOSGUARD_WEBHOOK_SECRET: whsec_amazoo_local_development_only_secret
+    command: ['sh', '-c', 'npx tsx src/db/migrate.ts && npx tsx src/db/seed.ts && npm run start -- -p 3000']
+
+volumes:
+  pgdata:

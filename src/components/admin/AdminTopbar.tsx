@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
-  CaretDown,
   Globe,
   List,
   MagnifyingGlass,
@@ -13,6 +12,9 @@ import {
 import { ROUTES } from '../../config/brand';
 import type { AdminTheme } from '../../hooks/usePreferences';
 import { useI18n } from '../../i18n/I18nProvider';
+import { useConsole, useTenantPath } from '../../console/ConsoleAuth';
+import { usePoll } from '../../console/usePoll';
+import { fill } from '../../console/ui';
 
 interface AdminTopbarProps {
   onOpenMobileMenu: () => void;
@@ -33,19 +35,44 @@ export function AdminTopbar({
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
+  const { user, mode, setMode } = useConsole();
+  const tp = useTenantPath();
+  const overview = usePoll<{
+    sessions: { review_pending: string };
+    shield: { open_alerts: string };
+    policies: { awaiting_checker: string; drafts: string };
+  }>(tp('/overview'), 10000);
+  const cn = t.console.notifications;
+  const live = overview.data
+    ? [
+        { id: 'pending', n: Number(overview.data.sessions.review_pending), text: cn.pending, to: ROUTES.adminAi, tag: 'HITL' },
+        { id: 'shield', n: Number(overview.data.shield.open_alerts), text: cn.shield, to: ROUTES.adminSecurity, tag: 'Shield' },
+        { id: 'checker', n: Number(overview.data.policies.awaiting_checker), text: cn.checker, to: ROUTES.adminAi, tag: 'Policy' },
+        { id: 'drafts', n: Number(overview.data.policies.drafts), text: cn.drafts, to: ROUTES.adminAi, tag: 'AI' },
+      ].filter((x) => x.n > 0)
+    : [];
 
+  const nv = t.console.nav;
   const routeMap: Record<string, string> = {
-    [ROUTES.admin]: shell.navItems.overview,
-    [ROUTES.adminOrganizations]: shell.navItems.organizations,
-    [ROUTES.adminProducts]: shell.navItems.products,
-    [ROUTES.adminIntegrations]: shell.navItems.integrations,
-    [ROUTES.adminSecurity]: shell.navItems.security,
-    [ROUTES.adminAi]: shell.navItems.ai,
-    [ROUTES.adminAccess]: shell.navItems.access,
-    [ROUTES.adminSettings]: shell.navItems.settings,
+    [ROUTES.admin]: nv.overview,
+    [ROUTES.adminOnboarding]: nv.setup,
+    [ROUTES.adminAnalytics]: nv.analytics,
+    [ROUTES.adminEvents]: nv.events,
+    [ROUTES.adminAi]: nv.ai,
+    [ROUTES.adminSecurity]: nv.shield,
+    [ROUTES.adminCustomers]: nv.customers,
+    [ROUTES.adminCards]: nv.cards,
+    [ROUTES.adminConnections]: nv.connections,
+    [ROUTES.adminIntegrations]: nv.integrations,
+    [ROUTES.adminMembers]: nv.members,
+    [ROUTES.adminSettings]: nv.settings,
+    [ROUTES.adminOrganizations]: nv.businesses,
+    [ROUTES.adminAccess]: nv.users,
+    [ROUTES.adminProducts]: nv.products,
   };
 
-  const currentLabel = routeMap[location.pathname] ?? shell.navItems.overview;
+
+  const currentLabel = routeMap[location.pathname] ?? nv.overview;
 
   const quickItems = Object.entries(routeMap).map(([path, label]) => ({ path, label }));
   const filteredQuickItems = quickItems.filter((item) =>
@@ -128,6 +155,29 @@ export function AdminTopbar({
 
             <button
               type="button"
+              role="switch"
+              aria-checked={mode === 'test'}
+              onClick={() => setMode(mode === 'test' ? 'live' : 'test')}
+              title={mode === 'test' ? t.console.mode.banner : t.console.mode.liveBanner}
+              className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs font-semibold ${
+                mode === 'test'
+                  ? 'border-amber-400 bg-amber-50 text-amber-900 [[data-admin-theme=dark]_&]:border-amber-400/60 [[data-admin-theme=dark]_&]:bg-amber-500/15 [[data-admin-theme=dark]_&]:text-amber-200'
+                  : 'border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] text-[var(--ng-admin-text)]'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`relative inline-block h-4 w-7 rounded-full transition-colors ${mode === 'test' ? 'bg-amber-500' : 'bg-emerald-500'}`}
+              >
+                <span
+                  className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-transform ${mode === 'test' ? 'translate-x-0.5' : 'translate-x-3.5'}`}
+                />
+              </span>
+              {mode === 'test' ? t.console.mode.test : t.console.mode.live}
+            </button>
+
+            <button
+              type="button"
               onClick={onToggleTheme}
               aria-label={
                 adminTheme === 'dark' ? t.admin.settings.themeLight : t.admin.settings.themeDark
@@ -146,18 +196,18 @@ export function AdminTopbar({
                 type="button"
                 onClick={() => setNotifOpen((prev) => !prev)}
                 aria-expanded={notifOpen}
-                aria-label={shell.notificationsTitle}
+                aria-label={cn.title}
                 className="cf-admin-keycap inline-flex min-h-[38px] min-w-[38px] cursor-pointer items-center justify-center rounded-full text-[var(--ng-admin-text)]"
               >
                 <Bell size={16} aria-hidden="true" />
-                <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-[#38BDF8]" />
+                {live.length > 0 && <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-amber-500" />}
               </button>
 
               {notifOpen && (
                 <div className="cf-admin-panel absolute right-0 top-full mt-2 w-80 rounded-xl p-3 shadow-lg">
                   <div className="flex items-center justify-between border-b border-[var(--ng-admin-border)] pb-2">
                     <span className="text-xs font-bold text-[var(--ng-admin-text)]">
-                      {shell.notificationsTitle}
+                      {cn.title}
                     </span>
                     <button
                       type="button"
@@ -168,36 +218,39 @@ export function AdminTopbar({
                       <X size={14} aria-hidden="true" />
                     </button>
                   </div>
-                  <ul className="mt-2.5 space-y-2">
-                    {shell.notifications.map((n) => (
-                      <li
-                        key={n.id}
-                        className="rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-2.5 text-xs"
-                      >
-                        <div
-                          className={`flex items-center justify-between text-[10px] font-semibold uppercase ${
-                            adminTheme === 'dark' ? 'text-[#7DD3FC]' : 'text-[#0369A1]'
-                          }`}
-                        >
-                          <span>{n.tag}</span>
-                          <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">
-                            {n.time}
-                          </span>
-                        </div>
-                        <p className="mt-1 leading-snug text-[var(--ng-admin-text)]">{n.title}</p>
-                      </li>
-                    ))}
-                  </ul>
+                  {live.length === 0 ? (
+                    <p className="mt-2.5 text-xs text-[var(--ng-admin-text-muted)]">{cn.none}</p>
+                  ) : (
+                    <ul className="mt-2.5 space-y-2">
+                      {live.map((n) => (
+                        <li key={n.id}>
+                          <Link
+                            to={n.to}
+                            onClick={() => setNotifOpen(false)}
+                            className="block rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-2.5 text-xs hover:border-[var(--ng-accent)]"
+                          >
+                            <span
+                              className={`text-[10px] font-semibold uppercase ${
+                                adminTheme === 'dark' ? 'text-[#7DD3FC]' : 'text-[#0369A1]'
+                              }`}
+                            >
+                              {n.tag}
+                            </span>
+                            <p className="mt-1 leading-snug text-[var(--ng-admin-text)]">{fill(n.text, { n: n.n })}</p>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
             </div>
 
             <div className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] px-3 py-1.5 text-xs xl:flex">
               <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#38BDF8] font-mono-tabular text-[10px] font-bold text-[#061826]">
-                NG
+                {(user?.name ?? 'NG').slice(0, 2).toUpperCase()}
               </span>
-              <span className="font-medium text-[var(--ng-admin-text)]">{shell.operatorLabel}</span>
-              <CaretDown size={11} className="text-[var(--ng-admin-text-muted)]" aria-hidden="true" />
+              <span className="font-medium text-[var(--ng-admin-text)]">{user?.name}</span>
             </div>
           </div>
         </div>
