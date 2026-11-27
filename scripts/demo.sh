@@ -23,10 +23,12 @@ npx vite build --logLevel warn
 )
 
 export NOOSGUARD_URL=http://localhost:8787
-export NOOSGUARD_API_KEY=ngk_sbx_amazoo_local_development_only_key
+# Amazoo is the "real" shop: it uses the LIVE key, so its checkouts appear in
+# Live mode. Synthetic traffic and the Sandbox Lab use the test key.
+export NOOSGUARD_API_KEY=ngk_live_amazoo_local_development_only_key
 export NOOSGUARD_WEBHOOK_SECRET=whsec_amazoo_local_development_only_secret
 export NEXT_PUBLIC_NOOSGUARD_URL=http://localhost:8787
-export NEXT_PUBLIC_NOOSGUARD_PK=ngp_amazoo_local_development
+export NEXT_PUBLIC_NOOSGUARD_PK=ngp_live_amazoo_local_development
 
 pids=()
 cleanup() { kill "${pids[@]}" 2>/dev/null || true; }

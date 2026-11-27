@@ -36,14 +36,48 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
 };
 
-export type Role = 'PLATFORM_ADMIN' | 'FRAUD_ANALYST' | 'MERCHANT_APPROVER' | 'AUDITOR';
+export type Role = 'PLATFORM_ADMIN' | 'FRAUD_ANALYST' | 'AUDITOR' | 'MERCHANT' | 'MERCHANT_APPROVER';
+export type MemberRole = 'OWNER' | 'ADMIN' | 'ANALYST' | 'APPROVER' | 'VIEWER';
+export type Mode = 'test' | 'live';
 
 export interface ConsoleUser {
   id: string;
   email: string;
   name: string;
   role: Role;
-  tenantId: string | null;
+  platform: boolean;
+}
+
+export interface Membership {
+  tenantId: string;
+  role: MemberRole;
+  name: string;
+  slug: string;
+}
+
+export interface MePayload {
+  user: ConsoleUser;
+  memberships: Membership[];
+}
+
+export type Action = 'read' | 'manage' | 'members' | 'propose' | 'approve' | 'review' | 'scripts' | 'ack' | 'audit' | 'lab';
+
+/* Client mirror of server/lib/access.ts — only for hiding controls; the
+   server is the authority on every request. */
+const MEMBER_ACTIONS: Record<MemberRole, Action[]> = {
+  OWNER: ['read', 'manage', 'members', 'propose', 'approve', 'review', 'scripts', 'ack', 'audit', 'lab'],
+  ADMIN: ['read', 'manage', 'members', 'propose', 'scripts', 'ack', 'audit', 'lab'],
+  ANALYST: ['read', 'propose', 'ack', 'lab'],
+  APPROVER: ['read', 'approve', 'review', 'scripts', 'ack'],
+  VIEWER: ['read'],
+};
+const PLATFORM_ACTIONS: Partial<Record<Role, Action[]>> = {
+  PLATFORM_ADMIN: ['read', 'manage', 'members', 'scripts', 'ack', 'audit', 'lab'],
+  FRAUD_ANALYST: ['read', 'propose', 'ack', 'lab'],
+  AUDITOR: ['read', 'audit'],
+};
+export function allowedActions(role: Role | undefined, member: MemberRole | null | undefined): Set<Action> {
+  return new Set<Action>([...(member ? MEMBER_ACTIONS[member] : []), ...((role && PLATFORM_ACTIONS[role]) || [])]);
 }
 
 export interface TenantRow {
@@ -51,8 +85,18 @@ export interface TenantRow {
   slug: string;
   name: string;
   kind: string;
-  status: string;
+  status: 'ONBOARDING' | 'SANDBOX' | 'LIVE' | string;
+  plan: string;
+  industry: string | null;
+  website: string | null;
+  country: string;
+  monthly_volume: string | null;
+  onboarding: Partial<Record<'profile' | 'site' | 'keys' | 'install' | 'verify' | 'protect', boolean>>;
+  modules: { noosid: boolean; pulse: boolean; shield: boolean; ai: boolean };
+  member_role: MemberRole | null;
+  sites: string | number;
   publishable_key: string;
+  publishable_key_live: string | null;
   webhook_url: string | null;
   allowed_origins: string[];
   pulse_config: Record<string, number>;
@@ -74,6 +118,9 @@ export interface TrustSession {
   verdict: 'ALLOW' | 'HOLD' | 'DENY' | null;
   reasons: string[];
   pulseVerdict: string | null;
+  cardBrand?: string | null;
+  cardIssuer?: string | null;
+  cardLast4?: string | null;
   review: { status: 'PENDING' | 'RELEASED' | 'REJECTED'; at: string | null; note: string | null } | null;
   createdAt: string;
   decidedAt: string | null;

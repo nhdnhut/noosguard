@@ -32,6 +32,14 @@ const AdminAiPage = lazy(() => import('./app/routes/admin/AdminAiPage'));
 const AdminAccessPage = lazy(() => import('./app/routes/admin/AdminAccessPage'));
 const AdminSettingsPage = lazy(() => import('./app/routes/admin/AdminSettingsPage'));
 const AdminLoginPage = lazy(() => import('./app/routes/admin/AdminLoginPage'));
+const AdminSignupPage = lazy(() => import('./app/routes/admin/AdminSignupPage'));
+const AdminOnboardingPage = lazy(() => import('./app/routes/admin/AdminOnboardingPage'));
+const AdminAnalyticsPage = lazy(() => import('./app/routes/admin/AdminAnalyticsPage'));
+const AdminEventsPage = lazy(() => import('./app/routes/admin/AdminEventsPage'));
+const AdminCustomersPage = lazy(() => import('./app/routes/admin/AdminCustomersPage'));
+const AdminCardsPage = lazy(() => import('./app/routes/admin/AdminCardsPage'));
+const AdminConnectionsPage = lazy(() => import('./app/routes/admin/AdminConnectionsPage'));
+const AdminMembersPage = lazy(() => import('./app/routes/admin/AdminMembersPage'));
 
 function ConsoleShell() {
   return (
@@ -179,6 +187,14 @@ export function AppRoutes() {
           {/* Admin console: one auth provider for every console route */}
           <Route path={ROUTES.admin} element={<ConsoleShell />}>
             <Route path="login" element={<AdminLoginPage />} />
+            <Route path="signup" element={<AdminSignupPage />} />
+            <Route path="onboarding" element={<AdminLayout><AdminOnboardingPage /></AdminLayout>} />
+            <Route path="analytics" element={<AdminLayout><AdminAnalyticsPage /></AdminLayout>} />
+            <Route path="events" element={<AdminLayout><AdminEventsPage /></AdminLayout>} />
+            <Route path="customers" element={<AdminLayout><AdminCustomersPage /></AdminLayout>} />
+            <Route path="cards" element={<AdminLayout><AdminCardsPage /></AdminLayout>} />
+            <Route path="connections" element={<AdminLayout><AdminConnectionsPage /></AdminLayout>} />
+            <Route path="members" element={<AdminLayout><AdminMembersPage /></AdminLayout>} />
             <Route index element={<AdminLayout><AdminDashboardPage /></AdminLayout>} />
             <Route path="organizations" element={<AdminLayout><AdminOrganizationsPage /></AdminLayout>} />
             <Route path="products" element={<AdminLayout><AdminProductsPage /></AdminLayout>} />

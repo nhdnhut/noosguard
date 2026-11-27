@@ -1,40 +1,30 @@
-import { Flask } from '@phosphor-icons/react';
-import { usePreferences } from '../../hooks/usePreferences';
+import { Flask, Lightning } from '@phosphor-icons/react';
+import { useConsole } from '../../console/ConsoleAuth';
 import { useI18n } from '../../i18n/I18nProvider';
 
+/** Test/Live mode strip (Stripe-style): test data is always visibly marked. */
 export function DemoBanner() {
   const { t } = useI18n();
-  const { adminTheme } = usePreferences();
-  const isDark = adminTheme === 'dark';
-
+  const { mode } = useConsole();
+  if (mode === 'live') {
+    return (
+      <div className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-900 [[data-admin-theme=dark]_&]:border-emerald-400/40 [[data-admin-theme=dark]_&]:bg-emerald-500/10 [[data-admin-theme=dark]_&]:text-emerald-200">
+        <Lightning size={15} weight="fill" aria-hidden="true" />
+        {t.console.mode.liveBanner}
+      </div>
+    );
+  }
   return (
     <div
       role="region"
-      aria-label={t.console.common.sandboxTitle}
-      className={`mb-6 flex flex-col gap-2 rounded-xl border p-4 text-xs sm:flex-row sm:items-center sm:justify-between ${
-        isDark
-          ? 'border-sky-400/35 bg-sky-400/10 text-slate-200'
-          : 'border-sky-200 bg-sky-50 text-slate-800'
-      }`}
+      aria-label={t.console.mode.toggle}
+      className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 [[data-admin-theme=dark]_&]:border-amber-400/45 [[data-admin-theme=dark]_&]:bg-amber-500/10 [[data-admin-theme=dark]_&]:text-amber-100"
     >
-      <div className="flex items-start gap-2.5">
-        <Flask
-          size={18}
-          weight="bold"
-          className={`mt-0.5 shrink-0 ${isDark ? 'text-sky-300' : 'text-[#0369A1]'}`}
-          aria-hidden="true"
-        />
-        <div>
-          <p
-            className={`font-mono-tabular font-bold uppercase tracking-[0.06em] ${
-              isDark ? 'text-sky-200' : 'text-[#0369A1]'
-            }`}
-          >
-            {t.console.common.sandboxTitle}
-          </p>
-          <p className="mt-0.5 leading-relaxed opacity-90">{t.console.common.sandboxBody}</p>
-        </div>
-      </div>
+      <Flask size={16} weight="bold" className="mt-0.5 shrink-0" aria-hidden="true" />
+      <p>
+        <strong className="font-mono-tabular font-bold uppercase tracking-[0.06em]">{t.console.mode.toggle}</strong>
+        <span className="ml-2 opacity-90">{t.console.mode.banner}</span>
+      </p>
     </div>
   );
 }

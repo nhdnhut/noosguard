@@ -32,7 +32,7 @@ dashboard duy nhất.
 | Đợt | Nội dung | Trạng thái |
 | --- | --- | --- |
 | 0 | Dịch vụ NoosGuard, console thật, tích hợp Amazoo (sandbox) | ✅ `platform-v2` |
-| 1 | **Dashboard kiểu Cloudflare + onboarding**: doanh nghiệp tự đăng ký, site, khóa test/live, snippet theo nền tảng, kiểm tra kết nối real-time (SSE), biểu đồ giao dịch, nhật ký sự kiện bảo mật, sổ đăng ký thẻ/ngân hàng/khách hàng/thiết bị, thành viên & phân quyền theo doanh nghiệp, Test/Live mode | 🚧 |
+| 1 | **Dashboard kiểu Cloudflare + onboarding**: doanh nghiệp tự đăng ký, site, khóa test/live, snippet theo nền tảng, kiểm tra kết nối real-time (SSE), biểu đồ giao dịch, nhật ký sự kiện bảo mật, sổ đăng ký thẻ/ngân hàng/khách hàng/thiết bị, thành viên & phân quyền theo doanh nghiệp, Test/Live mode. Amazoo demo dùng khóa **live**; dữ liệu giả lập dùng khóa test | ✅ |
 | 2 | **NoosID cho người dùng**: tài khoản, passkey phần cứng (WebAuthn), app NoosID (PWA) duyệt giao dịch qua QR/đẩy, liên kết động số tiền + người nhận, quản lý thẻ & thiết bị, khôi phục không hạ cấp về SMS OTP | ⏳ |
 | 3 | **Sandbox Lab (cửa sổ config test)**: sinh 10.000 thẻ, người dùng & điện thoại ảo, kịch bản tấn công (skimmer, auto card checker, auto order bot, ATO), xem hệ thống chặn; dữ liệu chảy vào Test mode của cả NoosGuard và Amazoo | ⏳ |
 | 4 | **AI training & tự động hóa**: nhãn từ quyết định của con người, huấn luyện lại mô hình, model registry, shadow mode, duyệt phát hành mô hình, playbook tự động xử lý bất thường | ⏳ |

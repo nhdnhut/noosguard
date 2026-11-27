@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { ROUTES } from '../../../config/brand';
 import { SignIn } from '@phosphor-icons/react';
 import { BrandLogo } from '../../../components/common/BrandLogo';
 import { ConsoleApiError } from '../../../console/api';
@@ -74,6 +75,12 @@ export default function AdminLoginPage() {
             <SignIn size={15} aria-hidden="true" />
             {busy ? c.login.submitting : c.login.submit}
           </Btn>
+          <p className="mt-3 text-center text-xs text-[var(--ng-admin-text-muted)]">
+            {t.console.signup.noAccount}{' '}
+            <Link to={ROUTES.adminSignup} className="font-semibold text-[var(--ng-accent-text)] hover:underline">
+              {t.console.signup.create}
+            </Link>
+          </p>
         </form>
 
         {import.meta.env.DEV || import.meta.env.VITE_APP_ENV !== 'production' ? (

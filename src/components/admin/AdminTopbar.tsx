@@ -35,7 +35,7 @@ export function AdminTopbar({
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
-  const { user } = useConsole();
+  const { user, mode, setMode } = useConsole();
   const tp = useTenantPath();
   const overview = usePoll<{
     sessions: { review_pending: string };
@@ -52,18 +52,27 @@ export function AdminTopbar({
       ].filter((x) => x.n > 0)
     : [];
 
+  const nv = t.console.nav;
   const routeMap: Record<string, string> = {
-    [ROUTES.admin]: shell.navItems.overview,
-    [ROUTES.adminOrganizations]: shell.navItems.organizations,
-    [ROUTES.adminProducts]: shell.navItems.products,
-    [ROUTES.adminIntegrations]: shell.navItems.integrations,
-    [ROUTES.adminSecurity]: shell.navItems.security,
-    [ROUTES.adminAi]: shell.navItems.ai,
-    [ROUTES.adminAccess]: shell.navItems.access,
-    [ROUTES.adminSettings]: shell.navItems.settings,
+    [ROUTES.admin]: nv.overview,
+    [ROUTES.adminOnboarding]: nv.setup,
+    [ROUTES.adminAnalytics]: nv.analytics,
+    [ROUTES.adminEvents]: nv.events,
+    [ROUTES.adminAi]: nv.ai,
+    [ROUTES.adminSecurity]: nv.shield,
+    [ROUTES.adminCustomers]: nv.customers,
+    [ROUTES.adminCards]: nv.cards,
+    [ROUTES.adminConnections]: nv.connections,
+    [ROUTES.adminIntegrations]: nv.integrations,
+    [ROUTES.adminMembers]: nv.members,
+    [ROUTES.adminSettings]: nv.settings,
+    [ROUTES.adminOrganizations]: nv.businesses,
+    [ROUTES.adminAccess]: nv.users,
+    [ROUTES.adminProducts]: nv.products,
   };
 
-  const currentLabel = routeMap[location.pathname] ?? shell.navItems.overview;
+
+  const currentLabel = routeMap[location.pathname] ?? nv.overview;
 
   const quickItems = Object.entries(routeMap).map(([path, label]) => ({ path, label }));
   const filteredQuickItems = quickItems.filter((item) =>
@@ -142,6 +151,29 @@ export function AdminTopbar({
             >
               <Globe size={14} aria-hidden="true" />
               <span>{locale.toUpperCase()}</span>
+            </button>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={mode === 'test'}
+              onClick={() => setMode(mode === 'test' ? 'live' : 'test')}
+              title={mode === 'test' ? t.console.mode.banner : t.console.mode.liveBanner}
+              className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs font-semibold ${
+                mode === 'test'
+                  ? 'border-amber-400 bg-amber-50 text-amber-900 [[data-admin-theme=dark]_&]:border-amber-400/60 [[data-admin-theme=dark]_&]:bg-amber-500/15 [[data-admin-theme=dark]_&]:text-amber-200'
+                  : 'border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] text-[var(--ng-admin-text)]'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`relative inline-block h-4 w-7 rounded-full transition-colors ${mode === 'test' ? 'bg-amber-500' : 'bg-emerald-500'}`}
+              >
+                <span
+                  className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-transform ${mode === 'test' ? 'translate-x-0.5' : 'translate-x-3.5'}`}
+                />
+              </span>
+              {mode === 'test' ? t.console.mode.test : t.console.mode.live}
             </button>
 
             <button

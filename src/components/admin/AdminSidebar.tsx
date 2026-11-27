@@ -3,12 +3,20 @@ import {
   ArrowLeft,
   Buildings,
   ChartLineUp,
+  Code,
   Cpu,
+  CreditCard,
   Cube,
+  IdentificationCard,
   type Icon as PhosphorIcon,
   PlugsConnected,
+  Plus,
+  Pulse,
+  RocketLaunch,
   ShieldCheck,
   SignOut,
+  SquaresFour,
+  UserGear,
   SlidersHorizontal,
   UsersThree,
   X,
@@ -39,32 +47,63 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
   const { t } = useI18n();
   const { shell } = t.admin;
   const isDark = adminTheme === 'dark';
-  const { user, logout, tenants, tenantId, setTenantId } = useConsole();
+  const { user, logout, tenants, tenant, tenantId, setTenantId } = useConsole();
+
+  const { allowed } = useConsole();
+  const n = t.console.nav;
+  const onboardingOpen =
+    tenant && tenant.status === 'ONBOARDING' && Object.values(tenant.onboarding ?? {}).filter(Boolean).length < 6;
 
   const groups: SidebarGroup[] = [
     {
-      label: 'OPERATIONS',
+      label: '',
       items: [
-        { to: ROUTES.admin, label: shell.navItems.overview, icon: ChartLineUp, end: true },
-        { to: ROUTES.adminOrganizations, label: shell.navItems.organizations, icon: Buildings },
-        { to: ROUTES.adminProducts, label: shell.navItems.products, icon: Cube },
-        { to: ROUTES.adminIntegrations, label: shell.navItems.integrations, icon: PlugsConnected },
+        ...(onboardingOpen ? [{ to: ROUTES.adminOnboarding, label: n.setup, icon: RocketLaunch }] : []),
+        { to: ROUTES.admin, label: n.overview, icon: SquaresFour, end: true },
+        { to: ROUTES.adminAnalytics, label: n.analytics, icon: ChartLineUp },
+        { to: ROUTES.adminEvents, label: n.events, icon: Pulse },
       ],
     },
     {
-      label: 'RISK & INTELLIGENCE',
+      label: n.protect,
       items: [
-        { to: ROUTES.adminSecurity, label: shell.navItems.security, icon: ShieldCheck },
-        { to: ROUTES.adminAi, label: shell.navItems.ai, icon: Cpu },
+        { to: ROUTES.adminAi, label: n.ai, icon: Cpu },
+        { to: ROUTES.adminSecurity, label: n.shield, icon: ShieldCheck },
       ],
     },
     {
-      label: 'GOVERNANCE',
+      label: n.identity,
       items: [
-        { to: ROUTES.adminAccess, label: shell.navItems.access, icon: UsersThree },
-        { to: ROUTES.adminSettings, label: shell.navItems.settings, icon: SlidersHorizontal },
+        { to: ROUTES.adminCustomers, label: n.customers, icon: IdentificationCard },
+        { to: ROUTES.adminCards, label: n.cards, icon: CreditCard },
       ],
     },
+    {
+      label: n.connect,
+      items: [
+        { to: ROUTES.adminConnections, label: n.connections, icon: PlugsConnected },
+        { to: ROUTES.adminIntegrations, label: n.integrations, icon: Code },
+      ],
+    },
+    {
+      label: n.manage,
+      items: [
+        ...(allowed('read') ? [{ to: ROUTES.adminMembers, label: n.members, icon: UsersThree }] : []),
+        { to: ROUTES.adminSettings, label: n.settings, icon: SlidersHorizontal },
+      ],
+    },
+    ...(user?.platform
+      ? [
+          {
+            label: n.platform,
+            items: [
+              { to: ROUTES.adminOrganizations, label: n.businesses, icon: Buildings },
+              { to: ROUTES.adminAccess, label: n.users, icon: UserGear },
+              { to: ROUTES.adminProducts, label: n.products, icon: Cube },
+            ],
+          },
+        ]
+      : []),
   ];
 
   const railContent = (
@@ -93,11 +132,11 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
           </button>
         </div>
 
-        {/* Tenant context */}
+        {/* Business switcher */}
         <div className="mx-3 mt-4 rounded-xl border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-3">
           <label className="block">
             <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--ng-admin-text-muted)]">
-              {shell.orgContextLabel}
+              {n.switchBusiness}
             </span>
             {tenants.length > 1 ? (
               <select
@@ -112,21 +151,31 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
                 ))}
               </select>
             ) : (
-              <span className="mt-1.5 block text-xs font-semibold text-[var(--ng-admin-text)]">
-                {tenants[0]?.name ?? '—'}
-              </span>
+              <span className="mt-1.5 block truncate text-xs font-semibold text-[var(--ng-admin-text)]">{tenant?.name ?? '—'}</span>
             )}
           </label>
+          <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+            <span className="text-[var(--ng-admin-text-muted)]">
+              {tenant?.member_role ? t.console.memberRoles[tenant.member_role] : user ? t.console.roles[user.role] : ''}
+            </span>
+            {(user?.role === 'MERCHANT' || user?.role === 'PLATFORM_ADMIN') && (
+              <Link to={`${ROUTES.adminOnboarding}?new=1`} onClick={onCloseMobile} className="inline-flex items-center gap-1 font-semibold text-[var(--ng-accent-text)] hover:underline">
+                <Plus size={11} aria-hidden="true" /> {n.addBusiness}
+              </Link>
+            )}
+          </div>
         </div>
 
         {/* Navigation Groups */}
-        <nav aria-label="Admin Console Navigation" className="mt-5 space-y-5 px-3">
+        <nav aria-label="Admin Console Navigation" className="mt-4 space-y-4 px-3 pb-4">
           {groups.map((group) => (
-            <div key={group.label}>
-              <div className="px-2.5 font-mono-tabular text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--ng-admin-text-muted)]">
-                {group.label}
-              </div>
-              <ul className="mt-2 space-y-1">
+            <div key={group.label || 'main'}>
+              {group.label && (
+                <div className="px-2.5 font-mono-tabular text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--ng-admin-text-muted)]">
+                  {group.label}
+                </div>
+              )}
+              <ul className={`${group.label ? 'mt-2' : ''} space-y-0.5`}>
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -136,7 +185,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
                         end={item.end}
                         onClick={onCloseMobile}
                         className={({ isActive }) =>
-                          `flex min-h-[40px] items-center gap-2.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
+                          `flex min-h-[36px] items-center gap-2.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                             isActive
                               ? isDark
                                 ? 'border-sky-400/40 bg-sky-400/15 font-semibold text-sky-200'

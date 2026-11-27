@@ -270,3 +270,22 @@ export function useAction() {
   };
   return { busy, error, run };
 }
+
+export function CopyButton({ value, label }: { value: string; label?: string }) {
+  const { t } = useI18n();
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="cf-admin-keycap inline-flex h-8 items-center gap-1.5 px-3 text-[11px] font-semibold"
+      onClick={() => {
+        void navigator.clipboard?.writeText(value);
+        setDone(true);
+        window.setTimeout(() => setDone(false), 1500);
+      }}
+    >
+      {done ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+      {done ? t.console.common.copied : (label ?? t.console.common.copy)}
+    </button>
+  );
+}

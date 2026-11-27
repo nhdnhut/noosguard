@@ -149,6 +149,11 @@ export function insightsRoutes(db: Db) {
       `SELECT COUNT(*) FILTER (WHERE verdict='BLOCK') AS blocks FROM pulse_attempts WHERE ${scoped}`,
       sp,
     );
+    // Cards seen in range, from the registry (sessions + payment events both feed it).
+    const [crd] = await db.query<Record<string, string>>(
+      `SELECT COUNT(*) AS cards FROM cards WHERE tenant_id=$1 AND livemode=$2 AND last_seen > NOW() - $3::interval`,
+      sp,
+    );
     const byBrand = await db.query(
       `SELECT COALESCE(card_brand,'UNKNOWN') AS key, COUNT(*) AS count,
          COUNT(*) FILTER (WHERE verdict='DENY') AS denied FROM tx_sessions WHERE ${scoped} AND card_bin IS NOT NULL
@@ -187,7 +192,7 @@ export function insightsRoutes(db: Db) {
         approved: n(pay.approved),
         declined: n(pay.declined),
         gatewayErrors: n(pay.gateway_error),
-        cards: n(pay.cards),
+        cards: n(crd.cards),
         pulseBlocks: n(pul.blocks),
       },
       breakdowns: { byBrand, byIssuer, topReasons },

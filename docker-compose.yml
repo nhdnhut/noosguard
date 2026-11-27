@@ -10,6 +10,8 @@ x-dev-secrets: &dev-secrets
   NG_SEED_AMAZOO_API_KEY: ngk_sbx_amazoo_local_development_only_key
   NG_SEED_AMAZOO_WEBHOOK_SECRET: whsec_amazoo_local_development_only_secret
   NG_SEED_AMAZOO_PUBLISHABLE_KEY: ngp_amazoo_local_development
+  NG_SEED_AMAZOO_LIVE_API_KEY: ngk_live_amazoo_local_development_only_key
+  NG_SEED_AMAZOO_LIVE_PUBLISHABLE_KEY: ngp_live_amazoo_local_development
 
 services:
   postgres:
@@ -50,7 +52,7 @@ services:
       context: ${AMAZOO_DIR:-../amazoo}
       args:
         NEXT_PUBLIC_NOOSGUARD_URL: http://localhost:8787
-        NEXT_PUBLIC_NOOSGUARD_PK: ngp_amazoo_local_development
+        NEXT_PUBLIC_NOOSGUARD_PK: ngp_live_amazoo_local_development
     restart: unless-stopped
     depends_on:
       postgres:
@@ -66,7 +68,7 @@ services:
       SESSION_SECRET: local-demo-session-secret-change-me-0123456789abcdef
       SECRETS_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       NOOSGUARD_URL: http://noosguard:8787
-      NOOSGUARD_API_KEY: ngk_sbx_amazoo_local_development_only_key
+      NOOSGUARD_API_KEY: ngk_live_amazoo_local_development_only_key
       NOOSGUARD_WEBHOOK_SECRET: whsec_amazoo_local_development_only_secret
     command: ['sh', '-c', 'npx tsx src/db/migrate.ts && npx tsx src/db/seed.ts && npm run start -- -p 3000']
 

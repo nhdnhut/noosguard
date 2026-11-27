@@ -33,4 +33,13 @@ export const ROUTES = {
   adminAi: '/admin/ai',
   adminAccess: '/admin/access',
   adminSettings: '/admin/settings',
+  adminLogin: '/admin/login',
+  adminSignup: '/admin/signup',
+  adminOnboarding: '/admin/onboarding',
+  adminAnalytics: '/admin/analytics',
+  adminEvents: '/admin/events',
+  adminCustomers: '/admin/customers',
+  adminCards: '/admin/cards',
+  adminConnections: '/admin/connections',
+  adminMembers: '/admin/members',
 } as const;
