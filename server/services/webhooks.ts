@@ -1,15 +1,21 @@
 import type { Db, Queryable } from '../db';
 import { decryptSecret, hmacHex, uuid } from '../lib/crypto';
+import { publish } from '../lib/bus';
 
 /* Outbound merchant webhooks. Signature header:
      X-NoosGuard-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
    Delivery retries with exponential backoff up to 6 attempts. */
 
-export async function enqueueWebhook(q: Queryable, tenantId: string, event: string, data: Record<string, unknown>) {
-  const payload = { id: uuid(), event, created: new Date().toISOString(), data };
+export async function enqueueWebhook(
+  q: Queryable,
+  tenant: { id: string; livemode: boolean },
+  event: string,
+  data: Record<string, unknown>,
+) {
+  const payload = { id: uuid(), event, livemode: tenant.livemode, created: new Date().toISOString(), data };
   await q.query(
-    `INSERT INTO webhook_deliveries (id, tenant_id, event, payload) VALUES ($1,$2,$3,$4)`,
-    [payload.id, tenantId, event, JSON.stringify(payload)],
+    `INSERT INTO webhook_deliveries (id, tenant_id, event, payload, livemode) VALUES ($1,$2,$3,$4,$5)`,
+    [payload.id, tenant.id, event, JSON.stringify(payload), tenant.livemode],
   );
   return payload.id;
 }
@@ -28,11 +34,13 @@ export async function dispatchWebhooks(db: Db) {
       id: string;
       payload: Record<string, unknown>;
       attempts: number;
+      tenant_id: string;
+      livemode: boolean;
       webhook_url: string | null;
       webhook_secret_enc: string | null;
       event: string;
     }>(
-      `SELECT d.id, d.payload, d.attempts, d.event, t.webhook_url, t.webhook_secret_enc
+      `SELECT d.id, d.payload, d.attempts, d.event, d.tenant_id, d.livemode, t.webhook_url, t.webhook_secret_enc
        FROM webhook_deliveries d JOIN tenants t ON t.id = d.tenant_id
        WHERE d.status IN ('PENDING','RETRYING') AND d.next_attempt_at <= NOW()
        ORDER BY d.created_at LIMIT 20`,
@@ -49,6 +57,7 @@ export async function dispatchWebhooks(db: Db) {
       const body = JSON.stringify(d.payload);
       let code: number | null = null;
       let error: string | null = null;
+      const started = Date.now();
       try {
         const res = await fetch(d.webhook_url, {
           method: 'POST',
@@ -65,18 +74,25 @@ export async function dispatchWebhooks(db: Db) {
       } catch (err) {
         error = err instanceof Error ? err.message : String(err);
       }
+      const duration = Date.now() - started;
+      publish({ id: d.tenant_id, livemode: d.livemode }, 'webhook.attempt', {
+        event: d.event,
+        ok: !error,
+        status: code,
+        durationMs: duration,
+      });
       if (!error) {
         await db.query(
-          `UPDATE webhook_deliveries SET status='DELIVERED', attempts=$2, last_status_code=$3, last_error=NULL, delivered_at=NOW() WHERE id=$1`,
-          [d.id, attempts, code],
+          `UPDATE webhook_deliveries SET status='DELIVERED', attempts=$2, last_status_code=$3, last_error=NULL, delivered_at=NOW(), duration_ms=$4 WHERE id=$1`,
+          [d.id, attempts, code, duration],
         );
       } else {
         const final = attempts >= 6;
         const backoff = Math.min(600, 5 * 2 ** (attempts - 1));
         await db.query(
-          `UPDATE webhook_deliveries SET status=$2, attempts=$3, last_status_code=$4, last_error=$5,
+          `UPDATE webhook_deliveries SET status=$2, attempts=$3, last_status_code=$4, last_error=$5, duration_ms=$7,
              next_attempt_at = NOW() + ($6 || ' seconds')::interval WHERE id=$1`,
-          [d.id, final ? 'FAILED' : 'RETRYING', attempts, code, error, String(backoff)],
+          [d.id, final ? 'FAILED' : 'RETRYING', attempts, code, error, String(backoff), duration],
         );
       }
     }

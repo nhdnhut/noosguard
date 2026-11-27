@@ -6,12 +6,16 @@ import { audit, type Actor } from './audit';
 import { activePolicies, policyHoldReasons } from './policy';
 import { pulseCheck, type PulseConfig } from './pulse';
 import { enqueueWebhook } from './webhooks';
+import { publish } from '../lib/bus';
+import { recordCard, type CardInfo } from './cards';
 
 export interface Tenant {
   id: string;
   slug: string;
   name: string;
   pulse_config: Partial<PulseConfig> | null;
+  /** Test (false) or Live (true) mode — set by the API key or console toggle. */
+  livemode: boolean;
 }
 
 const SESSION_TTL_MS = 10 * 60 * 1000;
@@ -42,10 +46,11 @@ interface SessionRow {
   review_note: string | null;
 }
 
-async function activeDevice(q: Queryable, tenantId: string, customerRef: string) {
+async function activeDevice(q: Queryable, tenant: Tenant, customerRef: string) {
   const [row] = await q.query<{ id: string; thumbprint: string; public_jwk: P256Jwk; enrolled_at: Date }>(
-    `SELECT id, thumbprint, public_jwk, enrolled_at FROM devices WHERE tenant_id=$1 AND customer_ref=$2 AND status='ACTIVE'`,
-    [tenantId, customerRef],
+    `SELECT id, thumbprint, public_jwk, enrolled_at FROM devices
+     WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 AND status='ACTIVE'`,
+    [tenant.id, tenant.livemode, customerRef],
   );
   return row ?? null;
 }
@@ -88,8 +93,8 @@ export function publicSession(s: SessionRow, tenant: Tenant) {
 async function loadSession(q: Queryable, tenant: Tenant, id: string, lock = false) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound('Session not found.');
   const [s] = await q.query<SessionRow>(
-    `SELECT * FROM tx_sessions WHERE id=$1 AND tenant_id=$2 ${lock ? 'FOR UPDATE' : ''}`,
-    [id, tenant.id],
+    `SELECT * FROM tx_sessions WHERE id=$1 AND tenant_id=$2 AND livemode=$3 ${lock ? 'FOR UPDATE' : ''}`,
+    [id, tenant.id, tenant.livemode],
   );
   if (!s) throw notFound('Session not found.');
   return s;
@@ -109,12 +114,22 @@ export interface CreateInput {
 }
 
 export async function createSession(q: Queryable, tenant: Tenant, input: CreateInput) {
+  let card: CardInfo | null = null;
+  if (input.card) {
+    card = await recordCard(q, tenant, {
+      bin: input.card.bin,
+      last4: input.card.last4,
+      fingerprint: input.card.fingerprint,
+      customerRef: input.customerRef,
+    });
+  }
   let pulse: Awaited<ReturnType<typeof pulseCheck>> | null = null;
   if (input.card && input.deviceRef) {
-    pulse = await pulseCheck(q, tenant.id, tenant.pulse_config, {
+    pulse = await pulseCheck(q, tenant, {
       cardBin: input.card.bin,
       cardFingerprint: input.card.fingerprint,
       deviceRef: input.deviceRef,
+      cardStatus: card?.status,
     });
   }
 
@@ -122,8 +137,9 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
   const id = uuid();
   const [row] = await q.query<SessionRow>(
     `INSERT INTO tx_sessions (id, tenant_id, order_ref, payment_ref, amount_cents, currency, customer_ref,
-       merchant_label, nonce, expires_at, status, verdict, reasons, pulse_verdict, card_bin, card_last4, decided_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
+       merchant_label, nonce, expires_at, status, verdict, reasons, pulse_verdict, card_bin, card_last4, decided_at,
+       livemode, card_brand, card_issuer)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING *`,
     [
       id,
       tenant.id,
@@ -142,10 +158,19 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
       input.card?.bin ?? null,
       input.card?.last4 ?? null,
       blocked ? new Date() : null,
+      tenant.livemode,
+      card?.brand ?? null,
+      card?.issuer ?? null,
     ],
   );
+  publish(tenant, blocked ? 'session.blocked' : 'session.created', {
+    id,
+    orderRef: input.orderRef,
+    amountCents: input.amountCents,
+    verdict: blocked ? 'DENY' : null,
+  });
 
-  const device = await activeDevice(q, tenant.id, input.customerRef);
+  const device = await activeDevice(q, tenant, input.customerRef);
   return {
     session: publicSession(row, tenant),
     device: device ? { enrolled: true, thumbprint: device.thumbprint, enrolledAt: device.enrolled_at } : { enrolled: false },
@@ -167,7 +192,7 @@ export async function enrollDevice(
     throw badRequest(err instanceof Error ? err.message : 'Invalid public key.');
   }
   const thumbprint = jwkThumbprint(jwk);
-  const existing = await activeDevice(q, tenant.id, input.customerRef);
+  const existing = await activeDevice(q, tenant, input.customerRef);
   if (existing) {
     if (existing.thumbprint === thumbprint) {
       return { deviceId: existing.id, thumbprint, enrolledAt: existing.enrolled_at, alreadyEnrolled: true };
@@ -178,10 +203,11 @@ export async function enrollDevice(
   }
   const id = uuid();
   const [row] = await q.query<{ enrolled_at: Date }>(
-    `INSERT INTO devices (id, tenant_id, customer_ref, public_jwk, thumbprint, user_agent)
-     VALUES ($1,$2,$3,$4,$5,$6) RETURNING enrolled_at`,
-    [id, tenant.id, input.customerRef, JSON.stringify(jwk), thumbprint, input.userAgent?.slice(0, 300) ?? null],
+    `INSERT INTO devices (id, tenant_id, customer_ref, public_jwk, thumbprint, user_agent, livemode)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING enrolled_at`,
+    [id, tenant.id, input.customerRef, JSON.stringify(jwk), thumbprint, input.userAgent?.slice(0, 300) ?? null, tenant.livemode],
   );
+  publish(tenant, 'device.enrolled', { customerRef: input.customerRef, thumbprint });
   await audit(q, { id: null, label: `tenant:${tenant.slug}` }, 'noosid.device.enrolled', {
     tenantId: tenant.id,
     target: input.customerRef,
@@ -193,8 +219,8 @@ export async function enrollDevice(
 export async function unlinkDevice(q: Queryable, tenant: Tenant, input: { customerRef: string }, actor: Actor) {
   const rows = await q.query<{ id: string; thumbprint: string }>(
     `UPDATE devices SET status='UNLINKED', unlinked_at=NOW()
-     WHERE tenant_id=$1 AND customer_ref=$2 AND status='ACTIVE' RETURNING id, thumbprint`,
-    [tenant.id, input.customerRef],
+     WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 AND status='ACTIVE' RETURNING id, thumbprint`,
+    [tenant.id, tenant.livemode, input.customerRef],
   );
   if (rows.length === 0) throw notFound('No active device for this customer.');
   await audit(q, actor, 'noosid.device.unlinked', {
@@ -219,7 +245,7 @@ export async function decide(
 
   const reasons: string[] = [];
   let verdict: 'ALLOW' | 'HOLD' | 'DENY';
-  const device = await activeDevice(q, tenant.id, s.customer_ref);
+  const device = await activeDevice(q, tenant, s.customer_ref);
   const message = canonicalString(
     {
       tenant: tenant.slug,
@@ -247,7 +273,7 @@ export async function decide(
     verdict = 'DENY';
     reasons.push('customer_denied_on_device');
   } else {
-    const holds = policyHoldReasons(await activePolicies(q, tenant.id), {
+    const holds = policyHoldReasons(await activePolicies(q, tenant.id, tenant.livemode), {
       amountCents: Number(s.amount_cents),
       deviceEnrolledAt: new Date(device.enrolled_at),
     });
@@ -265,8 +291,9 @@ export async function decide(
   if (device && reasons[0] !== 'signature_invalid') {
     await q.query(`UPDATE devices SET last_signed_at=NOW() WHERE id=$1`, [device.id]);
   }
+  publish(tenant, 'session.decided', { id: s.id, orderRef: s.order_ref, verdict, reasons, amountCents: Number(s.amount_cents) });
   if (verdict === 'HOLD') {
-    await enqueueWebhook(q, tenant.id, 'session.held', {
+    await enqueueWebhook(q, tenant, 'session.held', {
       sessionId: s.id,
       orderRef: s.order_ref,
       paymentRef: s.payment_ref,
@@ -297,7 +324,8 @@ export async function merchantDecision(
      WHERE id=$1 AND tenant_id=$2 RETURNING *`,
     [s.id, tenant.id, status, actor.id, input.note ?? null],
   );
-  await enqueueWebhook(q, tenant.id, input.decision === 'release' ? 'session.released' : 'session.rejected', {
+  publish(tenant, 'session.reviewed', { id: s.id, orderRef: s.order_ref, status });
+  await enqueueWebhook(q, tenant, input.decision === 'release' ? 'session.released' : 'session.rejected', {
     sessionId: s.id,
     orderRef: s.order_ref,
     paymentRef: s.payment_ref,

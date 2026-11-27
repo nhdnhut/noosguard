@@ -12,11 +12,14 @@ const DEV_API_KEY = 'ngk_sbx_amazoo_local_development_only_key';
 const DEV_WEBHOOK_SECRET = 'whsec_amazoo_local_development_only_secret';
 const DEV_PASSWORD = 'NoosGuard!2026-demo';
 const DEV_PUBLISHABLE_KEY = 'ngp_amazoo_local_development';
+const DEV_LIVE_API_KEY = 'ngk_live_amazoo_local_development_only_key';
+const DEV_LIVE_PUBLISHABLE_KEY = 'ngp_live_amazoo_local_development';
 
 export const SEED_USERS = [
   { email: 'admin@noosguard.local', name: 'Platform Admin', role: 'PLATFORM_ADMIN' },
   { email: 'analyst@noosguard.local', name: 'FraudOps Analyst', role: 'FRAUD_ANALYST' },
-  { email: 'approver@amazoo.local', name: 'Amazoo Merchant Approver', role: 'MERCHANT_APPROVER', merchant: true },
+  { email: 'owner@amazoo.local', name: 'Amazoo Owner', role: 'MERCHANT', membership: 'OWNER' },
+  { email: 'approver@amazoo.local', name: 'Amazoo Merchant Approver', role: 'MERCHANT', membership: 'APPROVER' },
   { email: 'auditor@noosguard.local', name: 'Compliance Auditor', role: 'AUDITOR' },
 ] as const;
 
@@ -40,13 +43,32 @@ export async function seed(db: Db, log = console.log) {
       webhookUrl: env.seedAmazooWebhookUrl,
       publishableKey: process.env.NG_SEED_AMAZOO_PUBLISHABLE_KEY || (prod ? undefined : DEV_PUBLISHABLE_KEY),
     });
-    await issueApiKey(q, SYSTEM, tenantId, 'Amazoo server (seeded)', apiKey);
+    await issueApiKey(q, SYSTEM, tenantId, 'Amazoo server · test (seeded)', apiKey, false);
+    const liveKey = process.env.NG_SEED_AMAZOO_LIVE_API_KEY || (prod ? '' : DEV_LIVE_API_KEY);
+    if (liveKey) await issueApiKey(q, SYSTEM, tenantId, 'Amazoo server · live (seeded)', liveKey, true);
+    await q.query(
+      `UPDATE tenants SET publishable_key_live=$2, industry='E-commerce marketplace', website='http://localhost:3000',
+         plan='business', onboarding='{"profile":true,"site":true,"keys":true,"install":true,"verify":true,"protect":true}'::jsonb
+       WHERE id=$1`,
+      [tenantId, process.env.NG_SEED_AMAZOO_LIVE_PUBLISHABLE_KEY || DEV_LIVE_PUBLISHABLE_KEY],
+    );
+    await q.query(`INSERT INTO sites (id, tenant_id, name, domain, platform) VALUES ($1,$2,'Amazoo storefront','localhost:3000','amazoo')`, [
+      uuid(),
+      tenantId,
+    ]);
     await rotateWebhookSecret(q, SYSTEM, tenantId, webhookSecret);
     for (const u of SEED_USERS) {
-      await q.query(
-        `INSERT INTO users (id, email, name, password_hash, role, tenant_id) VALUES ($1,$2,$3,$4,$5,$6)`,
-        [uuid(), u.email, u.name, hashPassword(password), u.role, 'merchant' in u ? tenantId : null],
-      );
+      const id = uuid();
+      await q.query(`INSERT INTO users (id, email, name, password_hash, role) VALUES ($1,$2,$3,$4,$5)`, [
+        id,
+        u.email,
+        u.name,
+        hashPassword(password),
+        u.role,
+      ]);
+      if ('membership' in u) {
+        await q.query(`INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1,$2,$3)`, [tenantId, id, u.membership]);
+      }
     }
   });
   log(`[noosguard] seeded tenant "amazoo" and ${SEED_USERS.length} console users${prod ? '' : ` (dev password: ${DEV_PASSWORD})`}`);

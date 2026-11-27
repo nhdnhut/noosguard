@@ -4,6 +4,8 @@ import type { Db, Queryable } from '../db';
 import { sha256Hex, uuid } from '../lib/crypto';
 import { conflict, parse, readJson } from '../lib/http';
 import { activePolicies, POLICY_SNAPSHOT_MINUTES } from '../services/policy';
+import { publish } from '../lib/bus';
+import { recordCard } from '../services/cards';
 import { DEFAULT_PULSE, pulseCheck } from '../services/pulse';
 import { ingestBeacon, ingestCspReport } from '../services/shield';
 import { tenantFromApiKey, tenantFromPublishableKey } from '../services/tenants';
@@ -122,7 +124,7 @@ export function v1Routes(db: Db) {
       }),
       JSON.parse(raw || '{}'),
     );
-    await db.tx((q) => ingestBeacon(q, tenant.id, body));
+    await db.tx((q) => ingestBeacon(q, tenant, body));
     return c.body(null, 204);
   });
 
@@ -136,7 +138,7 @@ export function v1Routes(db: Db) {
       return c.body(null, 204);
     }
     const list = Array.isArray(report) ? report.map((r) => (r as { body?: Record<string, unknown> }).body ?? r) : [report];
-    for (const r of list.slice(0, 10)) await ingestCspReport(db, tenant.id, r as Record<string, unknown>);
+    for (const r of list.slice(0, 10)) await ingestCspReport(db, tenant, r as Record<string, unknown>);
     return c.body(null, 204);
   });
 
@@ -146,6 +148,8 @@ export function v1Routes(db: Db) {
     const auth = c.req.header('authorization') ?? '';
     const tenant = await tenantFromApiKey(db, auth.replace(/^Bearer\s+/i, ''));
     c.set('tenant', tenant);
+    c.header('noosguard-mode', tenant.livemode ? 'live' : 'test');
+    publish(tenant, 'api.request', { method: c.req.method, path: c.req.path });
     await next();
   });
 
@@ -196,8 +200,9 @@ export function v1Routes(db: Db) {
 
   app.get('/policy', async (c) => {
     const tenant = c.get('tenant');
-    const policies = await activePolicies(db, tenant.id);
+    const policies = await activePolicies(db, tenant.id, tenant.livemode);
     return c.json({
+      livemode: tenant.livemode,
       snapshotMinutes: POLICY_SNAPSHOT_MINUTES,
       generatedAt: new Date().toISOString(),
       policies,
@@ -212,19 +217,49 @@ export function v1Routes(db: Db) {
         outcome: z.enum(['approved', 'declined', 'gateway_error']),
         orderRef: ref.optional(),
         deviceRef: ref.optional(),
+        customerRef: ref.optional(),
         checkoutEndpoint: z.string().max(80).default('checkout'),
         cardBin: z.string().regex(/^\d{6,8}$/).optional(),
+        cardLast4: z.string().regex(/^\d{4}$/).optional(),
+        cardFingerprint: z.string().min(8).max(128).optional(),
         signed: z.boolean().default(false),
         amountCents: money.optional(),
       }),
       await readJson(c),
     );
-    await db.query(
-      `INSERT INTO payment_events (id, tenant_id, outcome, order_ref, device_ref, checkout_endpoint, card_bin, signed, amount_cents)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [uuid(), tenant.id, body.outcome, body.orderRef ?? null, body.deviceRef ?? null, body.checkoutEndpoint, body.cardBin ?? null, body.signed, body.amountCents ?? null],
-    );
-    return c.json({ accepted: true }, 202);
+    await db.tx(async (q) => {
+      await q.query(
+        `INSERT INTO payment_events (id, tenant_id, outcome, order_ref, device_ref, checkout_endpoint, card_bin, signed, amount_cents,
+           livemode, card_last4, card_fingerprint, customer_ref)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [
+          uuid(),
+          tenant.id,
+          body.outcome,
+          body.orderRef ?? null,
+          body.deviceRef ?? null,
+          body.checkoutEndpoint,
+          body.cardBin ?? null,
+          body.signed,
+          body.amountCents ?? null,
+          tenant.livemode,
+          body.cardLast4 ?? null,
+          body.cardFingerprint ?? null,
+          body.customerRef ?? null,
+        ],
+      );
+      if (body.cardBin && body.cardLast4 && body.cardFingerprint) {
+        await recordCard(q, tenant, {
+          bin: body.cardBin,
+          last4: body.cardLast4,
+          fingerprint: body.cardFingerprint,
+          customerRef: body.customerRef,
+          declined: body.outcome !== 'approved',
+        });
+      }
+    });
+    publish(tenant, 'payment.event', { outcome: body.outcome, amountCents: body.amountCents ?? null, bin: body.cardBin ?? null });
+    return c.json({ accepted: true, livemode: tenant.livemode }, 202);
   });
 
   app.post('/pulse/check', async (c) => {
@@ -233,7 +268,15 @@ export function v1Routes(db: Db) {
       z.object({ cardBin: z.string().regex(/^\d{6,8}$/), cardFingerprint: z.string().min(8).max(128), deviceRef: ref }),
       await readJson(c),
     );
-    return c.json(await db.tx((q) => pulseCheck(q, tenant.id, tenant.pulse_config, body)));
+    return c.json(
+      await db.tx(async (q) => {
+        const [card] = await q.query<{ status: 'OK' | 'WATCH' | 'BLOCKED' }>(
+          `SELECT status FROM cards WHERE tenant_id=$1 AND livemode=$2 AND fingerprint=$3`,
+          [tenant.id, tenant.livemode, body.cardFingerprint],
+        );
+        return pulseCheck(q, tenant, { ...body, cardStatus: card?.status });
+      }),
+    );
   });
 
   return app;

@@ -14,12 +14,12 @@ export interface ActivePolicy {
   active_until: string;
 }
 
-export async function activePolicies(q: Queryable, tenantId: string): Promise<ActivePolicy[]> {
+export async function activePolicies(q: Queryable, tenantId: string, livemode: boolean): Promise<ActivePolicy[]> {
   return q.query<ActivePolicy>(
     `SELECT id, kind, params, active_until FROM policy_proposals
-     WHERE tenant_id = $1 AND status = 'APPROVED' AND active_from <= NOW() AND active_until > NOW()
+     WHERE tenant_id = $1 AND livemode = $2 AND status = 'APPROVED' AND active_from <= NOW() AND active_until > NOW()
      ORDER BY active_until DESC`,
-    [tenantId],
+    [tenantId, livemode],
   );
 }
 
