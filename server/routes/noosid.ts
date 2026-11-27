@@ -36,7 +36,7 @@ import {
    form cannot send. */
 
 const COOKIE = 'ng_id';
-type User = { id: string; email: string; display_name: string; recovery: boolean };
+type User = { id: string; email: string; display_name: string; recovery: boolean; signed_in_at: Date };
 type Vars = { Variables: { user: User } };
 
 const credentialJson = z.object({
@@ -160,7 +160,15 @@ export function noosidRoutes(db: Db) {
     return c.json({ ok: true });
   });
 
-  app.post('/recovery-codes', async (c) => c.json({ recoveryCodes: await db.tx((q) => regenerateRecoveryCodes(q, c.get('user').id)) }));
+  app.post('/recovery-codes', async (c) => {
+    // New codes replace the old ones: require a passkey sign-in within the last
+    // 10 minutes, so a stolen long-lived session cannot mint them (review E-15).
+    const u = c.get('user');
+    if (Date.now() - new Date(u.signed_in_at).getTime() > 10 * 60_000) {
+      throw new ApiError(403, 'reauth_required', 'Sign in again with your passkey to create new recovery codes.');
+    }
+    return c.json({ recoveryCodes: await db.tx((q) => regenerateRecoveryCodes(q, u.id)) });
+  });
 
   app.post('/links/claim', async (c) => {
     const body = parse(z.object({ code: z.string().min(8).max(12) }), await readJson(c));

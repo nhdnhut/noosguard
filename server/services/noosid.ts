@@ -259,8 +259,8 @@ export async function startNoosidSession(q: Queryable, userId: string, recovery 
 
 export async function sessionUser(q: Queryable, token: string | undefined) {
   if (!token) return null;
-  const [row] = await q.query<{ id: string; email: string; display_name: string; recovery: boolean }>(
-    `SELECT u.id, u.email, u.display_name, s.recovery FROM noosid_sessions s JOIN noosid_users u ON u.id = s.user_id
+  const [row] = await q.query<{ id: string; email: string; display_name: string; recovery: boolean; signed_in_at: Date }>(
+    `SELECT u.id, u.email, u.display_name, s.recovery, s.created_at AS signed_in_at FROM noosid_sessions s JOIN noosid_users u ON u.id = s.user_id
      WHERE s.token_hash=$1 AND s.expires_at > NOW() AND u.status='ACTIVE'`,
     [sha256Hex(token)],
   );
