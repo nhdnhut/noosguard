@@ -10,7 +10,9 @@ import { recoverInterruptedRuns } from './services/lab/runner';
 const db = await openDb();
 await migrate(db);
 await seed(db);
-await recoverInterruptedRuns(db);
+// NG_ROLE: all (default, single node) · web (serve HTTP only) · worker (loops).
+const role = (process.env.NG_ROLE ?? 'all') as 'all' | 'web' | 'worker';
+if (role !== 'web') await recoverInterruptedRuns(db);
 
 const app = buildApp(db, { serveSpa: process.env.NG_SERVE_SPA !== 'false' });
 serve({ fetch: app.fetch, port: env.port }, (info) => {
@@ -20,5 +22,7 @@ serve({ fetch: app.fetch, port: env.port }, (info) => {
 const safe = (name: string, fn: () => Promise<void>) => () =>
   fn().catch((err) => console.error(`[noosguard] ${name} failed`, err));
 
-setInterval(safe('ai', () => runAiCycle(db)), env.aiIntervalMs);
-setInterval(safe('webhooks', () => dispatchWebhooks(db)), 3000);
+if (role !== 'web') {
+  setInterval(safe('ai', () => runAiCycle(db)), env.aiIntervalMs);
+  setInterval(safe('webhooks', () => dispatchWebhooks(db)), 3000);
+}

@@ -41,10 +41,17 @@ export async function dispatchWebhooks(db: Db) {
       webhook_secret_enc: string | null;
       event: string;
     }>(
-      `SELECT d.id, d.payload, d.attempts, d.event, d.tenant_id, d.livemode, t.webhook_url, t.webhook_secret_enc
-       FROM webhook_deliveries d JOIN tenants t ON t.id = d.tenant_id
-       WHERE d.status IN ('PENDING','RETRYING') AND d.next_attempt_at <= NOW()
-       ORDER BY d.created_at LIMIT 20`,
+      // Claim due deliveries with a 60 s lease (SKIP LOCKED), so several app
+      // nodes can run the dispatcher without sending the same webhook twice.
+      `WITH claimed AS (
+         UPDATE webhook_deliveries SET next_attempt_at = NOW() + interval '60 seconds'
+         WHERE id IN (
+           SELECT id FROM webhook_deliveries
+           WHERE status IN ('PENDING','RETRYING') AND next_attempt_at <= NOW()
+           ORDER BY created_at LIMIT 20 FOR UPDATE SKIP LOCKED)
+         RETURNING id, payload, attempts, event, tenant_id, livemode)
+       SELECT d.id, d.payload, d.attempts, d.event, d.tenant_id, d.livemode, t.webhook_url, t.webhook_secret_enc
+       FROM claimed d JOIN tenants t ON t.id = d.tenant_id`,
     );
     for (const d of due) {
       const attempts = d.attempts + 1;
