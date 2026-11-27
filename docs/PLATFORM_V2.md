@@ -35,7 +35,7 @@ dashboard duy nhất.
 | 1 | **Dashboard kiểu Cloudflare + onboarding**: doanh nghiệp tự đăng ký, site, khóa test/live, snippet theo nền tảng, kiểm tra kết nối real-time (SSE), biểu đồ giao dịch, nhật ký sự kiện bảo mật, sổ đăng ký thẻ/ngân hàng/khách hàng/thiết bị, thành viên & phân quyền theo doanh nghiệp, Test/Live mode. Amazoo demo dùng khóa **live**; dữ liệu giả lập dùng khóa test | ✅ |
 | 2 | **NoosID cho người dùng**: tài khoản, passkey phần cứng (WebAuthn), app NoosID (PWA) duyệt giao dịch qua QR/đẩy, liên kết động số tiền + người nhận, quản lý thẻ & thiết bị, khôi phục không hạ cấp về SMS OTP | ✅ |
 | 3 | **Sandbox Lab (cửa sổ config test)**: sinh 10.000 thẻ, người dùng & điện thoại ảo, kịch bản tấn công (skimmer, auto card checker, auto order bot, ATO), xem hệ thống chặn; dữ liệu chảy vào Test mode của cả NoosGuard và Amazoo | ✅ NoosGuard · Amazoo admin ở đợt 5 |
-| 4 | **AI training & tự động hóa**: nhãn từ quyết định của con người, huấn luyện lại mô hình, model registry, shadow mode, duyệt phát hành mô hình, playbook tự động xử lý bất thường | ⏳ |
+| 4 | **AI training & tự động hóa**: nhãn từ quyết định của con người, huấn luyện lại mô hình, model registry, shadow mode, duyệt phát hành mô hình, playbook tự động xử lý bất thường | ✅ |
 | 5 | **Admin Amazoo + triển khai VPS**: bảng rủi ro trong admin Amazoo, Caddy HTTPS + docker compose trên VPS, tài khoản dùng thử cho BGK | ⏳ |
 
 ### Đợt 2 — NoosID cho người dùng (đã xong)
@@ -59,6 +59,17 @@ dashboard duy nhất.
 - Theo dõi trực tiếp qua SSE (`lab.step`, `lab.progress`), nhật ký từng bước, kết quả theo lớp phòng thủ, chỉ số thiệt hại/ngăn chặn.
 - Kiểm thử: `server/lab.test.ts` (9 ca) + E2E trình duyệt.
 - **Chưa làm**: Admin Amazoo hiển thị dữ liệu Lab/rủi ro — thuộc đợt 5.
+
+### Đợt 4 — NoosAI học từ con người (đã xong)
+
+- **Mô hình rủi ro giao dịch `ng-txn`** (theo từng doanh nghiệp, tách Test/Live): hồi quy logistic softmax, SGD mini-batch + L2 + trọng số lớp, **hiệu chuẩn nhiệt độ** trên tập kiểm định; tập kiểm định là **25% phiên mới nhất** (chia theo thời gian, không xáo trộn). Không phụ thuộc thư viện, có seed — tái lập được.
+- **Đặc trưng tại thời điểm tạo phiên** (`tx_features`, không rò rỉ tương lai): số tiền, thiết bị đã đăng ký/tuổi thiết bị, số thẻ & lần thử trên thiết bị, thẻ lần đầu thấy, tỷ lệ bị từ chối, lịch sử khách, thiết bị quen của khách, liên kết NoosID. Cố ý **loại** tốc độ BIN và verdict NoosPulse: đó là bối cảnh cuộc tấn công, không phải hành vi của khách — giữ lại sẽ khiến mọi khách thật cùng BIN bị coi là rủi ro (đã đo được và sửa).
+- **Nhãn** tự động: rà soát cho qua/từ chối, khách bấm "Không phải tôi", ngân hàng trả mã 41/43, sự thật từ Sandbox Lab; analyst gán nhãn trong mục Khách hàng. Ưu tiên: analyst > rà soát > khách > ngân hàng > Lab.
+- **Kho mô hình**: Ứng viên → Shadow (chấm điểm song song, không tác động) → đề nghị (maker) → phê duyệt bởi **người khác** (checker) → Vận hành; từ chối, khôi phục bản cũ, quay về không dùng mô hình. Báo cáo shadow so với mô hình đang vận hành. Cảnh báo khi phần lớn nhãn đến từ Lab (chỉ số lạc quan).
+- **Playbook tự động** (giải thích được, không bao giờ tự duyệt thanh toán): tạm giữ giao dịch rủi ro cao · miễn thử thách BIN cho khách rủi ro thấp đã ký bằng thiết bị của mình · chặn thẻ bị báo mất cắp · theo dõi thẻ bị từ chối liên tục (NoosPulse thử thách) · tự chặn thiết bị bot dai dẳng (có hạn).
+- **Kết quả đo trên trình duyệt** (cùng botnet 20 thiết bị, 10.000 thẻ): thẻ sống bị kẻ gian xác nhận **42 → 5**, khách thật bị giữ/chặn **4 → 0**.
+- Kiểm thử: `server/ml.test.ts` (9 ca).
+- **Chưa làm**: huấn luyện lại mô hình cửa sổ `ng-window-v1` (vẫn là mô hình tham chiếu cố định).
 
 ## 3. Ranh giới trung thực
 

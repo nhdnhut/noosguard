@@ -138,10 +138,11 @@ export async function generateDataset(
     }
 
     /* ---- shoppers + virtual phones ---- */
-    // Each shopper owns 1–3 cards that are not expired; the rest of the
-    // population is the "dump" card-testing bots buy on the dark web.
+    // Each shopper owns 1–3 cards in good standing (or occasionally short of
+    // funds); the rest of the population — including reported-stolen cards —
+    // is the "dump" card-testing bots buy on the dark web.
     const usable = await db.query<{ idx: number }>(
-      `SELECT idx FROM lab_cards WHERE tenant_id=$1 AND condition <> 'expired' ORDER BY idx LIMIT $2`,
+      `SELECT idx FROM lab_cards WHERE tenant_id=$1 AND condition IN ('good','insufficient') ORDER BY idx LIMIT $2`,
       [tenant.id, opts.users * 3],
     );
     let cursor = 0;

@@ -32,6 +32,7 @@ const AdminAiPage = lazy(() => import('./app/routes/admin/AdminAiPage'));
 const AdminAccessPage = lazy(() => import('./app/routes/admin/AdminAccessPage'));
 const AdminSettingsPage = lazy(() => import('./app/routes/admin/AdminSettingsPage'));
 const AdminLoginPage = lazy(() => import('./app/routes/admin/AdminLoginPage'));
+const AdminModelsPage = lazy(() => import('./app/routes/admin/AdminModelsPage'));
 const AdminLabPage = lazy(() => import('./app/routes/admin/AdminLabPage'));
 const NoosIdApp = lazy(() => import('./app/routes/noosid/NoosIdApp'));
 const AdminSignupPage = lazy(() => import('./app/routes/admin/AdminSignupPage'));
@@ -201,6 +202,7 @@ export function AppRoutes() {
             <Route path="connections" element={<AdminLayout><AdminConnectionsPage /></AdminLayout>} />
             <Route path="members" element={<AdminLayout><AdminMembersPage /></AdminLayout>} />
             <Route path="lab" element={<AdminLayout><AdminLabPage /></AdminLayout>} />
+            <Route path="models" element={<AdminLayout><AdminModelsPage /></AdminLayout>} />
             <Route index element={<AdminLayout><AdminDashboardPage /></AdminLayout>} />
             <Route path="organizations" element={<AdminLayout><AdminOrganizationsPage /></AdminLayout>} />
             <Route path="products" element={<AdminLayout><AdminProductsPage /></AdminLayout>} />

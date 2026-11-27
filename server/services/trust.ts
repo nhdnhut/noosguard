@@ -8,6 +8,9 @@ import { pulseCheck, type PulseConfig } from './pulse';
 import { enqueueWebhook } from './webhooks';
 import { publish } from '../lib/bus';
 import { recordCard, type CardInfo } from './cards';
+import { computeFeatures } from './ml/features';
+import { addLabel, recordFeatures } from './ml/registry';
+import { riskHold, waiveChallenge } from './ml/playbooks';
 
 export interface Tenant {
   id: string;
@@ -135,12 +138,21 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
   }
 
   const blocked = pulse?.verdict === 'BLOCK';
+  // Point-in-time features for NoosAI (before this session exists).
+  const features = await computeFeatures(q, tenant, {
+    customerRef: input.customerRef,
+    deviceRef: input.deviceRef,
+    amountCents: input.amountCents,
+    card: input.card ? { bin: input.card.bin, fingerprint: input.card.fingerprint } : undefined,
+    cardFirstSeen: card?.firstSeen,
+    pulseVerdict: pulse?.verdict ?? null,
+  });
   const id = uuid();
   const [row] = await q.query<SessionRow>(
     `INSERT INTO tx_sessions (id, tenant_id, order_ref, payment_ref, amount_cents, currency, customer_ref,
        merchant_label, nonce, expires_at, status, verdict, reasons, pulse_verdict, card_bin, card_last4, decided_at,
-       livemode, card_brand, card_issuer)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING *`,
+       livemode, card_brand, card_issuer, pulse_reasons)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING *`,
     [
       id,
       tenant.id,
@@ -162,8 +174,10 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
       tenant.livemode,
       card?.brand ?? null,
       card?.issuer ?? null,
+      JSON.stringify(pulse?.reasons ?? []),
     ],
   );
+  const scores = await recordFeatures(q, tenant, id, features);
   publish(tenant, blocked ? 'session.blocked' : 'session.created', {
     id,
     orderRef: input.orderRef,
@@ -176,6 +190,7 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
     session: publicSession(row, tenant),
     device: device ? { enrolled: true, thumbprint: device.thumbprint, enrolledAt: device.enrolled_at } : { enrolled: false },
     pulse: pulse ? { verdict: pulse.verdict, reasons: pulse.reasons } : null,
+    risk: scores.champion ? { score: Math.round(scores.champion.p * 1000) / 1000, model: scores.champion.version } : null,
   };
 }
 
@@ -265,8 +280,15 @@ async function verdictFor(
     amountCents: Number(s.amount_cents),
     deviceEnrolledAt: authenticatorSince,
   });
-  if (s.pulse_verdict === 'CHALLENGE') holds.push('pulse:CHALLENGE (velocity) — human review required');
-  return holds.length ? { verdict: 'HOLD', reasons: holds } : { verdict: 'ALLOW', reasons: [okReason] };
+  const notes: string[] = [];
+  if (s.pulse_verdict === 'CHALLENGE') {
+    const waived = await waiveChallenge(q, tenant, s.id, s.order_ref, (s as SessionRow & { pulse_reasons?: string[] }).pulse_reasons ?? []);
+    if (waived) notes.push(waived);
+    else holds.push('pulse:CHALLENGE (velocity) — human review required');
+  }
+  const risk = await riskHold(q, tenant, s.id, s.order_ref);
+  if (risk) holds.push(risk);
+  return holds.length ? { verdict: 'HOLD', reasons: holds } : { verdict: 'ALLOW', reasons: [okReason, ...notes] };
 }
 
 async function recordDecision(
@@ -327,6 +349,7 @@ export async function decide(
   if (device && out.reasons[0] !== 'signature_invalid') {
     await q.query(`UPDATE devices SET last_signed_at=NOW() WHERE id=$1`, [device.id]);
   }
+  if (out.reasons[0] === 'customer_denied_on_device') await addLabel(q, tenant, s.id, 'customer', 'fraud');
   // A browser-key decision supersedes any NoosID app approval still pending.
   await q.query(`UPDATE noosid_approvals SET status='EXPIRED', decided_at=NOW() WHERE session_id=$1 AND status='PENDING'`, [s.id]);
   return recordDecision(q, tenant, s, { action: input.action, ...out, deviceId: device?.id ?? null, method: 'device_key' });
@@ -347,6 +370,7 @@ export async function decideWithPasskey(
     new Date(s.expires_at).getTime() < Date.now()
       ? { verdict: 'DENY' as const, reasons: ['session_expired'] }
       : await verdictFor(q, tenant, s, input.action, input.credentialSince, 'passkey_verified', 'customer_denied_in_noosid_app');
+  if (input.action === 'deny') await addLabel(q, tenant, s.id, 'customer', 'fraud');
   return recordDecision(q, tenant, s, {
     action: input.action,
     ...out,
@@ -382,6 +406,7 @@ export async function merchantDecision(
     [s.id, tenant.id, status, actor.id, input.note ?? null],
   );
   publish(tenant, 'session.reviewed', { id: s.id, orderRef: s.order_ref, status });
+  await addLabel(q, tenant, s.id, 'review', input.decision === 'release' ? 'legit' : 'fraud', actor.label);
   await enqueueWebhook(q, tenant, input.decision === 'release' ? 'session.released' : 'session.rejected', {
     sessionId: s.id,
     orderRef: s.order_ref,

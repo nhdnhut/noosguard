@@ -1,6 +1,7 @@
 import type { Queryable } from '../db';
 import { uuid } from '../lib/crypto';
 import { publish } from '../lib/bus';
+import { onPulseBlock } from './ml/playbooks';
 
 /* NoosPulse — pre-authorization velocity guard against card testing.
    Sliding windows are computed from the pulse_attempts ledger in PostgreSQL
@@ -68,7 +69,7 @@ export async function pulseCheck(
     [tenantId, input.deviceRef, String(cfg.deviceAttemptsWindowSeconds), mode],
   );
   const [blockedDevice] = await q.query<{ reason: string }>(
-    `SELECT reason FROM blocked_devices WHERE tenant_id=$1 AND livemode=$2 AND device_ref=$3`,
+    `SELECT reason FROM blocked_devices WHERE tenant_id=$1 AND livemode=$2 AND device_ref=$3 AND (expires_at IS NULL OR expires_at > NOW())`,
     [tenantId, mode, input.deviceRef],
   );
   const deviceAttempts = Number(velocity?.n ?? 0) + 1;
@@ -94,6 +95,9 @@ export async function pulseCheck(
   } else if (binCount >= cfg.binAttempts) {
     verdict = 'CHALLENGE';
     reasons.push(`BIN ${input.cardBin} saw ${binCount} attempts in ${cfg.binWindowSeconds}s (limit ${cfg.binAttempts})`);
+  } else if (input.cardStatus === 'WATCH') {
+    verdict = 'CHALLENGE';
+    reasons.push('card is on the watch list (repeated declines)');
   } else if (deviceAttempts >= cfg.deviceAttempts) {
     verdict = 'CHALLENGE';
     reasons.push(`device made ${deviceAttempts} payment attempts in ${cfg.deviceAttemptsWindowSeconds}s (limit ${cfg.deviceAttempts})`);
@@ -105,6 +109,7 @@ export async function pulseCheck(
     [uuid(), tenantId, input.cardBin, input.cardFingerprint, input.deviceRef, verdict, JSON.stringify(reasons), mode],
   );
   publish(tenant, 'pulse.decision', { verdict, bin: input.cardBin, deviceRef: input.deviceRef, reasons });
+  if (verdict === 'BLOCK') await onPulseBlock(q, tenant, input.deviceRef);
 
   return { verdict, reasons, stats: { deviceDistinctCards: deviceCards, binAttempts: binCount, deviceAttempts } };
 }

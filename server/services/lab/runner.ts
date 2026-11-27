@@ -6,6 +6,7 @@ import { conflict } from '../../lib/http';
 import { SoftAuthenticator, type SoftAuthenticatorState } from '../../lib/softAuthenticator';
 import { audit, type Actor } from '../audit';
 import { startNoosidSession } from '../noosid';
+import { addLabel } from '../ml/registry';
 import { issueApiKey } from '../tenants';
 import { LAB_ORIGIN, LAB_PAGE, LAB_SCRIPTS, prng } from './dataset';
 
@@ -25,7 +26,7 @@ export function setLabTransport(t: Transport) {
 export const SCENARIOS = ['baseline', 'card_testing', 'skimmer', 'cashout', 'auto_order', 'ato'] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
-export type Layer = 'pulse' | 'noosid' | 'binding' | 'policy' | 'review' | 'shield' | 'issuer' | 'customer' | 'none';
+export type Layer = 'pulse' | 'noosid' | 'binding' | 'policy' | 'model' | 'review' | 'shield' | 'issuer' | 'customer' | 'none';
 
 interface LabCard {
   idx: number;
@@ -213,7 +214,8 @@ async function persistAuth(run: Run, idx: number, auth: SoftAuthenticator) {
   ]);
 }
 
-const holdLayer = (reasons: string[]): Layer => (reasons.some((r) => r.startsWith('pulse:')) ? 'pulse' : 'policy');
+const holdLayer = (reasons: string[]): Layer =>
+  reasons.some((r) => r.startsWith('noosai:')) ? 'model' : reasons.some((r) => r.startsWith('pulse:')) ? 'pulse' : 'policy';
 
 /** One checkout through the public API, end to end. */
 async function checkout(run: Run, buyer: Buyer, card: LabCard, amount: number, kind: string): Promise<Outcome> {
@@ -235,6 +237,8 @@ async function checkout(run: Run, buyer: Buyer, card: LabCard, amount: number, k
   const session = created.data.session as { id: string; verdict: string | null; reasons: string[]; canonical: { approve: string; deny: string } };
   const noosid = created.data.noosid as { linked: boolean; approvalId?: string };
   run.inc('attempts');
+  // Ground truth for NoosAI training: the Lab knows who the attacker is.
+  await addLabel(run.db, { id: run.tenant.id, livemode: false }, session.id, 'lab', buyer.attacker ? 'fraud' : 'legit', `lab:${run.short}`);
   const detail = { orderRef, card: `${card.bin}••${card.last4}`, issuer: card.issuer, amount, kind };
 
   if (session.verdict === 'DENY') {
@@ -306,6 +310,7 @@ async function checkout(run: Run, buyer: Buyer, card: LabCard, amount: number, k
     cardFingerprint: card.fingerprint,
     signed: true,
     amountCents: amount,
+    declineCode: issuer.outcome === 'declined' ? issuer.code : undefined,
   });
   run.inc(issuer.outcome === 'approved' ? 'issuerApproved' : 'issuerDeclined');
   await run.step(buyer.label, `checkout ${card.bin}••${card.last4}`, issuer.outcome, 'issuer', { ...detail, code: issuer.code });

@@ -1,6 +1,7 @@
 import { NavLink, Link } from 'react-router-dom';
 import {
   ArrowLeft,
+  Brain,
   Buildings,
   ChartLineUp,
   Code,
@@ -69,6 +70,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
       label: n.protect,
       items: [
         { to: ROUTES.adminAi, label: n.ai, icon: Cpu },
+        { to: ROUTES.adminModels, label: n.models, icon: Brain },
         { to: ROUTES.adminSecurity, label: n.shield, icon: ShieldCheck },
         { to: ROUTES.adminLab, label: n.lab, icon: Flask },
       ],

@@ -41,7 +41,7 @@ async function run(scenario: string, params: Record<string, unknown> = {}) {
   );
   expect(done.data.run.error).toBeNull();
   expect(done.data.run.status).toBe('DONE');
-  return done.data.run as { id: string; stats: Record<string, number>; artifacts: { exposedCards: unknown[]; attackerDevices: string[] } };
+  return done.data.run as { id: string; stats: Record<string, number> & { byLayer: Record<string, number> }; artifacts: { exposedCards: unknown[]; attackerDevices: string[] } };
 }
 
 beforeAll(async () => {

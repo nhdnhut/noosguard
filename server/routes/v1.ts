@@ -9,6 +9,8 @@ import { recordCard } from '../services/cards';
 import { DEFAULT_PULSE, pulseCheck } from '../services/pulse';
 import { ingestBeacon, ingestCspReport } from '../services/shield';
 import { attachApproval, createLinkCode, linkedUser } from '../services/noosid';
+import { onPaymentOutcome } from '../services/ml/playbooks';
+import { labelByOrderRef } from '../services/ml/registry';
 import { tenantFromApiKey, tenantFromPublishableKey } from '../services/tenants';
 import {
   createSession,
@@ -252,14 +254,16 @@ export function v1Routes(db: Db) {
         cardFingerprint: z.string().min(8).max(128).optional(),
         signed: z.boolean().default(false),
         amountCents: money.optional(),
+        /** Issuer response code, e.g. "51" insufficient funds, "43" stolen card. */
+        declineCode: z.string().trim().max(40).optional(),
       }),
       await readJson(c),
     );
     await db.tx(async (q) => {
       await q.query(
         `INSERT INTO payment_events (id, tenant_id, outcome, order_ref, device_ref, checkout_endpoint, card_bin, signed, amount_cents,
-           livemode, card_last4, card_fingerprint, customer_ref)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+           livemode, card_last4, card_fingerprint, customer_ref, decline_code)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [
           uuid(),
           tenant.id,
@@ -274,6 +278,7 @@ export function v1Routes(db: Db) {
           body.cardLast4 ?? null,
           body.cardFingerprint ?? null,
           body.customerRef ?? null,
+          body.declineCode ?? null,
         ],
       );
       if (body.cardBin && body.cardLast4 && body.cardFingerprint) {
@@ -285,6 +290,14 @@ export function v1Routes(db: Db) {
           declined: body.outcome !== 'approved',
         });
       }
+      const pb = await onPaymentOutcome(q, tenant, {
+        outcome: body.outcome,
+        declineCode: body.declineCode,
+        fingerprint: body.cardFingerprint,
+        orderRef: body.orderRef,
+      });
+      // An issuer "lost/stolen" answer is a fraud label for the session.
+      if (pb.stolen && body.orderRef) await labelByOrderRef(q, tenant, body.orderRef, 'issuer', 'fraud');
     });
     publish(tenant, 'payment.event', { outcome: body.outcome, amountCents: body.amountCents ?? null, bin: body.cardBin ?? null });
     return c.json({ accepted: true, livemode: tenant.livemode }, 202);
