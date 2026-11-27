@@ -160,14 +160,14 @@ export function Select({
   );
 }
 
-export function Table({ head, children, empty }: { head: string[]; children: ReactNode; empty?: string | false }) {
+export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: string | false }) {
   return (
     <div className="-mx-4 overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse text-left text-xs">
         <thead>
           <tr className="border-b border-[var(--ng-admin-border)] text-[10.5px] uppercase tracking-[0.06em] text-[var(--ng-admin-text-muted)]">
-            {head.map((h) => (
-              <th key={h} scope="col" className="px-4 py-2 font-semibold">
+            {head.map((h, i) => (
+              <th key={typeof h === 'string' && h ? h : `col-${i}`} scope="col" className="px-4 py-2 font-semibold">
                 {h}
               </th>
             ))}
@@ -245,8 +245,11 @@ export function fmtTime(v: string | null | undefined, locale: string) {
   });
 }
 
-export function fmtMoney(cents: number, currency: string, locale: string) {
-  return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { style: 'currency', currency }).format(cents / 100);
+/** Formats an amount in minor units (ISO 4217): 2 decimals for USD, 0 for VND/JPY, 3 for KWD… */
+export function fmtMoney(minor: number, currency: string, locale: string) {
+  const fmt = new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { style: 'currency', currency });
+  const digits = fmt.resolvedOptions().maximumFractionDigits ?? 2;
+  return fmt.format(minor / 10 ** digits);
 }
 
 export function fill(template: string, values: Record<string, string | number>) {

@@ -238,10 +238,16 @@ export function v1Routes(db: Db) {
       `SELECT COUNT(*) AS sessions,
          COUNT(*) FILTER (WHERE verdict='ALLOW') AS allow, COUNT(*) FILTER (WHERE verdict='HOLD') AS hold,
          COUNT(*) FILTER (WHERE verdict='DENY') AS deny,
-         COUNT(*) FILTER (WHERE review_status='PENDING') AS pending_review,
-         COALESCE(SUM(amount_cents) FILTER (WHERE verdict='ALLOW'), 0) AS allowed_cents,
-         COALESCE(SUM(amount_cents) FILTER (WHERE verdict IN ('HOLD','DENY')), 0) AS stopped_cents
+         COUNT(*) FILTER (WHERE review_status='PENDING') AS pending_review
        FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours'`,
+      p,
+    );
+    const valueByCurrency = await db.query(
+      `SELECT currency, COUNT(*)::int AS sessions,
+         COALESCE(SUM(amount_cents) FILTER (WHERE verdict='ALLOW'), 0)::bigint AS allowed,
+         COALESCE(SUM(amount_cents) FILTER (WHERE verdict IN ('HOLD','DENY')), 0)::bigint AS stopped
+       FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours'
+       GROUP BY currency ORDER BY COUNT(*) DESC`,
       p,
     );
     const series = await db.query(
@@ -298,6 +304,8 @@ export function v1Routes(db: Db) {
       generatedAt: new Date().toISOString(),
       totals: Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Number(v)])),
       protections: Object.fromEntries(Object.entries(protections).map(([k, v]) => [k, Number(v)])),
+      /** Amounts in minor units, summed per currency only. */
+      valueByCurrency: valueByCurrency.map((v) => ({ ...v, allowed: Number(v.allowed), stopped: Number(v.stopped) })),
       series,
       reviewQueue,
       recent,

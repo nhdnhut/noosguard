@@ -16,7 +16,9 @@ interface CustomerRow {
   deny: string;
   devices: string;
   cards: string;
-  allowed_cents: string;
+  allowed_cents: string | null;
+  currency: string;
+  currencies: string;
   last_seen: string;
 }
 interface CardRow {
@@ -171,7 +173,7 @@ export default function AdminCustomersPage() {
                 </Td>
                 <Td mono>{r.devices}</Td>
                 <Td mono>{r.cards}</Td>
-                <Td mono>{fmtMoney(Number(r.allowed_cents), 'USD', locale)}</Td>
+                <Td mono>{r.allowed_cents === null || Number(r.currencies) > 1 ? '—' : fmtMoney(Number(r.allowed_cents), r.currency, locale)}</Td>
                 <Td mono>{fmtTime(r.last_seen, locale)}</Td>
               </tr>
             ))}

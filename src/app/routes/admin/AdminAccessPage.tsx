@@ -17,24 +17,25 @@ interface UserRow {
   last_login_at: string | null;
 }
 
-const ROLES: Role[] = ['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'MERCHANT_APPROVER', 'AUDITOR'];
+// Platform staff roles only. Business users are managed per business under Members.
+const ROLES: Role[] = ['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR'];
 
 export default function AdminAccessPage() {
   const { t, locale } = useI18n();
   const c = t.console;
   const a = c.access;
-  const { can, tenants, user } = useConsole();
+  const { can, user } = useConsole();
   const canRead = can('PLATFORM_ADMIN', 'AUDITOR');
   const users = usePoll<{ users: UserRow[] }>(canRead ? '/users' : null, 0);
   const act = useAction();
-  const [form, setForm] = useState({ email: '', name: '', role: 'FRAUD_ANALYST' as Role, tenantId: '', password: '' });
+  const [form, setForm] = useState({ email: '', name: '', role: 'FRAUD_ANALYST' as Role, password: '' });
 
   useDocumentMeta({ title: `${a.title} | NoosGuard Console`, description: a.subtitle, canonicalPath: ROUTES.adminAccess });
 
   return (
     <div className="space-y-6">
       <PageHeader title={a.title} subtitle={a.subtitle} />
-      <Panel title={c.roles[user?.role ?? 'AUDITOR']}>
+      <Panel title={c.roles[(user?.role ?? 'AUDITOR') as Role]}>
         <ul className="grid gap-2 text-xs sm:grid-cols-2">
           {ROLES.map((r) => (
             <li key={r} className="flex items-center gap-2">
@@ -91,8 +92,8 @@ export default function AdminAccessPage() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   void act.run('create', async () => {
-                    await api.post('/users', { ...form, tenantId: form.tenantId || null });
-                    setForm({ email: '', name: '', role: 'FRAUD_ANALYST', tenantId: '', password: '' });
+                    await api.post('/users', form);
+                    setForm({ email: '', name: '', role: 'FRAUD_ANALYST', password: '' });
                     await users.reload();
                   });
                 }}
@@ -104,12 +105,6 @@ export default function AdminAccessPage() {
                   value={form.role}
                   onChange={(v) => setForm({ ...form, role: v as Role })}
                   options={ROLES.map((r) => ({ value: r, label: c.roles[r] }))}
-                />
-                <Select
-                  label={c.common.tenant}
-                  value={form.tenantId}
-                  onChange={(v) => setForm({ ...form, tenantId: v })}
-                  options={[{ value: '', label: a.tenantNone }, ...tenants.map((tn) => ({ value: tn.id, label: tn.name }))]}
                 />
                 <Field label={a.password} type="password" minLength={12} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
                 <div className="flex items-end">

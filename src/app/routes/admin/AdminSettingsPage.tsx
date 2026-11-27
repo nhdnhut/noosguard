@@ -13,7 +13,7 @@ export default function AdminSettingsPage() {
   const { t } = useI18n();
   const c = t.console;
   const s = c.settings;
-  const { tenants, tenantId, refreshTenants, can } = useConsole();
+  const { tenants, tenantId, refreshTenants, allowed } = useConsole();
   const tenant = tenants.find((x) => x.id === tenantId);
   const act = useAction();
   const [pulse, setPulse] = useState<PulseForm>(DEFAULTS);
@@ -51,11 +51,11 @@ export default function AdminSettingsPage() {
               type="number"
               min={1}
               value={pulse[k]}
-              disabled={!can('PLATFORM_ADMIN')}
+              disabled={!allowed('manage')}
               onChange={(e) => setPulse({ ...pulse, [k]: Number(e.target.value) })}
             />
           ))}
-          {can('PLATFORM_ADMIN') && (
+          {allowed('manage') && (
             <div className="md:col-span-2">
               <Btn type="submit" variant="primary" busy={act.busy === 'pulse'}>
                 {act.busy === 'pulse' ? c.common.saving : c.common.save}

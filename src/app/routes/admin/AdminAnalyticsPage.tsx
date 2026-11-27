@@ -13,6 +13,7 @@ export interface AnalyticsData {
   range: Range;
   series: { decisions: Row[]; payments: Row[]; pulse: Row[]; shield: Row[] };
   totals: Record<string, number>;
+  valueByCurrency: Array<{ currency: string; sessions: number; allowed: number; held: number; denied: number }>;
   breakdowns: {
     byBrand: Array<{ key: string; count: number; denied: number }>;
     byIssuer: Array<{ key: string; count: number; denied: number }>;
@@ -62,7 +63,21 @@ export default function AdminAnalyticsPage() {
   const { data, error, loading, reload } = usePoll<AnalyticsData>(tp(`/analytics?range=${range}`), 10000);
   const fx = useBucketFormat(range);
   const series = useSeries();
-  const money = (c: number) => fmtMoney(c, 'USD', locale);
+  // Values are summed per currency; the busiest currency is shown, others listed beneath.
+  const value = (k: 'allowed' | 'held' | 'denied') => {
+    const v = data?.valueByCurrency ?? [];
+    if (!v.length) return fmtMoney(0, 'USD', locale);
+    return (
+      <span className="block">
+        {fmtMoney(v[0][k], v[0].currency, locale)}
+        {v.slice(1).map((o) => (
+          <span key={o.currency} className="block text-xs font-normal text-[var(--ng-admin-text-muted)]">
+            + {fmtMoney(o[k], o.currency, locale)}
+          </span>
+        ))}
+      </span>
+    );
+  };
 
   useDocumentMeta({ title: `${a.title} | NoosGuard Console`, description: a.subtitle, canonicalPath: ROUTES.adminAnalytics });
 
@@ -95,9 +110,9 @@ export default function AdminAnalyticsPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Stat label={a.totals.sessions} value={tt.sessions} />
-            <Stat label={a.totals.allowed} value={money(tt.allowedCents)} tone="ok" />
-            <Stat label={a.totals.held} value={money(tt.heldCents)} tone="warn" />
-            <Stat label={a.totals.denied} value={money(tt.deniedCents)} tone="bad" />
+            <Stat label={a.totals.allowed} value={value('allowed')} tone="ok" />
+            <Stat label={a.totals.held} value={value('held')} tone="warn" />
+            <Stat label={a.totals.denied} value={value('denied')} tone="bad" />
             <Stat label={a.totals.approvalRate} value={approvalRate} />
             <Stat label={a.totals.blocks} value={tt.pulseBlocks} tone={tt.pulseBlocks ? 'bad' : 'neutral'} />
             <Stat label={a.totals.customers} value={tt.customers} tone="info" />
