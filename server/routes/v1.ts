@@ -228,6 +228,86 @@ export function v1Routes(db: Db) {
     );
   });
 
+  /* ------------------------------------------- risk overview (merchant) */
+
+  /** Everything a merchant's own admin needs for a risk panel, in one call. */
+  app.get('/risk/overview', async (c) => {
+    const tenant = c.get('tenant');
+    const p = [tenant.id, tenant.livemode];
+    const [totals] = await db.query<Record<string, string>>(
+      `SELECT COUNT(*) AS sessions,
+         COUNT(*) FILTER (WHERE verdict='ALLOW') AS allow, COUNT(*) FILTER (WHERE verdict='HOLD') AS hold,
+         COUNT(*) FILTER (WHERE verdict='DENY') AS deny,
+         COUNT(*) FILTER (WHERE review_status='PENDING') AS pending_review,
+         COALESCE(SUM(amount_cents) FILTER (WHERE verdict='ALLOW'), 0) AS allowed_cents,
+         COALESCE(SUM(amount_cents) FILTER (WHERE verdict IN ('HOLD','DENY')), 0) AS stopped_cents
+       FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours'`,
+      p,
+    );
+    const series = await db.query(
+      `SELECT date_trunc('hour', created_at) AS bucket,
+         COUNT(*) FILTER (WHERE verdict='ALLOW')::int AS allow, COUNT(*) FILTER (WHERE verdict='HOLD')::int AS hold,
+         COUNT(*) FILTER (WHERE verdict='DENY')::int AS deny
+       FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours'
+       GROUP BY 1 ORDER BY 1`,
+      p,
+    );
+    const sessionCols = `s.id, s.order_ref, s.payment_ref, s.amount_cents, s.currency, s.customer_ref, s.verdict, s.reasons,
+       s.review_status, s.approval_method, s.card_bin, s.card_last4, s.card_brand, s.card_issuer, s.created_at, s.decided_at,
+       (f.scores->'champion'->>'p')::float AS risk`;
+    const reviewQueue = await db.query(
+      `SELECT ${sessionCols} FROM tx_sessions s LEFT JOIN tx_features f ON f.session_id=s.id
+       WHERE s.tenant_id=$1 AND s.livemode=$2 AND s.review_status='PENDING' ORDER BY s.decided_at DESC NULLS LAST LIMIT 50`,
+      p,
+    );
+    const recent = await db.query(
+      `SELECT ${sessionCols} FROM tx_sessions s LEFT JOIN tx_features f ON f.session_id=s.id
+       WHERE s.tenant_id=$1 AND s.livemode=$2 AND s.verdict IS NOT NULL ORDER BY s.created_at DESC LIMIT 30`,
+      p,
+    );
+    const [protections] = await db.query<Record<string, string>>(
+      `SELECT
+         (SELECT COUNT(*) FROM pulse_attempts WHERE tenant_id=$1 AND livemode=$2 AND verdict='BLOCK' AND created_at > NOW() - interval '24 hours') AS pulse_blocks,
+         (SELECT COUNT(*) FROM shield_alerts WHERE tenant_id=$1 AND livemode=$2 AND acknowledged_at IS NULL) AS open_alerts,
+         (SELECT COUNT(*) FROM cards WHERE tenant_id=$1 AND livemode=$2 AND status='BLOCKED') AS blocked_cards,
+         (SELECT COUNT(*) FROM blocked_devices WHERE tenant_id=$1 AND livemode=$2 AND (expires_at IS NULL OR expires_at > NOW())) AS blocked_devices,
+         (SELECT COUNT(*) FROM ai_playbook_runs WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours') AS playbook_runs,
+         (SELECT COUNT(*) FROM noosid_links WHERE tenant_id=$1 AND livemode=$2 AND status='ACTIVE') AS noosid_customers`,
+      p,
+    );
+    const alerts = await db.query(
+      `SELECT id, page, kind, severity, detail, created_at FROM shield_alerts WHERE tenant_id=$1 AND livemode=$2 AND acknowledged_at IS NULL
+       ORDER BY created_at DESC LIMIT 8`,
+      p,
+    );
+    const [model] = await db.query(
+      `SELECT version, promoted_at, (metrics->'validation'->>'auc')::float AS auc FROM ai_models
+       WHERE tenant_id=$1 AND livemode=$2 AND status='CHAMPION'`,
+      p,
+    );
+    const policies = await activePolicies(db, tenant.id, tenant.livemode);
+    const labRuns = tenant.livemode
+      ? []
+      : await db.query(
+          `SELECT id, scenario, status, stats - 'byLayer' AS stats, started_at, finished_at FROM lab_runs WHERE tenant_id=$1
+           ORDER BY started_at DESC LIMIT 6`,
+          [tenant.id],
+        );
+    return c.json({
+      livemode: tenant.livemode,
+      generatedAt: new Date().toISOString(),
+      totals: Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Number(v)])),
+      protections: Object.fromEntries(Object.entries(protections).map(([k, v]) => [k, Number(v)])),
+      series,
+      reviewQueue,
+      recent,
+      alerts,
+      model: model ?? null,
+      policies,
+      labRuns,
+    });
+  });
+
   app.get('/policy', async (c) => {
     const tenant = c.get('tenant');
     const policies = await activePolicies(db, tenant.id, tenant.livemode);

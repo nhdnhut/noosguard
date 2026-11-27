@@ -168,3 +168,19 @@ describe('NoosAI training loop', () => {
     expect(after.data.models.some((m: { status: string }) => m.status === 'CHAMPION')).toBe(false);
   });
 });
+
+describe('merchant risk overview (/v1/risk/overview)', () => {
+  it('gives a merchant admin its queue, protections, model and Lab runs', async () => {
+    const res = await app.request('/v1/risk/overview', { headers: { authorization: 'Bearer ngk_sbx_amazoo_local_development_only_key' } });
+    expect(res.status).toBe(200);
+    const o = await res.json();
+    expect(o.livemode).toBe(false);
+    expect(o.totals.sessions).toBeGreaterThan(50);
+    expect(o.reviewQueue.length).toBeGreaterThan(0);
+    expect(o.protections.pulse_blocks).toBeGreaterThan(0);
+    expect(o.labRuns.length).toBeGreaterThan(0);
+    const live = await (await app.request('/v1/risk/overview', { headers: { authorization: 'Bearer ngk_live_amazoo_local_development_only_key' } })).json();
+    expect(live.livemode).toBe(true);
+    expect(live.labRuns).toEqual([]);
+  });
+});
