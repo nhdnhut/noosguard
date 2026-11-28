@@ -81,6 +81,11 @@ export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+          {area === 'dash' && (
+            <Link to={`${ROUTES.adminForgot}${email.includes('@') ? `?email=${encodeURIComponent(email.trim())}` : ''}`} className="-mt-2 block text-right text-xs font-semibold text-[var(--ng-accent-text)] hover:underline">
+              {t.console.signup.forgot}
+            </Link>
+          )}
           <ErrorNote error={error} />
           <Btn type="submit" variant="primary" busy={busy} className="w-full">
             <SignIn size={15} aria-hidden="true" />

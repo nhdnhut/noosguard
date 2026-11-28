@@ -28,7 +28,7 @@ beforeAll(async () => {
     body: JSON.stringify({ email: 'admin@noosguard.local', password: 'NoosGuard!2026-demo' }),
   });
   const cookie = res.headers.get('set-cookie')!.split(';')[0];
-  staff = (p, body) =>
+  staff = async (p, body) =>
     app.request(`/api${p}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: { cookie, 'content-type': 'application/json', 'x-noosguard-console': '1' },

@@ -1,5 +1,5 @@
-import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
-import { ArrowClockwise, Copy, Check } from '@phosphor-icons/react';
+import { useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { ArrowClockwise, Copy, Check, Eye, EyeSlash } from '@phosphor-icons/react';
 import { useI18n } from '../i18n/I18nProvider';
 
 /* Console primitives on the existing admin tokens (--ng-admin-*). Operate-mode
@@ -149,15 +149,101 @@ export function Btn({
   );
 }
 
-export function Field({ label, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+export function Field({
+  label,
+  error,
+  hint,
+  trailing,
+  ...rest
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string | null; hint?: ReactNode; trailing?: ReactNode }) {
+  const auto = useId();
+  const id = rest.id ?? auto;
+  const describedBy = [error ? `${id}-err` : '', hint ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined;
   return (
-    <label className="block min-w-0 text-xs font-medium text-[var(--ng-admin-text-secondary)]">
-      <span>{label}</span>
-      <input
-        {...rest}
-        className="mt-1 h-9 w-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-3 text-sm text-[var(--ng-admin-text)] outline-none hover:border-[var(--ng-admin-text-muted)] focus-visible:border-[var(--ng-accent)] focus-visible:ring-1 focus-visible:ring-[var(--ng-accent)]"
-      />
-    </label>
+    <div className="min-w-0">
+      <label htmlFor={id} className="block text-xs font-medium text-[var(--ng-admin-text-secondary)]">
+        {label}
+      </label>
+      <div className="relative mt-1">
+        <input
+          {...rest}
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={`h-9 w-full border bg-[var(--ng-admin-card)] px-3 text-sm text-[var(--ng-admin-text)] outline-none hover:border-[var(--ng-admin-text-muted)] focus-visible:border-[var(--ng-accent)] focus-visible:ring-1 focus-visible:ring-[var(--ng-accent)] ${
+            error ? 'border-[var(--ng-deny)]' : 'border-[var(--ng-admin-border)]'
+          } ${trailing ? 'pr-10' : ''}`}
+        />
+        {trailing && <div className="absolute inset-y-0 right-0 flex items-center">{trailing}</div>}
+      </div>
+      {error && (
+        <p id={`${id}-err`} className="mt-1 text-[11.5px] font-medium text-[var(--ng-deny)]">
+          {error}
+        </p>
+      )}
+      {hint && (
+        <div id={`${id}-hint`} className="mt-1 text-[11.5px] text-[var(--ng-admin-text-muted)]">
+          {hint}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 0 weak · 1 fair · 2 strong — length and character variety, nothing clever. */
+export function passwordStrength(pw: string): 0 | 1 | 2 {
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length;
+  if (pw.length >= 14 && kinds >= 3) return 2;
+  if (pw.length >= 10 && kinds >= 2) return 1;
+  return 0;
+}
+
+export function PasswordField({
+  showLabel,
+  hideLabel,
+  strengthLabels,
+  ...rest
+}: Omit<Parameters<typeof Field>[0], 'type' | 'trailing'> & {
+  showLabel: string;
+  hideLabel: string;
+  strengthLabels?: { weak: string; fair: string; strong: string };
+}) {
+  const [shown, setShown] = useState(false);
+  const value = String(rest.value ?? '');
+  const level = passwordStrength(value);
+  const meter =
+    strengthLabels && value ? (
+      <span className="flex items-center gap-2" aria-live="polite">
+        <span className="flex gap-0.5" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className={`h-1 w-6 ${i <= level ? (level === 0 ? 'bg-[var(--ng-deny)]' : level === 1 ? 'bg-[var(--ng-review)]' : 'bg-[var(--ng-allow)]') : 'bg-[var(--ng-admin-border)]'}`}
+            />
+          ))}
+        </span>
+        {[strengthLabels.weak, strengthLabels.fair, strengthLabels.strong][level]}
+      </span>
+    ) : (
+      rest.hint
+    );
+  return (
+    <Field
+      {...rest}
+      type={shown ? 'text' : 'password'}
+      hint={meter}
+      trailing={
+        <button
+          type="button"
+          onClick={() => setShown(!shown)}
+          aria-label={shown ? hideLabel : showLabel}
+          aria-pressed={shown}
+          className="grid h-9 w-9 place-items-center text-[var(--ng-admin-text-muted)] hover:text-[var(--ng-admin-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ng-accent)]"
+        >
+          {shown ? <EyeSlash size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+        </button>
+      }
+    />
   );
 }
 

@@ -187,7 +187,9 @@ export const platformEn = {
     subtitle: 'Choose a password of at least 10 characters.',
     password: 'New password',
     submit: 'Save and sign in',
-    missing: 'This link is incomplete. Ask NoosGuard support for a new one.',
+    missing: 'This link is incomplete. Request a new one.',
+    invalid: 'This link is invalid, used or expired.',
+    requestNew: 'Request a new link',
   },
 };
 

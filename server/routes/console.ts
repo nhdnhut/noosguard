@@ -9,10 +9,12 @@ import { publish } from '../lib/bus';
 import { hashPassword, randomToken, sha256Hex, uuid, verifyPassword } from '../lib/crypto';
 import { validateWebhookUrl } from '../lib/egress';
 import { clientIp, limiter } from '../lib/clientIp';
-import { badRequest, conflict, forbidden, notFound, parse, readJson, unauthorized } from '../lib/http';
+import { ApiError, badRequest, forbidden, notFound, parse, readJson, unauthorized } from '../lib/http';
 import { evaluateWindow } from '../../src/modules/ai/windowModel';
 import { createManualProposal, decideProposal, loadProposal, submitProposal, windowCounts } from '../services/ai';
 import { audit } from '../services/audit';
+import { dashUrl, mailConfigured, sendMail } from '../services/mail';
+import { issueReset } from '../services/passwords';
 import { DEFAULT_PULSE } from '../services/pulse';
 import { createTenant, issueApiKey, rotateWebhookSecret } from '../services/tenants';
 import { merchantDecision, publicSession } from '../services/trust';
@@ -38,6 +40,20 @@ const loginByAccountIp = limiter(5, 5 * 60_000);
 const loginByIp = limiter(30, 15 * 60_000);
 const createBusinessByUser = limiter(10, 24 * 3600_000);
 const signupsByIp = new Map<string, { n: number; until: number }>();
+const forgotByIp = new Map<string, { n: number; until: number }>();
+
+/** "shop.vn" or "https://shop.vn/path" → "https://shop.vn"; null if it is not a public host name. */
+export function normalizeWebsite(input: string): string | null {
+  const v = input.trim();
+  if (!v) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname) || u.username || u.password) return null;
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return null;
+  }
+}
 
 const MEMBER_ROLES = ['OWNER', 'ADMIN', 'ANALYST', 'APPROVER', 'VIEWER'] as const;
 
@@ -143,6 +159,7 @@ export function consoleRoutes(db: Db) {
     if (lim && lim.n >= 5 && lim.until > Date.now()) {
       return c.json({ error: { code: 'rate_limited', message: 'Too many sign-ups from this network. Try again later.' } }, 429);
     }
+    const raw = (await readJson(c)) as Record<string, unknown>;
     const body = parse(
       z.object({
         // Individual sellers need no company name: their shop is named after them.
@@ -154,13 +171,15 @@ export function consoleRoutes(db: Db) {
         website: z.string().trim().max(200).optional(),
         industry: z.string().trim().max(80).optional(),
       }),
-      await readJson(c),
+      raw,
     );
     const company = body.company && body.company.length >= 2 ? body.company : body.accountType === 'INDIVIDUAL' ? `${body.name} (shop)` : '';
-    if (!company) throw badRequest('Enter your business name.');
+    if (!company) throw new ApiError(400, 'company_required', 'Enter your business name.');
+    const website = body.website ? normalizeWebsite(body.website) : null;
+    if (body.website && !website) throw new ApiError(400, 'website_invalid', 'Enter a website like shop.example.vn, or leave it empty.');
     const email = body.email.toLowerCase();
     const [exists] = await db.query(`SELECT 1 FROM users WHERE email=$1`, [email]);
-    if (exists) throw conflict('An account with this email already exists. Sign in instead.');
+    if (exists) throw new ApiError(409, 'email_taken', 'An account with this email already exists. Sign in instead.');
 
     const userId = uuid();
     const tenantId = await db.tx(async (q) => {
@@ -177,18 +196,50 @@ export function consoleRoutes(db: Db) {
       await q.query(
         `UPDATE tenants SET status='ONBOARDING', website=$2, industry=$3, publishable_key_live=$4, account_type=$5,
            onboarding='{"profile": true}'::jsonb WHERE id=$1`,
-        [id, body.website ?? null, body.industry ?? null, `ngp_live_${randomToken(16)}`, body.accountType],
+        [id, website, body.industry ?? null, `ngp_live_${randomToken(16)}`, body.accountType],
       );
       await q.query(`INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1,$2,'OWNER')`, [id, userId]);
       await audit(q, { id: userId, label: email }, 'account.signup', { tenantId: id, target: company, detail: { accountType: body.accountType } });
       return id;
     });
     signupsByIp.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 60 * 60_000 });
+    void sendMail({
+      to: email,
+      subject: `Welcome to NoosGuard, ${body.name}`,
+      text: `Your NoosGuard account for ${company} is ready in test mode.\n\nSign in: ${dashUrl('/admin/login')}\n\nIf you did not create this account, reply to this email.`,
+    });
     await startSession(db, c, userId);
     return c.json({ ...(await mePayload(db, { id: userId, email, name: body.name, role: 'MERCHANT' })), tenantId }, 201);
   });
 
   /** Completes a one-time password link issued by NoosGuard staff. */
+  /** Self-serve password reset. Same answer whether or not the email has an
+      account; `mail: false` only says this deployment cannot send email. */
+  app.post('/auth/forgot', async (c) => {
+    const ip = clientIp(c);
+    const lim = forgotByIp.get(ip);
+    if (lim && lim.n >= 5 && lim.until > Date.now()) {
+      return c.json({ error: { code: 'rate_limited', message: 'Too many requests. Try again later.' } }, 429);
+    }
+    forgotByIp.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 60 * 60_000 });
+    const body = parse(z.object({ email: z.string().trim().email().max(200) }), await readJson(c));
+    if (!mailConfigured()) return c.json({ mail: false });
+    const [u] = await db.query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE email=$1 AND NOT disabled`, [body.email.toLowerCase()]);
+    if (u) {
+      const [recent] = await db.query(`SELECT 1 FROM password_resets WHERE user_id=$1 AND created_at > NOW() - interval '2 minutes'`, [u.id]);
+      if (!recent) {
+        const reset = await issueReset(db, u.id, u.id);
+        await audit(db, { id: u.id, label: body.email }, 'console.password_reset_requested');
+        void sendMail({
+          to: body.email,
+          subject: 'Reset your NoosGuard password',
+          text: `Hi ${u.name},\n\nOpen this link within 24 hours to choose a new password:\n${dashUrl(reset.resetPath)}\n\nIf you did not ask for this, ignore this email; your password stays the same.`,
+        });
+      }
+    }
+    return c.json({ mail: true });
+  });
+
   app.post('/auth/reset', async (c) => {
     const body = parse(z.object({ token: z.string().min(10).max(200), password: z.string().min(10).max(200) }), await readJson(c));
     const userId = await db.tx(async (q) => {
@@ -196,7 +247,7 @@ export function consoleRoutes(db: Db) {
         `UPDATE password_resets SET used_at=NOW() WHERE token_hash=$1 AND used_at IS NULL AND expires_at > NOW() RETURNING user_id`,
         [sha256Hex(body.token)],
       );
-      if (!r) throw badRequest('This link is invalid, used or expired. Ask NoosGuard support for a new one.');
+      if (!r) throw new ApiError(400, 'reset_invalid', 'This link is invalid, used or expired. Request a new one.');
       await q.query(`UPDATE users SET password_hash=$2 WHERE id=$1`, [r.user_id, hashPassword(body.password)]);
       await q.query(`DELETE FROM console_sessions WHERE user_id=$1`, [r.user_id]);
       await audit(q, { id: r.user_id, label: 'password reset link' }, 'console.password_reset');

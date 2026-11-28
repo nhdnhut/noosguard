@@ -2,11 +2,12 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '../db';
 import { type ConsoleUser, isPlatform } from '../lib/access';
-import { hashPassword, randomToken, sha256Hex, uuid } from '../lib/crypto';
+import { hashPassword, randomToken, uuid } from '../lib/crypto';
 import { badRequest, conflict, forbidden, notFound, parse, readJson } from '../lib/http';
 import fs from 'node:fs';
 import { audit } from '../services/audit';
 import { statusReport } from '../services/monitor';
+import { issueReset } from '../services/passwords';
 import { artifactFile, queueRun, runnerConfigured } from './testruns';
 import { sessionDetail } from '../services/insight';
 import { explain } from '../services/copilot';
@@ -553,11 +554,3 @@ export function platformRoutes(db: Db) {
   return app;
 }
 
-async function issueReset(db: Db, userId: string, createdBy: string) {
-  const token = randomToken(24);
-  await db.query(
-    `INSERT INTO password_resets (token_hash, user_id, created_by, expires_at) VALUES ($1,$2,$3, NOW() + interval '24 hours')`,
-    [sha256Hex(token), userId, createdBy],
-  );
-  return { resetToken: token, resetPath: `/reset-password?token=${encodeURIComponent(token)}`, expiresInHours: 24 };
-}

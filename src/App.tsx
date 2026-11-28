@@ -43,6 +43,7 @@ const AdminCardsPage = lazy(() => import('./app/routes/admin/AdminCardsPage'));
 const AdminConnectionsPage = lazy(() => import('./app/routes/admin/AdminConnectionsPage'));
 const AdminMembersPage = lazy(() => import('./app/routes/admin/AdminMembersPage'));
 const AdminSessionPage = lazy(() => import('./app/routes/admin/AdminSessionPage'));
+const ForgotPasswordPage = lazy(() => import('./app/routes/admin/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./app/routes/admin/ResetPasswordPage'));
 const OpsLayout = lazy(() => import('./app/layouts/OpsLayout').then((m) => ({ default: m.OpsLayout })));
 const OpsOverviewPage = lazy(() => import('./app/routes/ops/OpsOverviewPage'));
@@ -267,6 +268,7 @@ export function AppRoutes() {
             <Route path="status" element={<OpsLayout><OpsStatusPage /></OpsLayout>} />
           </Route>
           <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
+          <Route path={ROUTES.adminForgot} element={<ForgotPasswordPage />} />
 
           <Route
             path="*"

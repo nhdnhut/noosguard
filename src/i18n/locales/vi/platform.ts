@@ -189,6 +189,8 @@ export const platformVi: PlatformMessages = {
     subtitle: 'Chọn mật khẩu từ 10 ký tự trở lên.',
     password: 'Mật khẩu mới',
     submit: 'Lưu và đăng nhập',
-    missing: 'Link không đầy đủ. Hãy xin NoosGuard một link mới.',
+    missing: 'Link không đầy đủ. Hãy yêu cầu một link mới.',
+    invalid: 'Link không hợp lệ, đã dùng hoặc đã hết hạn.',
+    requestNew: 'Yêu cầu link mới',
   },
 };

@@ -35,6 +35,7 @@ export const ROUTES = {
   adminSettings: '/admin/settings',
   adminLogin: '/admin/login',
   adminSignup: '/admin/signup',
+  adminForgot: '/admin/forgot-password',
   adminOnboarding: '/admin/onboarding',
   adminAnalytics: '/admin/analytics',
   adminEvents: '/admin/events',
