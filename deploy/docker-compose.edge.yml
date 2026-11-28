@@ -1,0 +1,25 @@
+# Overlay: public access through Cloudflare Workers (*.workers.dev) in front of
+# two Cloudflare Quick Tunnels. No ports are opened on this machine.
+#   docker compose -f docker-compose.prod.yml -f docker-compose.edge.yml --env-file .env up -d --build
+#   ./edge/deploy-workers.sh      (after every tunnel restart: points the Workers at the new tunnel URLs)
+services:
+  caddy:
+    ports: !reset []
+    environment:
+      NG_EDGE_SECRET: ${NG_EDGE_SECRET:?set NG_EDGE_SECRET}
+    volumes:
+      - ./Caddyfile.edge:/etc/caddy/Caddyfile:ro
+  tunnel-guard:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    depends_on: [caddy]
+    command: ['tunnel', '--no-autoupdate', '--url', 'http://caddy:80', '--http-host-header', '${NG_DOMAIN}']
+    logging: &cflog
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+  tunnel-shop:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    depends_on: [caddy]
+    command: ['tunnel', '--no-autoupdate', '--url', 'http://caddy:80', '--http-host-header', '${SHOP_DOMAIN}']
+    logging: *cflog

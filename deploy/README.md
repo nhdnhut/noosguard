@@ -83,6 +83,29 @@ sudo cp local-root.crt /usr/local/share/ca-certificates/noosguard-local.crt && s
 Every later `docker compose` command needs both `-f` files. Passkeys work on this machine only
 (`guard.localhost` is the WebAuthn RP ID); phones need the VPS deployment with a real domain.
 
+### 1c. Public, free, from this machine: Cloudflare Workers + Quick Tunnels
+
+No domain and no open ports. Two Workers on `<account>.workers.dev` are the permanent public
+addresses; each forwards to a Cloudflare Quick Tunnel that reaches Caddy on the internal network.
+
+```
+browser ─https─> noosguard.<account>.workers.dev (Worker) ─> *.trycloudflare.com ─> caddy ─> noosguard
+browser ─https─> amazoo.<account>.workers.dev    (Worker) ─> *.trycloudflare.com ─> caddy ─> amazoo
+```
+
+- The Worker adds `x-ng-edge-secret` (= `NG_EDGE_SECRET`) and the visitor IP; Caddy refuses any request
+  without the secret, so the tunnel URL alone grants nothing and the IP cannot be forged.
+- Once: `npx wrangler login` (browser), then set `NG_DOMAIN=noosguard.<account>.workers.dev`,
+  `SHOP_DOMAIN=amazoo.<account>.workers.dev` and `NG_EDGE_SECRET=$(openssl rand -hex 32)` in `.env`.
+- Start: `docker compose -f docker-compose.prod.yml -f docker-compose.edge.yml --env-file .env up -d --build`
+  then `./edge/deploy-workers.sh`.
+- **After every restart of the tunnel containers (e.g. a reboot) run `./edge/deploy-workers.sh` again**:
+  Quick Tunnel URLs change; the public workers.dev addresses do not.
+- Limits: Quick Tunnels have no uptime guarantee and do not carry Server-Sent Events (the console falls
+  back to polling); Workers Free allows 100,000 requests/day; the site is down while this machine sleeps.
+- Moving an existing database to new hostnames: update `tenants.allowed_origins`, `tenants.website` and
+  `sites.domain` for Amazoo (the seed runs only once).
+
 ## 2. Update
 
 Commit in both repos, then run the same command without `--demo-data`:
