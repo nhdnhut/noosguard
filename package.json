@@ -13,11 +13,13 @@
     "test:watch": "vitest",
     "dev:server": "NG_SERVE_SPA=false tsx watch server/index.ts",
     "start": "tsx server/index.ts",
-    "test:server": "vitest run --root server",
+    "test:server": "npm --prefix sdk/node run -s build && vitest run --root server",
     "demo:traffic": "tsx scripts/demo-traffic.ts",
-    "demo": "bash scripts/demo.sh"
+    "demo": "bash scripts/demo.sh",
+    "test:sdk": "npm --prefix sdk/node run -s build && npm --prefix sdk/node test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@electric-sql/pglite": "^0.6.0",
     "@hono/node-server": "^2.1.11",
     "@phosphor-icons/react": "^2.1.10",
@@ -25,12 +27,14 @@
     "@simplewebauthn/server": "^13.2.2",
     "framer-motion": "^12.43.0",
     "hono": "^4.13.23",
+    "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0",
     "tsx": "^4.23.15",
+    "web-push": "^4.0.0",
     "zod": "^3.24.4"
   },
   "devDependencies": {
@@ -39,10 +43,12 @@
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.1",
     "@types/node": "^20.17.30",
+    "@types/nodemailer": "^6.4.17",
     "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
+    "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^4.7.0",
     "jsdom": "^25.0.1",
     "tailwindcss": "^4.1.8",

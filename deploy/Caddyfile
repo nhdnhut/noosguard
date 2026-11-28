@@ -1,7 +1,6 @@
 # Automatic HTTPS for both hostnames (DNS A/AAAA records must point here).
-{
-	email {$ACME_EMAIL}
-}
+# No ACME account email: Let's Encrypt does not require one (and no longer
+# sends expiry mail); an empty `email` directive would fail to parse.
 
 (security_headers) {
 	header {

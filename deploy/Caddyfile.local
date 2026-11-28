@@ -1,0 +1,30 @@
+# Local single-machine deployment: guard.localhost / shop.localhost.
+# Let's Encrypt cannot reach a machine behind NAT, so Caddy signs certificates
+# with its own local CA (trust deploy/local-root.crt once; see local-up.sh).
+{
+	local_certs
+	skip_install_trust
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	encode zstd gzip
+}
+
+{$NG_DOMAIN} {
+	import security_headers
+	reverse_proxy noosguard:8787 {
+		flush_interval -1
+	}
+}
+
+{$SHOP_DOMAIN} {
+	import security_headers
+	reverse_proxy amazoo:3000
+}

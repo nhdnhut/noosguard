@@ -108,7 +108,7 @@ export default function EcosystemPage() {
 
         <div className="mt-10 flex flex-wrap gap-3">
           <Button to={ROUTES.contact}>{page.partnerInquiryCta}</Button>
-          <Button to={ROUTES.adminOrganizations} variant="outline">
+          <Button to={ROUTES.admin} variant="outline">
             {t.common.nav.adminConsole}
           </Button>
         </div>

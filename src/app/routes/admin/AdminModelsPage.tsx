@@ -190,7 +190,7 @@ function ModelDetail({ model }: { model: ModelRow }) {
           {fill(d.labCaution, { share: Math.round(((model.training.sources?.lab ?? 0) / model.training.examples) * 100) })}
         </Callout>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Stat label={d.auc} value={num(v.auc)} tone={v.auc && v.auc > 0.85 ? 'ok' : 'warn'} />
         <Stat label={d.logLoss} value={num(v.logLoss)} />
         <Stat label={d.brier} value={num(v.brier)} />
@@ -215,7 +215,7 @@ function ModelDetail({ model }: { model: ModelRow }) {
           {!shadow.data || shadow.data.sessions === 0 ? (
             <p className="text-xs text-[var(--ng-admin-text-muted)]">{d.shadowEmpty}</p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
               <Stat label={d.sessions} value={shadow.data.sessions} />
               <Stat label={d.agreement} value={pct(shadow.data.agreement)} tone="info" />
               <Stat label={d.shadowHolds} value={shadow.data.shadowHolds} tone="warn" />
@@ -410,6 +410,8 @@ export default function AdminModelsPage() {
         </Panel>
       </div>
 
+      {data.models.length > 1 && <ModelTrend models={data.models} />}
+
       <Panel title={ml.models.title}>
         <Table head={[...Object.values(ml.models.columns), t.console.common.actions]} empty={data.models.length === 0 ? ml.models.empty : false}>
           {data.models.map((m) => {
@@ -484,3 +486,63 @@ export default function AdminModelsPage() {
     </div>
   );
 }
+
+/** How each trained version scored on its own held-out (time-ordered) data. */
+function ModelTrend({ models }: { models: Array<{ id: string; version: string; status: string; trained_by?: string; metrics: { validation: { auc: number | null; atThreshold: Record<string, { recall: number | null }> } } }> }) {
+  const { t } = useI18n();
+  const tr = t.console.ml.trend;
+  const rows = [...models].reverse(); // oldest → newest
+  const W = 640;
+  const H = 180;
+  const pad = { l: 34, r: 12, t: 12, b: 26 };
+  const x = (i: number) => pad.l + (rows.length === 1 ? 0 : (i * (W - pad.l - pad.r)) / (rows.length - 1));
+  const y = (v: number) => pad.t + (1 - v) * (H - pad.t - pad.b);
+  const series = [
+    { key: 'auc', label: tr.auc, color: 'var(--viz-series-1)', get: (m: (typeof rows)[number]) => m.metrics.validation.auc },
+    { key: 'recall', label: tr.recall, color: 'var(--ng-ai)', get: (m: (typeof rows)[number]) => m.metrics.validation.atThreshold['0.80']?.recall ?? null },
+  ];
+  return (
+    <Panel title={tr.title}>
+      <ul className="mb-3 flex flex-wrap gap-4 text-[11px] text-[var(--ng-admin-text-secondary)]">
+        {series.map((s) => (
+          <li key={s.key} className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-4" style={{ background: s.color }} aria-hidden="true" />
+            {s.label}
+          </li>
+        ))}
+      </ul>
+      <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={tr.title}>
+        {[0, 0.5, 1].map((v) => (
+          <g key={v}>
+            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--viz-grid)" />
+            <text x={pad.l - 6} y={y(v)} textAnchor="end" dominantBaseline="middle" fontSize="10" fill="var(--ng-admin-text-muted)">
+              {v}
+            </text>
+          </g>
+        ))}
+        {series.map((s) => {
+          const pts = rows.map((m, i) => [x(i), s.get(m)] as const).filter((p): p is readonly [number, number] => p[1] !== null);
+          return (
+            <g key={s.key}>
+              <polyline fill="none" stroke={s.color} strokeWidth="2" points={pts.map(([px, v]) => `${px},${y(v)}`).join(' ')} />
+              {pts.map(([px, v], i) => (
+                <circle key={i} cx={px} cy={y(v)} r="4" fill={s.color} stroke="var(--ng-admin-card)" strokeWidth="2">
+                  <title>{`${s.label}: ${v.toFixed(3)}`}</title>
+                </circle>
+              ))}
+            </g>
+          );
+        })}
+        {rows.map((m, i) => (
+          <text key={m.id} x={x(i)} y={H - 8} textAnchor="middle" fontSize="10" fill="var(--ng-admin-text-muted)">
+            {m.version.split('-').pop()}
+            {m.trained_by === 'NoosAI auto-train' ? ' · auto' : ''}
+            {m.status === 'CHAMPION' ? ' ★' : ''}
+          </text>
+        ))}
+      </svg>
+      <p className="mt-2 text-[11px] text-[var(--ng-admin-text-muted)]">{tr.note}</p>
+    </Panel>
+  );
+}
+

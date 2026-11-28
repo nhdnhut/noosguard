@@ -225,3 +225,31 @@ describe('device-key bypass protections (security review E-08)', () => {
     expect(out.reasons[0]).toMatch(/^device:replaced/);
   });
 });
+
+describe('NoosID without an email', () => {
+  it('signs up with only a name and a passkey, and recovers with the handle and a code', async () => {
+    const phone = new SoftAuthenticator(ORIGIN);
+    const person = idClient();
+    const opt = await (await person.call('/register/options', { displayName: 'Bao Tran' })).json();
+    const res = await person.call('/register/verify', { challengeId: opt.challengeId, response: phone.register(opt.options), label: 'Bao’s phone' });
+    expect(res.status).toBe(201);
+    const { recoveryCodes, handle } = await res.json();
+    expect(handle).toMatch(/^nid-[a-z0-9]{8}$/);
+    const me = await (await person.call('/me')).json();
+    expect(me.user.email).toBeNull();
+    expect(me.user.handle).toBe(handle);
+    const lost = idClient();
+    expect((await lost.call('/recover', { email: handle, code: recoveryCodes[0] })).status).toBe(200);
+
+    // Web Push: a VAPID key is served; only real browser push services are accepted.
+    const key = await (await person.call('/push/key')).json();
+    expect(key.publicKey.length).toBeGreaterThan(60);
+    const keys = { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' };
+    expect((await person.call('/push/subscribe', { endpoint: 'https://169.254.169.254/latest/meta-data', keys })).status).toBe(400);
+    expect((await person.call('/push/subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/test-endpoint', keys })).status).toBe(201);
+    const [row] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM noosid_push_subscriptions`);
+    expect(Number(row.n)).toBe(1);
+    expect((await person.call('/push/unsubscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/test-endpoint' })).status).toBe(200);
+  });
+});
+

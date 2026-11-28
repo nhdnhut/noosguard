@@ -1,48 +1,96 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { CheckCircle, RocketLaunch } from '@phosphor-icons/react';
 import { BrandLogo } from '../../../components/common/BrandLogo';
 import { ConsoleApiError } from '../../../console/api';
 import { useConsole } from '../../../console/ConsoleAuth';
-import { Btn, ErrorNote, Field } from '../../../console/ui';
+import { Btn, Callout, Field, fill, PasswordField } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { usePreferences } from '../../../hooks/usePreferences';
 import { useI18n } from '../../../i18n/I18nProvider';
 
+type Kind = 'INDIVIDUAL' | 'BUSINESS';
+type Key = 'company' | 'name' | 'email' | 'password' | 'website';
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const HOST = /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/.*)?$/i;
+
 export default function AdminSignupPage() {
   const { t } = useI18n();
   const s = t.console.signup;
+  const e = s.errors;
   const { adminTheme } = usePreferences();
   const { user, ready, signup, tenant } = useConsole();
-  const [form, setForm] = useState({ company: '', name: '', email: '', password: '', website: '', industry: '' });
+  const [kind, setKind] = useState<Kind>('INDIVIDUAL');
+  const [form, setForm] = useState<Record<Key, string>>({ company: '', name: '', email: '', password: '', website: '' });
+  const [errors, setErrors] = useState<Partial<Record<Key, string>>>({});
+  const [failure, setFailure] = useState<{ text: string; taken?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   useDocumentMeta({ title: `${s.title} | NoosGuard`, description: s.subtitle, canonicalPath: ROUTES.adminSignup });
   if (ready && user) return <Navigate to={!tenant || tenant.status === 'ONBOARDING' ? ROUTES.adminOnboarding : ROUTES.admin} replace />;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const check = (f: Record<Key, string>, k: Kind) => {
+    const out: Partial<Record<Key, string>> = {};
+    if (k === 'BUSINESS' && f.company.trim().length < 2) out.company = e.company;
+    if (f.name.trim().length < 2) out.name = e.name;
+    if (!EMAIL.test(f.email.trim())) out.email = e.email;
+    if (f.password.length < 10) out.password = e.password;
+    if (f.website.trim() && !HOST.test(f.website.trim())) out.website = e.website;
+    return out;
+  };
+
+  const focusFirst = (keys: string[]) =>
+    requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>(keys.map((k) => `[name="${k}"]`).join(','))?.focus());
+
+  const submit = async (ev: FormEvent) => {
+    ev.preventDefault();
+    const found = check(form, kind);
+    setErrors(found);
+    setFailure(null);
+    if (Object.keys(found).length) {
+      focusFirst(Object.keys(found));
+      return;
+    }
     setBusy(true);
-    setError(null);
     try {
       await signup({
-        company: form.company.trim(),
+        accountType: kind,
+        company: form.company.trim() || undefined,
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
         website: form.website.trim() || undefined,
-        industry: form.industry.trim() || undefined,
       });
     } catch (err) {
-      setError(err instanceof ConsoleApiError ? err.message : String(err));
+      const code = err instanceof ConsoleApiError ? err.code : '';
+      if (code === 'email_taken') {
+        setErrors({ email: e.emailTaken });
+        setFailure({ text: e.emailTaken, taken: true });
+        focusFirst(['email']);
+      } else if (code === 'company_required') setErrors({ company: e.company });
+      else if (code === 'website_invalid') setErrors({ website: e.website });
+      else setFailure({ text: code === 'rate_limited' ? e.rateLimited : e.generic });
     } finally {
       setBusy(false);
     }
   };
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+  // Once a field has been flagged, re-check it as the user types.
+  const set = (k: Key) => (ev: React.ChangeEvent<HTMLInputElement>) => {
+    const next = { ...form, [k]: ev.target.value };
+    setForm(next);
+    if (errors[k]) setErrors({ ...errors, [k]: check(next, kind)[k] });
+  };
+
+  const siteLink = (path: string, label: string) => (
+    <a href={path} target="_blank" rel="noreferrer" className="font-semibold text-[var(--ng-accent-text)] hover:underline">
+      {label}
+    </a>
+  );
+  const [agreeA, agreeRest] = s.agree.split('{terms}');
+  const [agreeB, agreeC] = (agreeRest ?? '').split('{privacy}');
 
   return (
     <div data-admin-theme={adminTheme} className="ng-sheet min-h-screen px-4 py-10 text-[var(--ng-admin-text)]">
@@ -60,30 +108,122 @@ export default function AdminSignupPage() {
             ))}
           </ul>
         </div>
-        <form onSubmit={submit} className="cf-admin-panel grid gap-3.5 rounded-2xl p-6 sm:grid-cols-2" noValidate>
+        <form ref={formRef} onSubmit={submit} className="cf-admin-panel grid gap-3.5 p-6 sm:grid-cols-2" noValidate>
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-1.5 text-xs font-medium text-[var(--ng-admin-text-secondary)]">{s.kindLabel}</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(['INDIVIDUAL', 'BUSINESS'] as const).map((k) => (
+                <label
+                  key={k}
+                  className={`cursor-pointer border p-3 text-left transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--ng-accent)] ${
+                    kind === k ? 'border-[var(--ng-accent)] bg-[var(--ng-accent)]/10' : 'border-[var(--ng-admin-border)] hover:bg-[var(--ng-admin-hover)]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="kind"
+                    value={k}
+                    checked={kind === k}
+                    onChange={() => {
+                      setKind(k);
+                      setErrors({ ...errors, company: undefined });
+                    }}
+                    className="sr-only"
+                  />
+                  <span className="block text-sm font-semibold">{s.kinds[k].title}</span>
+                  <span className="mt-0.5 block text-[11px] text-[var(--ng-admin-text-muted)]">{s.kinds[k].hint}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="sm:col-span-2">
-            <Field label={s.company} required value={form.company} onChange={set('company')} autoComplete="organization" />
+            {kind === 'BUSINESS' ? (
+              <Field name="company" label={s.company} required value={form.company} onChange={set('company')} autoComplete="organization" error={errors.company} />
+            ) : (
+              <Field
+                name="company"
+                label={s.shopName}
+                value={form.company}
+                onChange={set('company')}
+                autoComplete="organization"
+                hint={fill(s.shopNameHint, { name: form.name.trim() || s.name })}
+              />
+            )}
           </div>
-          <Field label={s.name} required value={form.name} onChange={set('name')} autoComplete="name" />
-          <Field label={s.email} type="email" required value={form.email} onChange={set('email')} autoComplete="email" />
+          <Field name="name" label={s.name} required value={form.name} onChange={set('name')} autoComplete="name" error={errors.name} />
+          <Field
+            name="email"
+            label={kind === 'BUSINESS' ? s.email : s.emailIndividual}
+            type="email"
+            inputMode="email"
+            required
+            value={form.email}
+            onChange={set('email')}
+            autoComplete="email"
+            error={errors.email}
+          />
           <div className="sm:col-span-2">
-            <Field label={s.password} type="password" required minLength={12} value={form.password} onChange={set('password')} autoComplete="new-password" />
+            <PasswordField
+              name="password"
+              label={s.password}
+              required
+              minLength={10}
+              value={form.password}
+              onChange={set('password')}
+              autoComplete="new-password"
+              error={errors.password}
+              showLabel={s.showPassword}
+              hideLabel={s.hidePassword}
+              strengthLabels={s.strength}
+            />
           </div>
-          <Field label={s.website} value={form.website} onChange={set('website')} placeholder="shop.example.vn" />
-          <Field label={s.industry} value={form.industry} onChange={set('industry')} />
           <div className="sm:col-span-2">
-            <ErrorNote error={error} />
-            <Btn
-              type="submit"
-              variant="primary"
-              busy={busy}
-              className="mt-1 w-full"
-              disabled={form.company.trim().length < 2 || form.name.trim().length < 2 || !form.email.includes('@') || form.password.length < 12}
-            >
+            <Field
+              name="website"
+              label={s.website}
+              value={form.website}
+              onChange={set('website')}
+              placeholder="shop.example.vn"
+              inputMode="url"
+              autoComplete="url"
+              error={errors.website}
+              hint={s.websiteHint}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            {failure && (
+              <Callout tone="bad" live className="mb-3">
+                {failure.text}{' '}
+                {failure.taken && (
+                  <>
+                    <Link to={ROUTES.adminLogin} className="font-semibold underline">
+                      {s.signIn}
+                    </Link>
+                    {' · '}
+                    <Link to={`${ROUTES.adminForgot}?email=${encodeURIComponent(form.email.trim())}`} className="font-semibold underline">
+                      {s.forgot}
+                    </Link>
+                  </>
+                )}
+              </Callout>
+            )}
+            {Object.values(errors).some(Boolean) && !failure && (
+              <p className="sr-only" role="alert">
+                {e.fix}
+              </p>
+            )}
+            <Btn type="submit" variant="primary" busy={busy} className="mt-1 w-full">
               <RocketLaunch size={15} aria-hidden="true" />
               {busy ? s.submitting : s.submit}
             </Btn>
-            <p className="mt-3 text-center text-xs text-[var(--ng-admin-text-muted)]">
+            <p className="mt-3 text-center text-[11.5px] leading-relaxed text-[var(--ng-admin-text-muted)]">
+              {agreeA}
+              {siteLink(ROUTES.terms, s.terms)}
+              {agreeB}
+              {siteLink(ROUTES.privacy, s.privacy)}
+              {agreeC}
+            </p>
+            <p className="mt-2 text-center text-xs text-[var(--ng-admin-text-muted)]">
               {s.haveAccount}{' '}
               <Link to={ROUTES.adminLogin} className="font-semibold text-[var(--ng-accent-text)] hover:underline">
                 {s.signIn}

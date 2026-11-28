@@ -1,0 +1,53 @@
+# Behind Cloudflare Workers (*.workers.dev) → Quick Tunnel → here.
+# Only requests carrying the Worker's secret are served; the visitor IP comes
+# from the Worker (x-ng-client-ip), trusted only together with that secret.
+# Caddy publishes no ports in this mode.
+{
+	auto_https off
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	encode zstd gzip
+}
+
+http://{$NG_DOMAIN} {
+	import security_headers
+	@edge header X-Ng-Edge-Secret {$NG_EDGE_SECRET}
+	handle @edge {
+		reverse_proxy noosguard:8787 {
+			header_up X-Forwarded-For {http.request.header.X-Ng-Client-Ip}
+			header_up X-Forwarded-Proto https
+			header_up -X-Ng-Edge-Secret
+			flush_interval -1
+		}
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
+http://{$SHOP_DOMAIN} {
+	import security_headers
+	@edge header X-Ng-Edge-Secret {$NG_EDGE_SECRET}
+	handle @edge {
+		reverse_proxy amazoo:3000 {
+			header_up X-Forwarded-For {http.request.header.X-Ng-Client-Ip}
+			header_up X-Forwarded-Proto https
+			header_up -X-Ng-Edge-Secret
+		}
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
+:80 {
+	respond 404
+}

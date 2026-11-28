@@ -1,0 +1,6 @@
+# Overlay for running the production stack on this machine:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.local.yml --env-file .env up -d --build
+services:
+  caddy:
+    volumes:
+      - ./Caddyfile.local:/etc/caddy/Caddyfile:ro

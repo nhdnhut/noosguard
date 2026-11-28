@@ -1,5 +1,4 @@
 import { memo, useMemo } from 'react';
-import { usePreferences } from '../../hooks/usePreferences';
 import type { HomeMessages } from '../../types/i18n';
 import { useAsciiTime } from './AsciiAnimationEngine';
 
@@ -567,8 +566,6 @@ export const AsciiTrustNetwork = memo(function AsciiTrustNetwork({
   onSelect: (id: string) => void;
   locale: 'vi' | 'en';
 }) {
-  const { adminTheme } = usePreferences();
-  const isLight = adminTheme === 'light';
   const isMobile = useIsMobileAsciiViewport();
   const t = useAsciiTime(14, true);
 
@@ -604,16 +601,7 @@ export const AsciiTrustNetwork = memo(function AsciiTrustNetwork({
 
   return (
     <div className="ng-ascii-console relative overflow-hidden p-2.5 sm:p-4">
-      {/* Subtle Sky-Blue Glow Halo Behind the ASCII Earth */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[240px] w-[240px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl sm:h-[320px] sm:w-[320px]"
-        style={{
-          background: isLight
-            ? 'radial-gradient(circle, rgba(14, 165, 233, 0.2) 0%, rgba(186, 230, 253, 0.1) 55%, transparent 75%)'
-            : 'radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, rgba(14, 165, 233, 0.08) 55%, transparent 75%)',
-        }}
-      />
+
 
       <div className="ng-ascii-scroll relative z-10 min-w-0 max-w-full overflow-x-auto overflow-y-hidden py-0.5 select-none">
         <div className="relative mx-auto w-fit">

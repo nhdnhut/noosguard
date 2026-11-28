@@ -29,16 +29,16 @@ type ButtonAsAnchor = CommonProps &
 export type ButtonProps = ButtonAsButton | ButtonAsLink | ButtonAsAnchor;
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'cf-btn cf-btn-primary cf-btn-sweep',
-  white: 'cf-btn cf-btn-white cf-btn-sweep',
-  secondary: 'cf-btn cf-btn-secondary cf-btn-sweep',
-  outline: 'cf-btn cf-btn-outline cf-btn-sweep',
-  outlineLight: 'cf-btn cf-btn-outline-light cf-btn-sweep',
+  primary: 'cf-btn cf-btn-primary',
+  white: 'cf-btn cf-btn-white',
+  secondary: 'cf-btn cf-btn-secondary',
+  outline: 'cf-btn cf-btn-outline',
+  outlineLight: 'cf-btn cf-btn-outline-light',
   ghost: 'cf-btn cf-btn-ghost',
 };
 
 const BASE_CLASSES =
-  'inline-flex shrink-0 min-h-[44px] items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold leading-snug tracking-[-0.01em] select-none cursor-pointer [&_svg]:shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
+  'inline-flex shrink-0 min-h-[44px] items-center justify-center px-5 py-2.5 text-[13px] leading-snug select-none cursor-pointer [&_svg]:shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
 
 export function Button(props: ButtonProps) {
   const { variant = 'primary', className = '', children } = props;

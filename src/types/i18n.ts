@@ -61,6 +61,7 @@ export interface CommonMessages {
       adminConsole: string;
       privacy: string;
       terms: string;
+      status: string;
     };
     copyright: string;
     boundaryDisclaimer: string;
@@ -633,6 +634,8 @@ export interface AdminMessages {
 
 import type { ConsoleMessages } from '../i18n/locales/en/console';
 import type { NoosidMessages } from '../i18n/locales/en/noosid';
+import type { PlatformMessages } from '../i18n/locales/en/platform';
+import type { SiteMessages } from '../i18n/locales/en/site';
 
 export interface LocaleMessages {
   common: CommonMessages;
@@ -643,4 +646,6 @@ export interface LocaleMessages {
   admin: AdminMessages;
   console: ConsoleMessages;
   noosid: NoosidMessages;
+  platform: PlatformMessages;
+  site: SiteMessages;
 }

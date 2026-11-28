@@ -120,3 +120,11 @@ describe('security review regressions', () => {
     expect((await owner(`/tenants/${tenant}`, { webhookUrl: 'https://u:p@hooks.example.com/x' }, 'PATCH')).status).toBe(400);
   });
 });
+
+describe('request size limit', () => {
+  it('refuses bodies over 256 KB before parsing', async () => {
+    const big = JSON.stringify({ email: 'x@y.z', password: 'a'.repeat(300 * 1024) });
+    const res = await app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: big });
+    expect(res.status).toBe(413);
+  });
+});

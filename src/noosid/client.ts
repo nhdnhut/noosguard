@@ -35,7 +35,7 @@ export type CredentialKind = 'platform' | 'security_key' | 'hybrid' | 'virtual';
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'DENIED' | 'EXPIRED';
 
 export interface Profile {
-  user: { id: string; email: string; displayName: string; createdAt: string };
+  user: { id: string; email: string | null; handle: string; displayName: string; createdAt: string };
   credentials: Array<{
     id: string;
     label: string;
@@ -79,17 +79,56 @@ export interface Approval {
 
 export const passkeysSupported = () => typeof window !== 'undefined' && browserSupportsWebAuthn();
 
+/* Web Push (approval notifications). */
+export const pushSupported = () =>
+  typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+function b64ToBytes(b64: string) {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
+}
+
+async function swRegistration() {
+  return (await navigator.serviceWorker.getRegistration('/id/')) ?? navigator.serviceWorker.register('/id-sw.js', { scope: '/id/' });
+}
+
+export const push = {
+  async status(): Promise<'unsupported' | 'denied' | 'on' | 'off'> {
+    if (!pushSupported()) return 'unsupported';
+    if (Notification.permission === 'denied') return 'denied';
+    const reg = await navigator.serviceWorker.getRegistration('/id/');
+    return (await reg?.pushManager.getSubscription()) ? 'on' : 'off';
+  },
+  async enable() {
+    const reg = await swRegistration();
+    await navigator.serviceWorker.ready;
+    if ((await Notification.requestPermission()) !== 'granted') throw new Error('denied');
+    const { publicKey } = await call<{ publicKey: string }>('/push/key');
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+    const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+    await call('/push/subscribe', { endpoint: json.endpoint, keys: json.keys });
+  },
+  async disable() {
+    const reg = await navigator.serviceWorker.getRegistration('/id/');
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return;
+    await call('/push/unsubscribe', { endpoint: sub.endpoint }).catch(() => undefined);
+    await sub.unsubscribe();
+  },
+};
+
 export const noosid = {
   me: () => call<Profile>('/me'),
   logout: () => call('/logout', {}),
 
-  async register(input: { email: string; displayName: string; label?: string }) {
+  async register(input: { email?: string; displayName: string; label?: string }) {
     const { challengeId, options } = await call<{ challengeId: string; options: PublicKeyCredentialCreationOptionsJSON }>(
       '/register/options',
-      { email: input.email, displayName: input.displayName },
+      { email: input.email || undefined, displayName: input.displayName },
     );
     const response = await startRegistration({ optionsJSON: options });
-    return call<{ recoveryCodes: string[] }>('/register/verify', { challengeId, response, label: input.label || undefined });
+    return call<{ recoveryCodes: string[]; handle: string }>('/register/verify', { challengeId, response, label: input.label || undefined });
   },
 
   async login() {

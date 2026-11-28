@@ -65,10 +65,10 @@ export async function tenantContext(db: Db, c: Context, user: ConsoleUser, tenan
     tenantId ?? c.req.query('tenant') ?? (/\/tenants\/[^/]+/.test(c.req.path) ? c.req.param('id') : null) ?? null;
   const livemode = (c.req.query('mode') ?? 'test') === 'live';
 
-  let row: (Omit<Tenant, 'livemode'> & { webhook_url: string | null; member_role: MemberRole | null }) | undefined;
+  let row: (Omit<Tenant, 'livemode'> & { webhook_url: string | null; member_role: MemberRole | null; suspended: boolean }) | undefined;
   if (requested && /^[0-9a-f-]{36}$/i.test(requested)) {
     [row] = await db.query(
-      `SELECT t.id, t.slug, t.name, t.pulse_config, t.webhook_url, m.role AS member_role
+      `SELECT t.id, t.slug, t.name, t.pulse_config, t.webhook_url, m.role AS member_role, (t.suspended_at IS NOT NULL) AS suspended
        FROM tenants t LEFT JOIN tenant_members m ON m.tenant_id = t.id AND m.user_id = $2 WHERE t.id = $1`,
       [requested, user.id],
     );
@@ -76,8 +76,8 @@ export async function tenantContext(db: Db, c: Context, user: ConsoleUser, tenan
     // Default tenant: first membership, or the first tenant for platform staff.
     [row] = await db.query(
       isPlatform(user)
-        ? `SELECT t.id, t.slug, t.name, t.pulse_config, t.webhook_url, NULL AS member_role FROM tenants t ORDER BY t.created_at LIMIT 1`
-        : `SELECT t.id, t.slug, t.name, t.pulse_config, t.webhook_url, m.role AS member_role
+        ? `SELECT t.id, t.slug, t.name, t.pulse_config, t.webhook_url, NULL AS member_role, (t.suspended_at IS NOT NULL) AS suspended FROM tenants t ORDER BY t.created_at LIMIT 1`
+        : `SELECT t.id, t.slug, t.name, t.pulse_config, t.webhook_url, m.role AS member_role, (t.suspended_at IS NOT NULL) AS suspended
            FROM tenant_members m JOIN tenants t ON t.id = m.tenant_id WHERE m.user_id = $1 ORDER BY m.created_at LIMIT 1`,
       isPlatform(user) ? [] : [user.id],
     );
@@ -89,6 +89,9 @@ export async function tenantContext(db: Db, c: Context, user: ConsoleUser, tenan
     ...(row.member_role ? MEMBER_ACTIONS[row.member_role] : []),
     ...(isPlatform(user) ? PLATFORM_ACTIONS[user.role as PlatformRole] : []),
   ]);
+  // A suspended business stays readable to its members, but nothing changes
+  // until NoosGuard reactivates it (platform staff keep their actions).
+  if (row.suspended && !isPlatform(user)) for (const a of [...actions]) if (a !== 'read' && a !== 'audit') actions.delete(a);
   const can = (a: Action) => actions.has(a);
   return {
     user,
@@ -97,6 +100,7 @@ export async function tenantContext(db: Db, c: Context, user: ConsoleUser, tenan
     livemode,
     can,
     require: (a) => {
+      if (!can(a) && row!.suspended) throw forbidden('This business is suspended by NoosGuard. Contact support to reactivate it.');
       if (!can(a)) throw forbidden(`Your role cannot perform "${a}" for this business.`);
     },
     actor: { id: user.id, label: `${user.email} (${row.member_role ?? user.role})` },

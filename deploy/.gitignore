@@ -4,3 +4,6 @@ backups/
 certs/
 RELEASE
 *.partial
+local-root.crt
+.env.*
+!.env.production.example

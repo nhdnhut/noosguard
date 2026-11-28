@@ -1,0 +1,14 @@
+{
+  "name": "noosguard-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

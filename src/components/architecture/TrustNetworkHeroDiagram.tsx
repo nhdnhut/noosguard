@@ -51,11 +51,11 @@ export function TrustNetworkHeroDiagram() {
           <p className="mt-0.5 text-xs text-[var(--ng-text-muted)]">{diagram.subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="cf-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono-tabular text-[11px] font-semibold">
+          <span className="cf-pill inline-flex items-center gap-1.5 px-3 py-1 font-mono-tabular text-[11px] font-semibold">
             <GlobeHemisphereEast size={13} weight="bold" aria-hidden="true" />
             <span>{locale === 'vi' ? 'Mạng lưới & Trái đất ASCII' : 'ASCII Mesh & Earth'}</span>
           </span>
-          <span className="cf-pill rounded-full px-3 py-1 font-mono-tabular text-[11px] font-semibold">
+          <span className="cf-pill px-3 py-1 font-mono-tabular text-[11px] font-semibold">
             ECDSA P-256 · ng-window-v1
           </span>
         </div>
@@ -108,14 +108,14 @@ export function TrustNetworkHeroDiagram() {
               role="tab"
               aria-selected={active}
               onClick={() => setSelectedId(node.id)}
-              className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold ${
+              className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 px-3.5 py-1 text-xs font-semibold ${
                 active ? 'cf-keycap-active text-[#061826]' : 'cf-keycap'
               }`}
             >
               {active && (
                 <AnimatedTabPill
                   layoutId="ng-hero-node-pill"
-                  className="rounded-full bg-transparent"
+                  className=" bg-transparent"
                 />
               )}
               <Icon

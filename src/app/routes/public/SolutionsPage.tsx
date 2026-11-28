@@ -74,7 +74,7 @@ export default function SolutionsPage() {
                     {sector.modules.map((mod) => (
                       <span
                         key={mod}
-                        className="cf-pill rounded-full px-3 py-1 font-mono-tabular text-xs font-semibold"
+                        className="cf-pill px-3 py-1 font-mono-tabular text-xs font-semibold"
                       >
                         {mod}
                       </span>

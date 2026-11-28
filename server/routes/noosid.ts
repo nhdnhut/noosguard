@@ -1,9 +1,10 @@
 import { Hono, type Context } from 'hono';
+import { isPushEndpoint, subscribe, unsubscribe, vapidKeys } from '../services/push';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import type { Db } from '../db';
 import { env } from '../env';
-import { ApiError, forbidden, parse, readJson, unauthorized } from '../lib/http';
+import { ApiError, badRequest, forbidden, parse, readJson, unauthorized } from '../lib/http';
 import { clientIp, limiter } from '../lib/clientIp';
 import {
   beginAddCredential,
@@ -71,7 +72,10 @@ export function noosidRoutes(db: Db) {
     const lim = registerThrottle.get(ip);
     if (lim && lim.until > Date.now() && lim.n >= 20) throw new ApiError(429, 'rate_limited', 'Too many sign-ups from this network.');
     registerThrottle.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 3600_000 });
-    const body = parse(z.object({ email: z.string().trim().email().max(200), displayName: z.string().trim().min(2).max(80) }), await readJson(c));
+    const body = parse(
+      z.object({ email: z.union([z.string().trim().email().max(200), z.literal('')]).optional(), displayName: z.string().trim().min(2).max(80) }),
+      await readJson(c),
+    );
     return c.json(await db.tx((q) => beginRegistration(q, body)));
   });
 
@@ -83,7 +87,7 @@ export function noosidRoutes(db: Db) {
     const out = await db.tx((q) => finishRegistration(q, { ...body, response: body.response as never }));
     const s = await startNoosidSession(db, out.userId);
     setSession(c, s.token, s.maxAge);
-    return c.json({ recoveryCodes: out.recoveryCodes }, 201);
+    return c.json({ recoveryCodes: out.recoveryCodes, handle: out.handle }, 201);
   });
 
   app.post('/login/options', async (c) => c.json(await db.tx((q) => beginLogin(q))));
@@ -97,7 +101,7 @@ export function noosidRoutes(db: Db) {
   });
 
   app.post('/recover', async (c) => {
-    const body = parse(z.object({ email: z.string().trim().email().max(200), code: z.string().min(8).max(20) }), await readJson(c));
+    const body = parse(z.object({ email: z.string().trim().min(5).max(200), code: z.string().min(8).max(20) }), await readJson(c));
     const out = await db.tx((q) => recover(q, body));
     const s = await startNoosidSession(db, out.userId, true);
     setSession(c, s.token, s.maxAge);
@@ -122,6 +126,23 @@ export function noosidRoutes(db: Db) {
       throw forbidden('Add a new passkey to finish recovering your account.');
     }
     await next();
+  });
+
+  /* Web Push: the VAPID public key and per-device subscriptions. */
+  app.get('/push/key', async (c) => c.json({ publicKey: (await vapidKeys(db)).publicKey }));
+  app.post('/push/subscribe', async (c) => {
+    const body = parse(
+      z.object({ endpoint: z.string().url().max(1000), keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) }) }),
+      await readJson(c),
+    );
+    if (!isPushEndpoint(body.endpoint)) throw badRequest('Unsupported push service.');
+    await subscribe(db, c.get('user').id, body, c.req.header('user-agent'));
+    return c.json({ ok: true }, 201);
+  });
+  app.post('/push/unsubscribe', async (c) => {
+    const body = parse(z.object({ endpoint: z.string().max(1000) }), await readJson(c));
+    await unsubscribe(db, c.get('user').id, body.endpoint);
+    return c.json({ ok: true });
   });
 
   app.get('/me', async (c) => {

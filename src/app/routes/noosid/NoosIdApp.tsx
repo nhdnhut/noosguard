@@ -24,6 +24,7 @@ import {
   noosid,
   NoosidError,
   passkeysSupported,
+  push,
   type Approval,
   type CredentialKind,
   type Profile,
@@ -64,9 +65,9 @@ function Btn({
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost'; busy?: boolean }) {
   const styles = {
-    primary: 'bg-[var(--ng-accent-deep)] text-white hover:brightness-110 border-transparent',
-    secondary: 'border-[var(--ng-border-strong)] bg-[var(--ng-bg-surface)] text-[var(--ng-text-primary)] hover:bg-[var(--ng-bg-elevated)]',
-    danger: 'border-rose-400/60 bg-transparent text-rose-600 hover:bg-rose-500/10 [[data-theme=dark]_&]:text-rose-300',
+    primary: 'g-diag border-[var(--ng-accent)] bg-[var(--ng-accent)] pr-12 text-[var(--ng-accent-ink)] hover:bg-[var(--ng-accent-deep)]',
+    secondary: 'border-[var(--ng-text-primary)] bg-[var(--ng-bg-surface)] text-[var(--ng-text-primary)] hover:border-[var(--ng-accent)] hover:text-[var(--ng-accent-text)]',
+    danger: 'border-[var(--ng-deny)] bg-transparent text-[var(--ng-deny)] hover:bg-[var(--ng-deny-tint)]',
     ghost: 'border-transparent bg-transparent text-[var(--ng-accent-text)] hover:underline',
   }[variant];
   return (
@@ -74,7 +75,7 @@ function Btn({
       type="button"
       {...rest}
       disabled={busy || rest.disabled}
-      className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-4 text-[15px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-55 ${styles} ${className}`}
+      className={`relative inline-flex min-h-[52px] items-center justify-center gap-2 border px-4 font-display text-[15px] font-semibold uppercase tracking-[0.03em] transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${styles} ${className}`}
     >
       {children}
     </button>
@@ -87,20 +88,20 @@ function Input({ label, ...rest }: React.InputHTMLAttributes<HTMLInputElement> &
       <span className="mb-1.5 block text-[13px] font-medium text-[var(--ng-text-secondary)]">{label}</span>
       <input
         {...rest}
-        className="h-12 w-full rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] px-3.5 text-[16px] text-[var(--ng-text-primary)] outline-none placeholder:text-[var(--ng-text-muted)] focus:border-[var(--ng-accent)] focus:ring-2 focus:ring-[var(--ng-accent-tint)]"
+        className="h-12 w-full border border-[var(--ng-text-primary)] bg-[var(--ng-bg-surface)] px-3.5 text-[16px] text-[var(--ng-text-primary)] outline-none placeholder:text-[var(--ng-text-muted)] focus:border-[var(--ng-accent)] focus:ring-2 focus:ring-[var(--ng-accent-tint)]"
       />
     </label>
   );
 }
 
 function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)] p-4 ${className}`}>{children}</section>;
+  return <section className={`border border-[var(--ng-accent)] bg-[var(--ng-bg-surface)] p-4 ${className}`}>{children}</section>;
 }
 
 function ErrorLine({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-xl border border-rose-400/40 bg-rose-500/10 p-3 text-[13px] text-rose-700 [[data-theme=dark]_&]:text-rose-200">
+    <p role="alert" className="flex items-start gap-2 border border-[var(--ng-deny)] bg-[var(--ng-deny-tint)] p-3 text-[13px] text-[var(--ng-deny)]">
       <WarningCircle size={18} className="mt-px shrink-0" aria-hidden="true" />
       {error}
     </p>
@@ -109,8 +110,8 @@ function ErrorLine({ error }: { error: string | null }) {
 
 function Mark() {
   return (
-    <span className="inline-flex items-center gap-2 font-display text-[17px] font-bold tracking-[-0.01em] text-[var(--ng-text-primary)]">
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--ng-accent-deep)] text-white">
+    <span className="inline-flex items-center gap-2 font-display text-[17px] font-bold uppercase text-[var(--ng-text-primary)]">
+      <span className="grid h-8 w-8 place-items-center bg-[var(--ng-accent)] text-[var(--ng-accent-ink)]">
         <Fingerprint size={19} weight="bold" aria-hidden="true" />
       </span>
       NoosID
@@ -120,8 +121,8 @@ function Mark() {
 
 function Shell({ children, nav }: { children: ReactNode; nav?: ReactNode }) {
   return (
-    <div className="min-h-[100dvh] bg-[var(--ng-bg-page)] text-[var(--ng-text-primary)]">
-      <header className="sticky top-0 z-10 border-b border-[var(--ng-border-subtle)] bg-[var(--ng-bg-page)]/90 backdrop-blur">
+    <div className="g-sheet min-h-[100dvh] text-[var(--ng-text-primary)]">
+      <header className="sticky top-0 z-10 border-b-2 border-[var(--ng-accent)] bg-[var(--ng-bg-page)]">
         <div className="mx-auto flex h-14 max-w-md items-center justify-between px-4">
           <Link to="/id" aria-label="NoosID">
             <Mark />
@@ -176,15 +177,21 @@ const dateFmt = (iso: string | null, locale: string) =>
 
 /* -------------------------------------------------------- signed out */
 
-function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+function RecoveryCodes({ codes, handle, onDone }: { codes: string[]; handle?: string; onDone: () => void }) {
   const { t } = useI18n();
   const c = t.noosid.codes;
-  const text = codes.join('\n');
+  const text = `${handle ? `NoosID: ${handle}\n\n` : ''}${codes.join('\n')}`;
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-2xl font-bold">{c.title}</h1>
+      <h1 className="g-display text-[28px]">{c.title}</h1>
+      {handle && (
+        <div className="border border-[var(--ng-accent)] p-3">
+          <p className="text-[12px] text-[var(--ng-text-muted)]">{c.handle}</p>
+          <p className="mt-1 font-mono-tabular text-[20px] font-semibold text-[var(--ng-accent-text)]">{handle}</p>
+        </div>
+      )}
       <p className="text-[14px] leading-relaxed text-[var(--ng-text-secondary)]">{c.body}</p>
-      <ol className="grid grid-cols-2 gap-2 rounded-2xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 font-mono-tabular text-[15px]">
+      <ol className="grid grid-cols-2 gap-2 border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 font-mono-tabular text-[15px]">
         {codes.map((code, i) => (
           <li key={code} className="flex gap-2">
             <span className="text-[var(--ng-text-muted)]">{i + 1}.</span>
@@ -197,7 +204,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
           {t.noosid.common.copy}
         </Btn>
         <a
-          className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-xl border border-[var(--ng-border-strong)] text-[15px] font-semibold"
+          className="inline-flex min-h-[52px] flex-1 items-center justify-center border border-[var(--ng-text-primary)] font-display text-[15px] font-semibold uppercase tracking-[0.03em]"
           href={`data:text/plain;charset=utf-8,${encodeURIComponent(`NoosID recovery codes\n\n${text}\n`)}`}
           download="noosid-recovery-codes.txt"
         >
@@ -217,17 +224,19 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
   const [view, setView] = useState<'welcome' | 'register' | 'recover' | 'codes'>('welcome');
   const [form, setForm] = useState({ name: '', email: '', label: '', code: '' });
   const [codes, setCodes] = useState<string[]>([]);
+  const [handle, setHandle] = useState<string | undefined>();
   const a = useAsync();
   const supported = passkeysSupported();
 
-  if (view === 'codes') return <RecoveryCodes codes={codes} onDone={() => void onSignedIn()} />;
+  if (view === 'codes') return <RecoveryCodes codes={codes} handle={handle} onDone={() => void onSignedIn()} />;
 
   if (view === 'register') {
     const submit = (e: FormEvent) => {
       e.preventDefault();
       void a.run(async () => {
-        const out = await noosid.register({ email: form.email.trim(), displayName: form.name.trim(), label: form.label.trim() });
+        const out = await noosid.register({ email: form.email.trim() || undefined, displayName: form.name.trim(), label: form.label.trim() });
         setCodes(out.recoveryCodes);
+        setHandle(out.handle);
         setView('codes');
       });
     };
@@ -236,9 +245,9 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         <button type="button" onClick={() => setView('welcome')} className="inline-flex items-center gap-1 text-[13px] text-[var(--ng-text-muted)]">
           <ArrowLeft size={14} aria-hidden="true" /> {n.common.back}
         </button>
-        <h1 className="font-display text-2xl font-bold">{n.register.title}</h1>
+        <h1 className="g-display text-[28px]">{n.register.title}</h1>
         <Input label={n.register.name} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" required />
-        <Input label={n.register.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email webauthn" required />
+        <Input label={n.register.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email webauthn" />
         <Input
           label={n.register.deviceLabel}
           placeholder={n.register.devicePlaceholder}
@@ -247,7 +256,7 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         />
         <p className="text-[13px] leading-relaxed text-[var(--ng-text-muted)]">{n.register.hint}</p>
         <ErrorLine error={a.error} />
-        <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={form.name.trim().length < 2 || !form.email.includes('@')}>
+        <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={form.name.trim().length < 2 || (form.email.trim() !== '' && !form.email.includes('@'))}>
           <Fingerprint size={20} aria-hidden="true" />
           {a.busy ? n.register.working : n.register.submit}
         </Btn>
@@ -268,9 +277,9 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         <button type="button" onClick={() => setView('welcome')} className="inline-flex items-center gap-1 text-[13px] text-[var(--ng-text-muted)]">
           <ArrowLeft size={14} aria-hidden="true" /> {n.common.back}
         </button>
-        <h1 className="font-display text-2xl font-bold">{n.recover.title}</h1>
+        <h1 className="g-display text-[28px]">{n.recover.title}</h1>
         <p className="text-[14px] text-[var(--ng-text-secondary)]">{n.recover.body}</p>
-        <Input label={n.recover.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
+        <Input label={n.recover.email} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" autoCapitalize="none" />
         <Input
           label={n.recover.code}
           value={form.code}
@@ -280,7 +289,7 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
           className="font-mono-tabular"
         />
         <ErrorLine error={a.error} />
-        <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={!form.email.includes('@') || form.code.trim().length < 8}>
+        <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={form.email.trim().length < 5 || form.code.trim().length < 8}>
           {n.recover.submit}
         </Btn>
       </form>
@@ -293,18 +302,16 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         <p className="rounded-xl border border-[var(--ng-accent-border)] bg-[var(--ng-accent-tint)] p-3 text-[14px] text-[var(--ng-text-primary)]">{notice}</p>
       )}
       <div>
-        <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em]">{n.welcome.title}</h1>
+        <h1 className="g-display text-[34px]">{n.welcome.title}</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-[var(--ng-text-secondary)]">{n.welcome.body}</p>
       </div>
-      <ul className="space-y-3">
+      <ul className="border-t border-[var(--ng-accent)]">
         {n.welcome.points.map((p, i) => {
           const Icon = [Fingerprint, ShieldCheck, Snowflake][i];
           return (
-            <li key={p} className="flex items-start gap-3 text-[14px] text-[var(--ng-text-secondary)]">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--ng-accent-tint)] text-[var(--ng-accent-text)]">
-                <Icon size={17} aria-hidden="true" />
-              </span>
-              <span className="pt-1">{p}</span>
+            <li key={p} className="flex items-start gap-3 border-b border-[var(--ng-accent)] py-3 text-[14px] text-[var(--ng-text-secondary)]">
+              <Icon size={20} className="mt-0.5 shrink-0 text-[var(--ng-accent)]" aria-hidden="true" />
+              <span>{p}</span>
             </li>
           );
         })}
@@ -344,7 +351,7 @@ function RecoveryFinish({ onDone }: { onDone: () => Promise<void> }) {
   const [label, setLabel] = useState('');
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-2xl font-bold">{t.noosid.recover.addPasskey}</h1>
+      <h1 className="g-display text-[28px]">{t.noosid.recover.addPasskey}</h1>
       <p className="text-[14px] text-[var(--ng-text-secondary)]">{t.noosid.recover.addHint}</p>
       <Input label={t.noosid.devices.label} placeholder={t.noosid.register.devicePlaceholder} value={label} onChange={(e) => setLabel(e.target.value)} />
       <ErrorLine error={a.error} />
@@ -378,6 +385,44 @@ const statusTone: Record<string, string> = {
 function StatusPill({ status }: { status: Approval['status'] }) {
   const { t } = useI18n();
   return <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusTone[status]}`}>{t.noosid.approvals.status[status]}</span>;
+}
+
+/** Approval notifications on this device (Web Push). */
+function PushCard({ compact = false }: { compact?: boolean }) {
+  const { t } = useI18n();
+  const pn = t.noosid.push;
+  const [state, setState] = useState<'loading' | 'unsupported' | 'denied' | 'on' | 'off'>('loading');
+  const a = useAsync();
+  useEffect(() => {
+    void push.status().then(setState).catch(() => setState('unsupported'));
+  }, []);
+  if (state === 'loading' || (compact && state !== 'off')) return null;
+  const ios = typeof navigator !== 'undefined' && /iPhone|iPad/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
+  return (
+    <Card className="space-y-2">
+      <p className="text-[15px] font-semibold">{pn.title}</p>
+      <p className="text-[13px] leading-relaxed text-[var(--ng-text-secondary)]">
+        {state === 'unsupported' ? (ios ? pn.iosHint : pn.unsupported) : state === 'denied' ? pn.denied : state === 'on' ? pn.on : pn.body}
+      </p>
+      {(state === 'off' || state === 'on') && (
+        <Btn
+          variant={state === 'off' ? 'primary' : 'secondary'}
+          className="w-full"
+          busy={a.busy}
+          onClick={() =>
+            void a.run(async () => {
+              if (state === 'off') await push.enable();
+              else await push.disable();
+              setState(await push.status());
+            })
+          }
+        >
+          {state === 'off' ? pn.enable : pn.disable}
+        </Btn>
+      )}
+      <ErrorLine error={a.error === 'denied' ? pn.denied : a.error} />
+    </Card>
+  );
 }
 
 function ApprovalsTab() {
@@ -424,11 +469,12 @@ function ApprovalsTab() {
   );
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-2xl font-bold">{n.approvals.title}</h1>
+      <h1 className="g-display text-[28px]">{n.approvals.title}</h1>
+      <PushCard compact />
       {list.length === 0 && <p className="text-[14px] leading-relaxed text-[var(--ng-text-muted)]">{n.approvals.empty}</p>}
       {pending.length > 0 && (
-        <Card className="border-amber-400/60">
-          <h2 className="mb-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-amber-700 [[data-theme=dark]_&]:text-amber-300">{n.approvals.pending}</h2>
+        <Card className="!border-[var(--ng-review)]">
+          <h2 className="mb-1 font-display text-[13px] font-semibold uppercase tracking-[0.04em] text-[var(--ng-review)]">{n.approvals.pending}</h2>
           <ul className="divide-y divide-[var(--ng-border-subtle)]">
             {pending.map((a) => (
               <Row key={a.id} a={a} />
@@ -464,7 +510,7 @@ function DevicesTab({ profile, reload }: { profile: Profile; reload: () => Promi
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">{d.title}</h1>
+        <h1 className="g-display text-[28px]">{d.title}</h1>
         <p className="mt-2 text-[14px] leading-relaxed text-[var(--ng-text-secondary)]">{d.body}</p>
       </div>
       <ErrorLine error={a.error} />
@@ -497,7 +543,7 @@ function DevicesTab({ profile, reload }: { profile: Profile; reload: () => Promi
                       await reload();
                     })
                   }
-                  className="min-h-[40px] rounded-lg px-3 text-[13px] font-semibold text-rose-600 disabled:opacity-35 [[data-theme=dark]_&]:text-rose-300"
+                  className="min-h-[40px] rounded-lg px-3 text-[13px] font-semibold text-[var(--ng-deny)] disabled:opacity-35"
                 >
                   {d.remove}
                 </button>
@@ -536,7 +582,7 @@ function CardsTab({ profile, reload }: { profile: Profile; reload: () => Promise
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">{c.title}</h1>
+        <h1 className="g-display text-[28px]">{c.title}</h1>
         <p className="mt-2 text-[14px] leading-relaxed text-[var(--ng-text-secondary)]">{c.body}</p>
       </div>
       <ErrorLine error={a.error} />
@@ -549,7 +595,7 @@ function CardsTab({ profile, reload }: { profile: Profile; reload: () => Promise
             <li key={card.id}>
               <Card className="flex items-center gap-3">
                 <span
-                  className={`grid h-11 w-14 shrink-0 place-items-center rounded-lg ${frozen ? 'bg-sky-500/15 text-sky-700 [[data-theme=dark]_&]:text-sky-200' : 'bg-[var(--ng-bg-elevated)]'}`}
+                  className={`grid h-11 w-14 shrink-0 place-items-center rounded-lg ${frozen ? 'bg-[var(--ng-accent-tint)] text-[var(--ng-accent-text)]' : 'bg-[var(--ng-bg-elevated)]'}`}
                 >
                   {frozen ? <Snowflake size={22} aria-hidden="true" /> : <CreditCard size={22} aria-hidden="true" />}
                 </span>
@@ -597,7 +643,7 @@ function ShopsTab({ profile, reload }: { profile: Profile; reload: () => Promise
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">{s.title}</h1>
+        <h1 className="g-display text-[28px]">{s.title}</h1>
         <p className="mt-2 text-[14px] text-[var(--ng-text-secondary)]">{s.body}</p>
       </div>
       <ErrorLine error={a.error} />
@@ -620,7 +666,7 @@ function ShopsTab({ profile, reload }: { profile: Profile; reload: () => Promise
               </div>
               <button
                 type="button"
-                className="min-h-[40px] rounded-lg px-3 text-[13px] font-semibold text-rose-600 [[data-theme=dark]_&]:text-rose-300"
+                className="min-h-[40px] rounded-lg px-3 text-[13px] font-semibold text-[var(--ng-deny)]"
                 onClick={() =>
                   a.run(async () => {
                     await noosid.unlink(l.id);
@@ -673,10 +719,12 @@ function AccountTab({ profile, reload, onSignOut }: { profile: Profile; reload: 
   }
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-2xl font-bold">{ac.title}</h1>
+      <h1 className="g-display text-[28px]">{ac.title}</h1>
+      <PushCard />
       <Card className="space-y-1">
         <p className="text-[17px] font-semibold">{profile.user.displayName}</p>
-        <p className="text-[14px] text-[var(--ng-text-secondary)]">{profile.user.email}</p>
+        <p className="text-[14px] text-[var(--ng-text-secondary)]">{profile.user.email ?? ''}</p>
+        <p className="font-mono-tabular text-[13px] text-[var(--ng-accent-text)]">{profile.user.handle}</p>
         <p className="text-[12px] text-[var(--ng-text-muted)]">
           {ac.since} {dateFmt(profile.user.createdAt, locale)}
         </p>
@@ -684,7 +732,7 @@ function AccountTab({ profile, reload, onSignOut }: { profile: Profile; reload: 
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
           <p className="text-[15px] font-semibold">{ac.recovery}</p>
-          <p className={`text-[13px] ${profile.recoveryCodesLeft < 3 ? 'text-amber-700 [[data-theme=dark]_&]:text-amber-300' : 'text-[var(--ng-text-muted)]'}`}>
+          <p className={`text-[13px] ${profile.recoveryCodesLeft < 3 ? 'text-[var(--ng-deny)]' : 'text-[var(--ng-text-muted)]'}`}>
             {fill(ac.recoveryLeft, { n: profile.recoveryCodesLeft })}
           </p>
         </div>
@@ -880,7 +928,7 @@ function LinkPage() {
   return (
     <div className="space-y-5">
       <Card className="text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[var(--ng-bg-elevated)]">
+        <span className="mx-auto grid h-14 w-14 place-items-center border border-[var(--ng-accent)] text-[var(--ng-accent)]">
           <Storefront size={28} aria-hidden="true" />
         </span>
         <h1 className="mt-4 font-display text-[22px] font-bold">{fill(l.title, { merchant: preview.merchant })}</h1>
@@ -931,7 +979,10 @@ export default function NoosIdApp() {
   useDocumentMeta({ title: `${n.appName} — ${n.tagline}`, description: n.welcome.body, canonicalPath: '/id' });
 
   const onAuthLost = useCallback(() => void reload(), [reload]);
-  const notice = useMemo(() => (location.pathname.startsWith('/id/link/') ? n.link.signInFirst : undefined), [location.pathname, n.link.signInFirst]);
+  const notice = useMemo(
+    () => (location.pathname.startsWith('/id/link/') ? n.link.signInFirst : location.pathname.startsWith('/id/approve/') ? n.approve.signInFirst : undefined),
+    [location.pathname, n.link.signInFirst, n.approve.signInFirst],
+  );
 
   if (state === 'loading') {
     return (

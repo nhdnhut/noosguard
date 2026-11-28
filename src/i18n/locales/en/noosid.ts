@@ -29,7 +29,7 @@ export const noosidEn = {
   register: {
     title: 'Create your NoosID',
     name: 'Your name',
-    email: 'Email',
+    email: 'Email (optional, helps recovery)',
     deviceLabel: 'Name this device (optional)',
     devicePlaceholder: 'e.g. My iPhone',
     submit: 'Create with passkey',
@@ -38,6 +38,7 @@ export const noosidEn = {
   },
   codes: {
     title: 'Save your recovery codes',
+    handle: 'Your NoosID handle: you need it to recover if you have no email',
     body: 'If you lose every device and security key, one of these codes lets you add a new passkey. Each code works once. Store them somewhere safe and offline — NoosGuard cannot show them again.',
     confirm: 'I saved my codes',
     download: 'Download as text',
@@ -45,13 +46,23 @@ export const noosidEn = {
   recover: {
     title: 'Recover your NoosID',
     body: 'Enter your email and one unused recovery code. You will then add a new passkey on this device.',
-    email: 'Email',
+    email: 'Email or NoosID handle (nid-…)',
     code: 'Recovery code',
     submit: 'Continue',
     addPasskey: 'Add a passkey on this device',
     addHint: 'Recovery is not finished until you add a new passkey.',
   },
   tabs: { approvals: 'Approvals', devices: 'Passkeys', cards: 'Cards', shops: 'Shops', account: 'Account' },
+  push: {
+    title: 'Notify me when an approval is needed',
+    body: 'Get a notification on this device the moment a shop needs your approval. Tap it to open the request.',
+    enable: 'Turn on notifications',
+    disable: 'Turn off on this device',
+    on: 'On for this device. You can still open the app to see requests.',
+    denied: 'Your browser blocks NoosID notifications. Allow them in the site settings and try again.',
+    unsupported: 'This browser does not support push notifications. Open NoosID to see waiting requests.',
+    iosHint: 'On iPhone: tap Share → Add to Home Screen, open NoosID from that icon, then turn on notifications.',
+  },
   approvals: {
     title: 'Payment approvals',
     pending: 'Waiting for you',
@@ -61,6 +72,7 @@ export const noosidEn = {
     open: 'Review',
   },
   approve: {
+    signInFirst: 'A payment is waiting for your approval. Sign in with your passkey, or create a NoosID with just your name, and you will come straight back to this request.',
     eyebrow: 'Payment request',
     to: 'to {merchant}',
     order: 'Order',

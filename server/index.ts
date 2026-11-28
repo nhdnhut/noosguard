@@ -6,6 +6,9 @@ import { seed } from './seed';
 import { runAiCycle } from './services/ai';
 import { dispatchWebhooks } from './services/webhooks';
 import { recoverInterruptedRuns } from './services/lab/runner';
+import { autoTrain } from './services/ml/autotrain';
+import { monitorTargets, runChecks } from './services/monitor';
+import { expireStaleRuns, queueRun } from './routes/testruns';
 import { purgeExpired } from './services/retention';
 import { track } from './lib/heartbeat';
 
@@ -28,6 +31,22 @@ if (role !== 'web') {
   const purge = track('retention-purge', 3_600_000, () => purgeExpired(db));
   timers.push(setInterval(purge, 3_600_000));
   timers.push(setTimeout(purge, 60_000));
+  const learn = track('noosai-autotrain', 3_600_000, () => autoTrain(db));
+  timers.push(setInterval(learn, 3_600_000));
+  if (monitorTargets().length) {
+    const monitor = track('uptime-monitor', 600_000, () => runChecks(db));
+    timers.push(setInterval(monitor, 600_000));
+    timers.push(setTimeout(monitor, 15_000));
+  }
+  if (process.env.NG_RUNNER_TOKEN) {
+    // Scheduled end-to-end run every 6 hours (skipped when one is queued or running).
+    const e2e = track('e2e-schedule', 6 * 3_600_000, async () => {
+      await expireStaleRuns(db);
+      await queueRun(db, 'schedule', 'scheduler');
+    });
+    timers.push(setInterval(e2e, 6 * 3_600_000));
+    timers.push(setInterval(() => void expireStaleRuns(db), 300_000));
+  }
 }
 
 // Graceful shutdown (docker stop sends SIGTERM): stop accepting requests and

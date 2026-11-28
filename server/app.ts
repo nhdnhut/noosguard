@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { Db } from './db';
 import { env } from './env';
@@ -11,6 +12,10 @@ import { v1Routes } from './routes/v1';
 import { noosidRoutes } from './routes/noosid';
 import QRCode from 'qrcode';
 import { setLabTransport } from './services/lab/runner';
+import { setApprovalNotifier } from './services/noosid';
+import { statusReport } from './services/monitor';
+import { internalRoutes } from './routes/testruns';
+import { notifyUser } from './services/push';
 
 const SDK_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sdk');
 
@@ -26,12 +31,31 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
 
   app.onError((err, c) => errorResponse(err, c));
 
+  // Every JSON API takes small bodies; cap them so oversized payloads never
+  // reach parsing or validation (memory exhaustion, e.g. zod < 4.6.6 advisory).
+  const limit = bodyLimit({
+    maxSize: 256 * 1024,
+    onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'Request body is too large (max 256 KB).' } }, 413),
+  });
+  app.use('/api/*', limit);
+  app.use('/v1/*', limit);
+  app.use('/noosid/api/*', limit);
+
   app.get('/healthz', async (c) => {
     await db.query('SELECT 1');
     return c.json({ ok: true, mode: env.mode, driver: db.driver });
   });
 
-  app.get('/sdk/:file{(noosid|shield)\\.js}', (c) => {
+  app.get('/sdk/:file{noosguard-node-[0-9.]+\\.tgz}', (c) => {
+    const file = path.join(SDK_DIR, c.req.param('file'));
+    if (!fs.existsSync(file)) return c.text('SDK package not built on this deployment.', 404);
+    c.header('content-type', 'application/gzip');
+    c.header('cache-control', 'public, max-age=3600');
+    c.header('content-disposition', `attachment; filename="${path.basename(file)}"`);
+    return c.body(fs.readFileSync(file));
+  });
+
+  app.get('/sdk/:file{(noosid|shield|noosguard)\\.js}', (c) => {
     const file = c.req.param('file');
     const body = fs.readFileSync(path.join(SDK_DIR, file), 'utf8');
     c.header('content-type', 'application/javascript; charset=utf-8');
@@ -54,9 +78,31 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   });
 
   app.route('/noosid/api', noosidRoutes(db));
+  setApprovalNotifier(({ userId, approvalId, sessionId, tenantName }) => {
+    void (async () => {
+      const [s] = await db.query<{ amount_cents: number; currency: string }>(`SELECT amount_cents, currency FROM tx_sessions WHERE id=$1`, [sessionId]);
+      if (!s) return;
+      const f = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: s.currency });
+      const amount = f.format(s.amount_cents / 10 ** (f.resolvedOptions().maximumFractionDigits ?? 2));
+      await notifyUser(db, userId, {
+        title: `${tenantName}: ${amount}`,
+        body: 'Duyệt hoặc từ chối thanh toán này bằng passkey · Approve or deny with your passkey',
+        url: `/id/approve/${approvalId}`,
+        tag: `approval-${approvalId}`,
+      });
+    })();
+  });
   // Sandbox Lab drives the public API in-process, through this same app.
   setLabTransport((req) => Promise.resolve(app.fetch(req)));
   app.route('/v1', v1Routes(db));
+  // Runner-to-server API (shared token), before the console's session check.
+  app.route('/api/internal', internalRoutes(db));
+  // Public status: uptime from stored checks, nothing estimated.
+  app.get('/api/public/status', async (c) => {
+    c.header('cache-control', 'public, max-age=60');
+    const r = await statusReport(db);
+    return c.json({ generatedAt: r.generatedAt, targets: r.targets.map(({ url: _u, ...t }) => t) });
+  });
   app.route('/api', consoleRoutes(db));
 
   if (opts.serveSpa) {

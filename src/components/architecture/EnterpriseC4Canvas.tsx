@@ -46,12 +46,12 @@ export function EnterpriseC4Canvas() {
             role="tab"
             aria-selected={activeLayerId === 'all'}
             onClick={() => setActiveLayerId('all')}
-            className={`min-h-[38px] cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold ${
+            className={`min-h-[38px] cursor-pointer px-4 py-1.5 text-xs font-semibold ${
               activeLayerId === 'all' ? 'cf-keycap-active text-[#061826]' : 'cf-keycap'
             }`}
           >
             {activeLayerId === 'all' && (
-              <AnimatedTabPill layoutId="ng-c4-layer-tab" className="rounded-full bg-transparent" />
+              <AnimatedTabPill layoutId="ng-c4-layer-tab" className=" bg-transparent" />
             )}
             <span className="relative z-10">{architecture.allLayersTab}</span>
           </button>
@@ -64,14 +64,14 @@ export function EnterpriseC4Canvas() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveLayerId(layer.id)}
-                className={`min-h-[38px] cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold ${
+                className={`min-h-[38px] cursor-pointer px-4 py-1.5 text-xs font-semibold ${
                   active ? 'cf-keycap-active text-[#061826]' : 'cf-keycap'
                 }`}
               >
                 {active && (
                   <AnimatedTabPill
                     layoutId="ng-c4-layer-tab"
-                    className="rounded-full bg-transparent"
+                    className=" bg-transparent"
                   />
                 )}
                 <span className="relative z-10">{layer.code}</span>
@@ -80,7 +80,7 @@ export function EnterpriseC4Canvas() {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] px-4 py-1.5">
+        <div className="flex flex-wrap items-center gap-2 border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] px-4 py-1.5">
           <span className="font-mono-tabular text-[11px] font-semibold text-[var(--ng-text-muted)]">
             {architecture.legendTitle}:
           </span>
@@ -145,7 +145,7 @@ export function EnterpriseC4Canvas() {
                               {node.role}
                             </span>
                             {isSelected ? (
-                              <span className="inline-flex rounded-full border border-[#061826]/25 bg-[#061826] px-2.5 py-0.5 font-mono-tabular text-[10px] font-semibold uppercase text-white">
+                              <span className="inline-flex border border-[#061826]/25 bg-[#061826] px-2.5 py-0.5 font-mono-tabular text-[10px] font-semibold uppercase text-white">
                                 {t.common.statuses[node.status]}
                               </span>
                             ) : (
@@ -160,7 +160,7 @@ export function EnterpriseC4Canvas() {
 
                 {index < visibleLayers.length - 1 && (
                   <div className="flex justify-center py-1 text-[var(--ng-text-muted)]">
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)]">
+                    <span className="inline-flex h-6 w-6 items-center justify-center border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)]">
                       <ArrowDown size={11} weight="bold" aria-hidden="true" />
                     </span>
                   </div>

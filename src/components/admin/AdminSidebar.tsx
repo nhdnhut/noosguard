@@ -2,16 +2,14 @@ import { NavLink, Link } from 'react-router-dom';
 import {
   ArrowLeft,
   Brain,
-  Buildings,
   ChartLineUp,
   Code,
   Cpu,
   CreditCard,
-  Cube,
   Flask,
-  Heartbeat,
   IdentificationCard,
   type Icon as PhosphorIcon,
+  Plug,
   PlugsConnected,
   Plus,
   Pulse,
@@ -19,7 +17,6 @@ import {
   ShieldCheck,
   SignOut,
   SquaresFour,
-  UserGear,
   SlidersHorizontal,
   UsersThree,
   X,
@@ -49,13 +46,12 @@ interface SidebarGroup {
 export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSidebarProps) {
   const { t } = useI18n();
   const { shell } = t.admin;
-  const isDark = adminTheme === 'dark';
   const { user, logout, tenants, tenant, tenantId, setTenantId } = useConsole();
 
   const { allowed } = useConsole();
   const n = t.console.nav;
   const onboardingOpen =
-    tenant && tenant.status === 'ONBOARDING' && Object.values(tenant.onboarding ?? {}).filter(Boolean).length < 6;
+    tenant && tenant.status === 'ONBOARDING' && !(tenant.onboarding ?? {}).try;
 
   const groups: SidebarGroup[] = [
     {
@@ -86,6 +82,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
     {
       label: n.connect,
       items: [
+        { to: ROUTES.adminIntegrate, label: t.console.integrate.nav, icon: Plug },
         { to: ROUTES.adminConnections, label: n.connections, icon: PlugsConnected },
         { to: ROUTES.adminIntegrations, label: n.integrations, icon: Code },
       ],
@@ -97,19 +94,6 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
         { to: ROUTES.adminSettings, label: n.settings, icon: SlidersHorizontal },
       ],
     },
-    ...(user?.platform
-      ? [
-          {
-            label: n.platform,
-            items: [
-              { to: ROUTES.adminOrganizations, label: n.businesses, icon: Buildings },
-              { to: ROUTES.adminAccess, label: n.users, icon: UserGear },
-              { to: ROUTES.adminSystem, label: n.system, icon: Heartbeat },
-              { to: ROUTES.adminProducts, label: n.products, icon: Cube },
-            ],
-          },
-        ]
-      : []),
   ];
 
   const railContent = (
@@ -119,10 +103,8 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
           <div className="flex items-center gap-2">
             <BrandLogo showParent={false} size="sm" tone={adminTheme} to={ROUTES.admin} />
             <span
-              className={`rounded-full border px-2.5 py-0.5 font-mono-tabular text-[10px] font-bold uppercase tracking-[0.06em] ${
-                isDark
-                  ? 'border-sky-400/40 bg-sky-400/15 text-sky-200'
-                  : 'border-sky-200 bg-sky-50 text-[#0369A1]'
+              className={` border px-2.5 py-0.5 font-mono-tabular text-[10px] font-bold uppercase tracking-[0.06em] ${
+                'border-[var(--ng-accent)] bg-[var(--ng-accent)] text-[var(--ng-accent-ink)]'
               }`}
             >
               CONSOLE
@@ -132,23 +114,23 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
             type="button"
             onClick={onCloseMobile}
             aria-label={t.common.nav.closeMenu}
-            className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-lg text-[var(--ng-admin-text-muted)] hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)] lg:hidden"
+            className="inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center text-[var(--ng-admin-text-muted)] hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)] lg:hidden"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Business switcher */}
-        <div className="mx-3 mt-4 rounded-xl border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-3">
+        <div className="mx-3 mt-4 border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-3">
           <label className="block">
-            <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--ng-admin-text-muted)]">
+            <span className="font-display text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ng-admin-text-muted)]">
               {n.switchBusiness}
             </span>
             {tenants.length > 1 ? (
               <select
                 value={tenantId ?? ''}
                 onChange={(e) => setTenantId(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-2 py-1.5 text-xs font-semibold text-[var(--ng-admin-text)]"
+                className="mt-1.5 w-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-2 py-1.5 text-xs font-semibold text-[var(--ng-admin-text)]"
               >
                 {tenants.map((tn) => (
                   <option key={tn.id} value={tn.id}>
@@ -177,7 +159,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
           {groups.map((group) => (
             <div key={group.label || 'main'}>
               {group.label && (
-                <div className="px-2.5 font-mono-tabular text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--ng-admin-text-muted)]">
+                <div className="px-2.5 font-display text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ng-admin-text-muted)]">
                   {group.label}
                 </div>
               )}
@@ -191,11 +173,9 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
                         end={item.end}
                         onClick={onCloseMobile}
                         className={({ isActive }) =>
-                          `flex min-h-[36px] items-center gap-2.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          `flex min-h-[36px] items-center gap-2.5 border px-3 py-1.5 text-xs font-medium transition-colors ${
                             isActive
-                              ? isDark
-                                ? 'border-sky-400/40 bg-sky-400/15 font-semibold text-sky-200'
-                                : 'border-sky-200 bg-sky-50 font-semibold text-[#0369A1]'
+                              ? 'border-[var(--ng-accent)] bg-[var(--ng-accent-tint)] font-semibold text-[var(--ng-accent-text)]'
                               : 'border-transparent text-[var(--ng-admin-text-secondary)] hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)]'
                           }`
                         }
@@ -214,7 +194,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
 
       {/* Bottom Operator & Back Link */}
       <div className="border-t border-[var(--ng-admin-border)] p-3">
-        <div className="rounded-xl border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-2.5">
+        <div className=" border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-2.5">
           <div className="truncate text-xs font-semibold text-[var(--ng-admin-text)]">{user?.name}</div>
           <div className="mt-0.5 truncate text-[11px] text-[var(--ng-admin-text-muted)]">
             {user ? t.console.roles[user.role] : ''}
@@ -222,7 +202,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
           <button
             type="button"
             onClick={() => void logout()}
-            className="mt-2 inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold text-[var(--ng-admin-text-secondary)] hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)]"
+            className="mt-2 inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 px-2 text-[11px] font-semibold text-[var(--ng-admin-text-secondary)] hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)]"
           >
             <SignOut size={14} aria-hidden="true" />
             {t.console.common.signOut}
@@ -230,7 +210,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
         </div>
         <Link
           to={ROUTES.home}
-          className="mt-2.5 flex min-h-[40px] items-center gap-2 rounded-lg px-3 text-xs font-medium text-[var(--ng-admin-text-secondary)] transition-colors hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)]"
+          className="mt-2.5 flex min-h-[40px] items-center gap-2 px-3 text-xs font-medium text-[var(--ng-admin-text-secondary)] transition-colors hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)]"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           <span>{shell.backToSite}</span>

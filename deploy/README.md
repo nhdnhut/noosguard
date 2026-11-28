@@ -47,7 +47,7 @@ Server layout after a deploy (default `REMOTE_DIR=noosguard-stack`):
 From your machine, with both repositories checked out side by side (`../amazoo`):
 
 ```bash
-NG_DOMAIN=guard.example.com SHOP_DOMAIN=shop.example.com ACME_EMAIL=you@example.com \
+NG_DOMAIN=guard.example.com SHOP_DOMAIN=shop.example.com \
   deploy/remote-deploy.sh user@server --demo-data
 ```
 
@@ -64,6 +64,53 @@ curl -sI https://guard.example.com | grep -i strict-transport-security
 
 Then sign in to `/admin` and open the dashboard. Live events (`/api/stream`, SSE) must arrive within a
 second of a Lab step. If they arrive in bursts, something is buffering the stream.
+
+### 1b. Same stack on one local machine (no domain, behind NAT)
+
+Let's Encrypt cannot reach a laptop or office machine, so the local overlay serves
+`https://guard.localhost` and `https://shop.localhost` with certificates from Caddy's own local CA:
+
+```bash
+cd deploy
+NG_DOMAIN=guard.localhost SHOP_DOMAIN=shop.localhost NG_DEMO_MODE=true ./bootstrap.sh --local --demo-data
+# trust the local CA once (browsers on this machine):
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml --env-file .env \
+  cp caddy:/data/caddy/pki/authorities/local/root.crt ./local-root.crt
+certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n "NoosGuard local CA" -i local-root.crt   # Chrome/Chromium
+sudo cp local-root.crt /usr/local/share/ca-certificates/noosguard-local.crt && sudo update-ca-certificates
+```
+
+Every later `docker compose` command needs both `-f` files. Passkeys work on this machine only
+(`guard.localhost` is the WebAuthn RP ID); phones need the VPS deployment with a real domain.
+
+### 1c. Public, free, from this machine: Cloudflare Workers + Quick Tunnels
+
+No domain and no open ports. Two Workers on `<account>.workers.dev` are the permanent public
+addresses; each forwards to a Cloudflare Quick Tunnel that reaches Caddy on the internal network.
+
+```
+browser ─https─> noosguard.<account>.workers.dev (Worker) ─> *.trycloudflare.com ─> caddy ─> noosguard
+browser ─https─> amazoo.<account>.workers.dev    (Worker) ─> *.trycloudflare.com ─> caddy ─> amazoo
+```
+
+- The Worker adds `x-ng-edge-secret` (= `NG_EDGE_SECRET`) and the visitor IP; Caddy refuses any request
+  without the secret, so the tunnel URL alone grants nothing and the IP cannot be forged.
+- Once: `npx wrangler login` (browser), then set `NG_DOMAIN=noosguard.<account>.workers.dev`,
+  `SHOP_DOMAIN=amazoo.<account>.workers.dev` and `NG_EDGE_SECRET=$(openssl rand -hex 32)` in `.env`.
+- Start: `docker compose -f docker-compose.prod.yml -f docker-compose.edge.yml --env-file .env up -d --build`
+  then `./edge/deploy-workers.sh`.
+- **After every restart of the tunnel containers (e.g. a reboot) run `./edge/deploy-workers.sh` again**:
+  Quick Tunnel URLs change; the public workers.dev addresses do not.
+- Limits: Quick Tunnels have no uptime guarantee and do not carry Server-Sent Events (the console falls
+  back to polling); Workers Free allows 100,000 requests/day; the site is down while this machine sleeps.
+- Split addresses (optional): set `NG_HOST_SITE`, `NG_HOST_DASH`, `NG_HOST_ID` (and `NG_DOMAIN` = the
+  site host, `NG_PUBLIC_URL=https://<id host>`, `NG_RP_ID=<account>.workers.dev` so passkeys work on every
+  subdomain, `NG_RP_ORIGINS` = the three https origins). The SPA and the Workers then send `/admin` to
+  dash, `/id` to id and everything else to site; APIs answer on all of them. `NG_HOST_LEGACY` keeps an
+  older address redirecting. A bare `amazoo.workers.dev` is not possible: workers.dev names are always
+  `<worker>.<account>.workers.dev`.
+- Moving an existing database to new hostnames: update `tenants.allowed_origins`, `tenants.website` and
+  `sites.domain` for Amazoo (the seed runs only once).
 
 ## 2. Update
 

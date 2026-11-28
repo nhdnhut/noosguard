@@ -185,7 +185,7 @@ export function StackedBars({
             {hover !== null && rows[hover] && (
               <div
                 role="status"
-                className="pointer-events-none absolute top-1 z-10 min-w-[150px] rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] p-2.5 text-[11px] shadow-lg"
+                className="pointer-events-none absolute top-1 z-10 min-w-[150px] border border-[var(--ng-admin-text)] bg-[var(--ng-admin-card)] p-2.5 text-[11px]"
                 style={{ left: Math.min(w - 160, Math.max(0, padL + hover * slot + slot / 2 - 75)) }}
               >
                 <p className="mb-1 font-semibold text-[var(--ng-admin-text)]">{formatX(rows[hover].bucket)}</p>
@@ -239,8 +239,8 @@ export function BarList({
                   {secondary?.(d) ? <span className="ml-1.5 text-[var(--ng-admin-text-muted)]">{secondary(d)}</span> : null}
                 </span>
               </div>
-              <span className="block h-2 overflow-hidden rounded-full bg-[var(--viz-track)]">
-                <span className="block h-full rounded-full bg-[var(--viz-series-1)]" style={{ width: `${(d.count / max) * 100}%` }} />
+              <span className="block h-2 overflow-hidden bg-[var(--viz-track)]">
+                <span className="block h-full bg-[var(--viz-series-1)]" style={{ width: `${(d.count / max) * 100}%` }} />
               </span>
             </li>
           ))}

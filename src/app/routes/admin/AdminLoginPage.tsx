@@ -17,7 +17,7 @@ interface DemoInfo {
   accounts?: Array<{ email: string; name: string; role: string }>;
 }
 
-export default function AdminLoginPage() {
+export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops' }) {
   const { t } = useI18n();
   const { adminTheme } = usePreferences();
   const { user, ready, login } = useConsole();
@@ -40,15 +40,17 @@ export default function AdminLoginPage() {
 
   useDocumentMeta({ title: `${c.login.title} | NoosGuard`, description: c.login.subtitle, canonicalPath: '/admin/login' });
 
-  if (ready && user) return <Navigate to={(location.state as { from?: string } | null)?.from ?? '/admin'} replace />;
+  // Staff land in the platform admin, businesses in their dashboard.
+  const home = (platform: boolean) => (location.state as { from?: string } | null)?.from ?? (platform ? ROUTES.ops : ROUTES.admin);
+  if (ready && user) return <Navigate to={home(user.platform)} replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await login(email.trim(), password);
-      navigate((location.state as { from?: string } | null)?.from ?? '/admin', { replace: true });
+      const me = await login(email.trim(), password);
+      navigate(home(me.user.platform), { replace: true });
     } catch (err) {
       setError(err instanceof ConsoleApiError ? err.message : String(err));
     } finally {
@@ -67,8 +69,8 @@ export default function AdminLoginPage() {
         </div>
         <form onSubmit={submit} className="cf-admin-panel space-y-4 rounded-2xl p-6" noValidate>
           <div>
-            <h1 className="font-display text-xl font-bold">{c.login.title}</h1>
-            <p className="mt-1 text-sm text-[var(--ng-admin-text-muted)]">{c.login.subtitle}</p>
+            <h1 className="font-display text-xl font-bold">{area === 'ops' ? t.platform.title : c.login.title}</h1>
+            <p className="mt-1 text-sm text-[var(--ng-admin-text-muted)]">{area === 'ops' ? t.platform.staffOnly : c.login.subtitle}</p>
           </div>
           <Field label={c.login.email} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <Field
@@ -79,20 +81,27 @@ export default function AdminLoginPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+          {area === 'dash' && (
+            <Link to={`${ROUTES.adminForgot}${email.includes('@') ? `?email=${encodeURIComponent(email.trim())}` : ''}`} className="-mt-2 block text-right text-xs font-semibold text-[var(--ng-accent-text)] hover:underline">
+              {t.console.signup.forgot}
+            </Link>
+          )}
           <ErrorNote error={error} />
           <Btn type="submit" variant="primary" busy={busy} className="w-full">
             <SignIn size={15} aria-hidden="true" />
             {busy ? c.login.submitting : c.login.submit}
           </Btn>
+          {area === 'dash' && (
           <p className="mt-3 text-center text-xs text-[var(--ng-admin-text-muted)]">
             {t.console.signup.noAccount}{' '}
             <Link to={ROUTES.adminSignup} className="font-semibold text-[var(--ng-accent-text)] hover:underline">
               {t.console.signup.create}
             </Link>
           </p>
+          )}
         </form>
 
-        {demo?.enabled && demo.accounts && (
+        {area === 'dash' && demo?.enabled && demo.accounts && (
           <div className="cf-admin-panel mt-4 rounded-2xl p-4 text-xs">
             <p className="font-semibold">{demo.judged ? c.login.judgeTitle : c.login.devTitle}</p>
             <p className="mt-0.5 text-[var(--ng-admin-text-muted)]">{c.login.devNote.replace('{password}', demo.password ?? '')}</p>

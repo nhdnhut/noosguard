@@ -8,7 +8,7 @@ import { createTenant, issueApiKey, rotateWebhookSecret } from './services/tenan
    console user per role. Development keys are fixed so a local Amazoo can be
    wired without copy-paste; production requires explicit values. */
 
-const DEV_API_KEY = 'ngk_sbx_amazoo_local_development_only_key';
+export const DEV_API_KEY = 'ngk_sbx_amazoo_local_development_only_key';
 const DEV_WEBHOOK_SECRET = 'whsec_amazoo_local_development_only_secret';
 const DEV_PASSWORD = 'NoosGuard!2026-demo';
 const DEV_PUBLISHABLE_KEY = 'ngp_amazoo_local_development';

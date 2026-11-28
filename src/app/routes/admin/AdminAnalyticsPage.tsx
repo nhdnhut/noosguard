@@ -117,7 +117,7 @@ export default function AdminAnalyticsPage() {
       {!data && <LoadState loading={loading} error={error} onRetry={reload} />}
       {data && tt && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <Stat label={a.totals.sessions} value={tt.sessions} />
             <Stat label={a.totals.allowed} value={value('allowed')} tone="ok" />
             <Stat label={a.totals.held} value={value('held')} tone="warn" />

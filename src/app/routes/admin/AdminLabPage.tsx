@@ -206,8 +206,8 @@ function DatasetPanel({ lab, reload }: { lab: LabSummary; reload: () => Promise<
       {ds?.status === 'GENERATING' && (
         <div role="status" aria-live="polite" className="space-y-2">
           <p className="text-sm font-semibold">{fill(d.generating, { progress: ds.progress })}</p>
-          <span className="block h-2 overflow-hidden rounded-full bg-[var(--viz-track)]">
-            <span className="block h-full rounded-full bg-[var(--viz-series-1)] transition-[width]" style={{ width: `${ds.progress}%` }} />
+          <span className="block h-2 overflow-hidden bg-[var(--viz-track)]">
+            <span className="block h-full bg-[var(--viz-series-1)] transition-[width]" style={{ width: `${ds.progress}%` }} />
           </span>
         </div>
       )}
@@ -219,7 +219,7 @@ function DatasetPanel({ lab, reload }: { lab: LabSummary; reload: () => Promise<
       )}
       {ready && lab.composition && (
         <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
             <Stat label={d.cards} value={ds.card_count.toLocaleString()} />
             <Stat label={d.dump} value={(ds.card_count - lab.composition.owned).toLocaleString()} tone="warn" />
             <Stat label={d.users} value={ds.user_count.toLocaleString()} />
@@ -526,7 +526,7 @@ function RunPanel({
       }
     >
       <ErrorNote error={act.error ?? run.error} />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {STAT_ORDER.filter((k) => stats[k] !== undefined).map((k) => (
           <Stat key={k} label={r.stats[k]} value={k.endsWith('Vnd') ? vnd(stats[k]) : stats[k].toLocaleString()} tone={statTone(k, stats[k])} />
         ))}

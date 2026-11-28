@@ -67,9 +67,7 @@ export function PublicNavbar() {
   return (
     <header
       ref={navRef}
-      className={`sticky top-0 z-40 border-b border-[var(--ng-border-subtle)] bg-[var(--ng-bg-page)]/94 backdrop-blur-md transition-shadow duration-200 ${
-        scrolled ? 'shadow-sm' : ''
-      }`}
+      className={`sticky top-0 z-40 border-b border-[var(--ng-border-subtle)] bg-[var(--ng-bg-page)] ${scrolled ? 'border-[var(--ng-accent)]' : ''}`}
     >
       {/* Unified Full-Width Collision-Proof Flex Topbar */}
       <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -95,7 +93,7 @@ export function PublicNavbar() {
                 aria-expanded={isOpen}
                 aria-controls="noosguard-mega-menu"
                 onClick={() => setOpenDropdown(isOpen ? null : group.id)}
-                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${
+                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border px-3.5 font-display text-[13px] font-semibold uppercase tracking-[0.03em] transition-colors ${
                   isOpen
                     ? 'border-[var(--ng-accent)] bg-[var(--ng-bg-elevated)] text-[var(--ng-text-primary)]'
                     : isActive
@@ -121,7 +119,7 @@ export function PublicNavbar() {
             type="button"
             onClick={toggleAdminTheme}
             aria-label={themeToggleLabel}
-            className="cf-keycap inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full"
+            className="cf-keycap inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center"
           >
             {isLight ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
           </button>
@@ -129,7 +127,7 @@ export function PublicNavbar() {
           <div
             role="group"
             aria-label={t.common.languageLabel}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] p-0.5"
+            className="inline-flex shrink-0 items-center gap-0.5 border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] p-0.5"
           >
             {(['vi', 'en'] as const).map((code) => (
               <button
@@ -137,7 +135,7 @@ export function PublicNavbar() {
                 type="button"
                 onClick={() => setLocale(code)}
                 aria-pressed={locale === code}
-                className={`h-7 min-w-[32px] cursor-pointer rounded-full px-2.5 text-[11px] font-bold uppercase transition-colors ${
+                className={`h-7 min-w-[32px] cursor-pointer px-2.5 text-[11px] font-bold uppercase transition-colors ${
                   locale === code
                     ? 'cf-keycap-active'
                     : 'text-[var(--ng-text-muted)] hover:text-[var(--ng-text-primary)]'
@@ -150,14 +148,14 @@ export function PublicNavbar() {
 
           <Link
             to={ROUTES.admin}
-            className="cf-keycap inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold"
+            className="cf-keycap inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-semibold"
           >
             <TerminalWindow size={14} aria-hidden="true" />
             <span>{t.common.nav.adminConsole}</span>
           </Link>
 
           <Button
-            to={`${ROUTES.enterprise}#inquiry`}
+            to={ROUTES.adminSignup}
             className="min-h-[38px] h-9 shrink-0 px-4 py-1.5 text-xs"
           >
             {t.common.nav.deployCta}
@@ -170,7 +168,7 @@ export function PublicNavbar() {
             type="button"
             onClick={toggleAdminTheme}
             aria-label={themeToggleLabel}
-            className="cf-keycap inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+            className="cf-keycap inline-flex h-10 w-10 cursor-pointer items-center justify-center"
           >
             {isLight ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
           </button>
@@ -179,7 +177,7 @@ export function PublicNavbar() {
           <div
             role="group"
             aria-label={t.common.languageLabel}
-            className="hidden shrink-0 items-center gap-0.5 rounded-full border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] p-0.5 sm:inline-flex"
+            className="hidden shrink-0 items-center gap-0.5 border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] p-0.5 sm:inline-flex"
           >
             {(['vi', 'en'] as const).map((code) => (
               <button
@@ -187,7 +185,7 @@ export function PublicNavbar() {
                 type="button"
                 onClick={() => setLocale(code)}
                 aria-pressed={locale === code}
-                className={`h-8 min-w-[32px] cursor-pointer rounded-full px-2.5 text-[11px] font-bold uppercase ${
+                className={`h-8 min-w-[32px] cursor-pointer px-2.5 text-[11px] font-bold uppercase ${
                   locale === code
                     ? 'cf-keycap-active'
                     : 'text-[var(--ng-text-muted)] hover:text-[var(--ng-text-primary)]'
@@ -201,7 +199,7 @@ export function PublicNavbar() {
           <button
             type="button"
             onClick={() => setLocale(locale === 'vi' ? 'en' : 'vi')}
-            className="cf-keycap inline-flex h-10 min-w-[40px] cursor-pointer items-center justify-center rounded-full px-2.5 text-xs font-bold uppercase sm:hidden"
+            className="cf-keycap inline-flex h-10 min-w-[40px] cursor-pointer items-center justify-center px-2.5 text-xs font-bold uppercase sm:hidden"
             aria-label={`${t.common.languageLabel}: ${locale.toUpperCase()}`}
           >
             {locale.toUpperCase()}
@@ -209,7 +207,7 @@ export function PublicNavbar() {
 
           <Link
             to={ROUTES.admin}
-            className="cf-keycap hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold md:inline-flex"
+            className="cf-keycap hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 text-xs font-semibold md:inline-flex"
           >
             <TerminalWindow size={14} aria-hidden="true" />
             <span>{t.common.nav.adminConsole}</span>
@@ -221,7 +219,7 @@ export function PublicNavbar() {
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav-drawer"
             aria-label={mobileOpen ? t.common.nav.closeMenu : t.common.nav.openMenu}
-            className="cf-keycap inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+            className="cf-keycap inline-flex h-10 w-10 cursor-pointer items-center justify-center"
           >
             {mobileOpen ? <X size={19} aria-hidden="true" /> : <List size={19} aria-hidden="true" />}
           </button>
@@ -239,7 +237,7 @@ export function PublicNavbar() {
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             className="absolute inset-x-0 top-full hidden px-4 xl:block"
           >
-            <div className="mx-auto max-w-[1320px] border-x border-b border-[var(--ng-border-strong)] bg-[var(--ng-bg-surface)] p-4 shadow-2xl">
+            <div className="mx-auto max-w-[1320px] border-x border-b border-[var(--ng-border-strong)] bg-[var(--ng-bg-surface)] p-4">
               <div className="grid grid-cols-5 divide-x divide-[var(--ng-border-subtle)] overflow-hidden border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-page)]">
                 {t.common.nav.groups.map((group) => {
                   const isCurrent = group.id === openDropdown;
@@ -339,7 +337,7 @@ export function PublicNavbar() {
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? undefined : { opacity: 0, y: -6 }}
             transition={{ duration: 0.16 }}
-            className="max-h-[calc(100vh-4.5rem)] overflow-y-auto border-t border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)] px-4 py-5 shadow-2xl xl:hidden"
+            className="max-h-[calc(100vh-4.5rem)] overflow-y-auto border-t border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)] px-4 py-5 xl:hidden"
           >
             <div className="mx-auto flex max-w-7xl flex-col gap-5">
               {t.common.nav.groups.map((group) => (
@@ -364,7 +362,7 @@ export function PublicNavbar() {
                 </div>
               ))}
               <div className="flex flex-col gap-2.5 pt-1">
-                <Button to={`${ROUTES.enterprise}#inquiry`} className="w-full">
+                <Button to={ROUTES.adminSignup} className="w-full">
                   {t.common.nav.deployCta}
                 </Button>
                 <Button to={ROUTES.contact} variant="outline" className="w-full">

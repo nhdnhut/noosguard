@@ -5,7 +5,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 DEMO_DATA=false
-for a in "$@"; do [ "$a" = "--demo-data" ] && DEMO_DATA=true; done
+LOCAL=false
+for a in "$@"; do
+  [ "$a" = "--demo-data" ] && DEMO_DATA=true
+  [ "$a" = "--local" ] && LOCAL=true   # this machine: *.localhost + Caddy local CA
+done
+COMPOSE=(docker compose -f docker-compose.prod.yml)
+[ "$LOCAL" = true ] && COMPOSE+=(-f docker-compose.local.yml)
 
 command -v docker >/dev/null || { echo "Docker is not installed. See https://docs.docker.com/engine/install/" >&2; exit 1; }
 docker compose version >/dev/null || { echo "Docker Compose v2 is required." >&2; exit 1; }
@@ -34,6 +40,7 @@ NG_AMAZOO_LIVE_PK=ngp_live_$(rnd 16)
 NG_AMAZOO_WEBHOOK_SECRET=whsec_$(rnd 24)
 AMAZOO_SESSION_SECRET=$(rnd 32)
 AMAZOO_SECRETS_KEY=$(rnd 32)
+NG_RUNNER_TOKEN=$(rnd 32)
 AMAZOO_SUPERADMIN_PASSWORD=Az-$(pw)
 AMAZOO_STAFF_PASSWORD=Az-$(pw)
 AMAZOO_DIR=${AMAZOO_DIR:-../../amazoo}
@@ -46,11 +53,11 @@ fi
 set -a; . ./.env; set +a
 [ -d "${AMAZOO_DIR}" ] || { echo "Amazoo source not found at ${AMAZOO_DIR}" >&2; exit 1; }
 
-docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+"${COMPOSE[@]}" --env-file .env up -d --build
 
 echo "[deploy] waiting for NoosGuard to become healthy…"
 for i in $(seq 1 90); do
-  if docker compose -f docker-compose.prod.yml exec -T noosguard node -e "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then
+  if "${COMPOSE[@]}" exec -T noosguard node -e "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then
     ok=1; break
   fi
   sleep 2
@@ -59,7 +66,7 @@ done
 
 if [ "$DEMO_DATA" = true ]; then
   echo "[deploy] populating judged demo data (Sandbox Lab + trained model)…"
-  docker compose -f docker-compose.prod.yml exec -T -e NG_SEED_PASSWORD="$NG_SEED_PASSWORD" noosguard node --import tsx server/scripts/demoBootstrap.ts
+  "${COMPOSE[@]}" exec -T -e NG_SEED_PASSWORD="$NG_SEED_PASSWORD" noosguard node --import tsx server/scripts/demoBootstrap.ts
 fi
 
 cat <<OUT

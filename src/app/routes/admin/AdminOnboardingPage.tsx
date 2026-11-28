@@ -1,18 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle, Circle, CircleNotch, RocketLaunch } from '@phosphor-icons/react';
-import { api, type TenantRow } from '../../../console/api';
+import { CheckCircle, Circle, CircleNotch } from '@phosphor-icons/react';
+import { api } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { SnippetTabs, type Platform } from '../../../console/snippets';
-import { Btn, CopyValue, ErrorNote, Field, fill, PageHeader, Panel, Select, useAction, Callout, toneText, calloutOk } from '../../../console/ui';
+import { Btn, CopyValue, ErrorNote, Field, fill, PageHeader, Panel, Pill, Select, useAction, Callout, toneText, calloutOk } from '../../../console/ui';
 import { usePoll } from '../../../console/usePoll';
 import { useLiveStream } from '../../../console/useLiveStream';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
 
-const STEPS = ['profile', 'site', 'keys', 'install', 'verify', 'protect'] as const;
+/* Three steps for a small seller: say where you sell, connect (or skip), and
+   watch a real test checkout get protected. Every step can be revisited. */
+const STEPS = ['shop', 'connect', 'try'] as const;
 type Step = (typeof STEPS)[number];
+const TRY_KINDS = ['legit', 'stolen_card', 'takeover', 'bot'] as const;
+type TryKind = (typeof TRY_KINDS)[number];
+
+interface LabStep {
+  seq: number;
+  actor: string;
+  action: string;
+  outcome: string;
+  layer: string;
+  detail: { orderRef?: string; sessionId?: string; amount?: number; reasons?: string[]; code?: string };
+}
 
 interface Connection {
   checks: { api: { status: string; lastSeen: string | null }; sdk: { status: string; lastSeen: string | null }; events: { status: string } };
@@ -64,7 +77,7 @@ export default function AdminOnboardingPage() {
   const act = useAction();
   const creating = params.get('new') === '1';
 
-  useDocumentMeta({ title: `${o.steps.profile} | NoosGuard`, description: o.subtitle, canonicalPath: ROUTES.adminOnboarding });
+  useDocumentMeta({ title: `${o.steps.shop} | NoosGuard`, description: o.subtitle, canonicalPath: ROUTES.adminOnboarding });
 
   // Onboarding always happens in test mode.
   useEffect(() => {
@@ -72,9 +85,8 @@ export default function AdminOnboardingPage() {
   }, [mode, setMode]);
 
   const done = tenant?.onboarding ?? {};
-  const firstOpen = STEPS.find((s) => !done[s]) ?? 'protect';
-  const [step, setStep] = useState<Step>(firstOpen);
-  useEffect(() => setStep(STEPS.find((s) => !(tenant?.onboarding ?? {})[s]) ?? 'protect'), [tenantId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [step, setStep] = useState<Step>(STEPS.find((x) => !done[x]) ?? 'try');
+  useEffect(() => setStep(STEPS.find((x) => !(tenant?.onboarding ?? {})[x]) ?? 'try'), [tenantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const conn = usePoll<Connection>(tenantId && !creating ? tp('/connection') : null, 4000);
   const { events } = useLiveStream(20);
@@ -84,37 +96,36 @@ export default function AdminOnboardingPage() {
     conn.data?.checks.sdk.status === 'connected' ||
     events.some((e) => e.type === 'api.request' || e.type === 'sdk.beacon');
 
-  const [profile, setProfile] = useState({ industry: '', country: 'VN', volume: '', plan: 'starter' });
-  useEffect(() => {
-    if (tenant)
-      setProfile({
-        industry: tenant.industry ?? '',
-        country: tenant.country ?? 'VN',
-        volume: tenant.monthly_volume ?? '',
-        plan: tenant.plan ?? 'starter',
-      });
-  }, [tenant]);
   const [site, setSite] = useState({ name: '', domain: '', platform: 'custom' as Platform });
   const [secret, setSecret] = useState<string | null>(null);
-  const [modules, setModules] = useState<TenantRow['modules']>({ noosid: true, pulse: true, shield: true, ai: true });
-  useEffect(() => {
-    if (tenant?.modules) setModules(tenant.modules);
-  }, [tenant]);
 
-  const mark = async (patch: Record<string, unknown>, s: Step) => {
-    await api.patch(`/tenants/${tenantId}`, { ...patch, onboarding: { [s]: true } });
+  const mark = async (patch: Record<string, unknown>, st: Step) => {
+    await api.patch(`/tenants/${tenantId}`, { ...patch, onboarding: { [st]: true } });
     await refreshTenants();
-    const next = STEPS[STEPS.indexOf(s) + 1];
+    const next = STEPS[STEPS.indexOf(st) + 1];
     if (next) setStep(next);
   };
 
-  // Auto-complete "verify" the moment traffic is seen.
+  /* ---- "Try it now": a real checkout through the public API (Test mode) */
+  const [runId, setRunId] = useState<string | null>(null);
+  const [kind, setKind] = useState<TryKind | null>(null);
+  const run = usePoll<{ run: { status: string; error: string | null }; steps: LabStep[] }>(runId ? tp(`/lab/runs/${runId}`) : null, 900);
+  const runDone = run.data && run.data.run.status !== 'RUNNING';
   useEffect(() => {
-    if (step === 'verify' && sawTraffic && !done.verify && tenantId) void mark({}, 'verify');
-  }, [step, sawTraffic]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (runDone && !done.try && tenantId) {
+      void api.patch(`/tenants/${tenantId}`, { status: 'SANDBOX', onboarding: { try: true } }).then(refreshTenants);
+    }
+  }, [runDone]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startTry = (k: TryKind) =>
+    act.run(`try-${k}`, async () => {
+      setKind(k);
+      setRunId(null);
+      const res = await api.post<{ id: string }>(tp('/lab/try'), { kind: k });
+      setRunId(res.id);
+    });
 
   const platform: Platform = (conn.data?.sites[0]?.platform as Platform) ?? site.platform;
-  const doneCount = useMemo(() => STEPS.filter((s) => done[s]).length, [done]);
+  const doneCount = useMemo(() => STEPS.filter((x) => done[x]).length, [done]);
 
   if (creating) {
     return (
@@ -126,7 +137,7 @@ export default function AdminOnboardingPage() {
             setTenantId(id);
             params.delete('new');
             setParams(params, { replace: true });
-            setStep('profile');
+            setStep('shop');
           }}
         />
       </div>
@@ -135,6 +146,8 @@ export default function AdminOnboardingPage() {
   if (!tenant) return null;
 
   const lastSeen = conn.data?.checks.api.lastSeen ?? conn.data?.checks.sdk.lastSeen;
+  const steps = [...(run.data?.steps ?? [])].reverse();
+  const outcomeTone = (x: string) => (x === 'approved' ? 'ok' : x === 'held' ? 'warn' : x === 'declined' ? 'neutral' : 'bad');
 
   return (
     <div className="space-y-6">
@@ -144,16 +157,16 @@ export default function AdminOnboardingPage() {
         aside={<span className="font-mono-tabular text-xs text-[var(--ng-admin-text-muted)]">{fill(o.progress, { done: doneCount, total: STEPS.length })}</span>}
       />
       <ErrorNote error={act.error} />
-      <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
         <ol className="cf-admin-panel h-fit space-y-1 rounded-xl p-2">
-          {STEPS.map((s, i) => {
-            const isDone = Boolean(done[s]);
-            const active = s === step;
+          {STEPS.map((x, i) => {
+            const isDone = Boolean(done[x]);
+            const active = x === step;
             return (
-              <li key={s}>
+              <li key={x}>
                 <button
                   type="button"
-                  onClick={() => setStep(s)}
+                  onClick={() => setStep(x)}
                   aria-current={active ? 'step' : undefined}
                   className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-medium ${
                     active ? 'bg-[var(--ng-admin-elevated)] text-[var(--ng-admin-text)]' : 'text-[var(--ng-admin-text-secondary)] hover:bg-[var(--ng-admin-hover)]'
@@ -165,7 +178,7 @@ export default function AdminOnboardingPage() {
                     <Circle size={18} className="shrink-0 text-[var(--ng-admin-text-muted)]" aria-hidden="true" />
                   )}
                   <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">{i + 1}</span>
-                  {o.steps[s]}
+                  {o.steps[x]}
                 </button>
               </li>
             );
@@ -175,59 +188,16 @@ export default function AdminOnboardingPage() {
         <Panel title={o.steps[step]}>
           <p className="mb-4 max-w-2xl text-sm text-[var(--ng-admin-text-secondary)]">{o.stepHelp[step]}</p>
 
-          {step === 'profile' && (
-            <form
-              className="grid max-w-2xl gap-3 sm:grid-cols-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void act.run('profile', () =>
-                  mark({ industry: profile.industry || null, country: profile.country, monthlyVolume: profile.volume || null, plan: profile.plan }, 'profile'),
-                );
-              }}
-            >
-              <Field label={o.industry} value={profile.industry} onChange={(e) => setProfile({ ...profile, industry: e.target.value })} />
-              <Select
-                label={o.country}
-                value={profile.country}
-                onChange={(v) => setProfile({ ...profile, country: v })}
-                options={[
-                  { value: 'VN', label: 'Việt Nam' },
-                  { value: 'SG', label: 'Singapore' },
-                  { value: 'TH', label: 'Thailand' },
-                  { value: 'ID', label: 'Indonesia' },
-                  { value: 'US', label: 'United States' },
-                ]}
-              />
-              <Select
-                label={o.volume}
-                value={profile.volume}
-                onChange={(v) => setProfile({ ...profile, volume: v })}
-                options={[{ value: '', label: '—' }, ...o.volumes.map((v) => ({ value: v, label: v }))]}
-              />
-              <Select
-                label={o.plan}
-                value={profile.plan}
-                onChange={(v) => setProfile({ ...profile, plan: v })}
-                options={(['starter', 'business', 'enterprise'] as const).map((p) => ({ value: p, label: o.plans[p] }))}
-              />
-              <div className="sm:col-span-2">
-                <Btn type="submit" variant="primary" busy={act.busy === 'profile'}>
-                  {o.next}
-                </Btn>
-              </div>
-            </form>
-          )}
-
-          {step === 'site' && (
+          {step === 'shop' && (
             <div className="max-w-2xl space-y-4">
               {(conn.data?.sites ?? []).length > 0 && (
                 <ul className="space-y-1.5 text-xs">
-                  {conn.data!.sites.map((s) => (
-                    <li key={s.id} className="flex items-center gap-2 rounded-lg border border-[var(--ng-admin-border)] px-3 py-2">
+                  {conn.data!.sites.map((x) => (
+                    <li key={x.id} className="flex items-center gap-2 rounded-lg border border-[var(--ng-admin-border)] px-3 py-2">
                       <CheckCircle size={15} weight="fill" className={toneText('ok')} aria-hidden="true" />
-                      <span className="font-semibold">{s.name}</span>
-                      <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">{s.domain}</span>
-                      <span className="ml-auto text-[var(--ng-admin-text-muted)]">{o.platforms[s.platform] ?? s.platform}</span>
+                      <span className="font-semibold">{x.name}</span>
+                      <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">{x.domain}</span>
+                      <span className="ml-auto text-[var(--ng-admin-text-muted)]">{o.platforms[x.platform] ?? x.platform}</span>
                     </li>
                   ))}
                 </ul>
@@ -237,127 +207,138 @@ export default function AdminOnboardingPage() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   void act.run('site', async () => {
-                    await api.post(`/tenants/${tenantId}/sites`, site);
+                    await api.post(`/tenants/${tenantId}/sites`, { ...site, name: site.name.trim() || site.domain.trim() });
                     setSite({ name: '', domain: '', platform: site.platform });
                     await conn.reload();
-                    await refreshTenants();
-                    setStep('keys');
+                    await mark({}, 'shop');
                   });
                 }}
               >
-                <Field label={o.siteName} value={site.name} onChange={(e) => setSite({ ...site, name: e.target.value })} />
                 <Field label={o.domain} value={site.domain} placeholder="shop.example.vn" onChange={(e) => setSite({ ...site, domain: e.target.value })} />
+                <Field label={o.siteName} value={site.name} onChange={(e) => setSite({ ...site, name: e.target.value })} />
                 <Select
                   label={o.platform}
                   value={site.platform}
                   onChange={(v) => setSite({ ...site, platform: v as Platform })}
-                  options={(Object.keys(o.platforms) as Platform[]).map((p) => ({ value: p, label: o.platforms[p] }))}
+                  options={(Object.keys(o.platforms) as Platform[]).map((x) => ({ value: x, label: o.platforms[x] }))}
                 />
-                <div className="sm:col-span-3">
-                  <Btn type="submit" variant="primary" busy={act.busy === 'site'} disabled={site.name.trim().length < 2 || site.domain.trim().length < 3}>
+                <div className="flex flex-wrap gap-2 sm:col-span-3">
+                  <Btn type="submit" variant="primary" busy={act.busy === 'site'} disabled={site.domain.trim().length < 3}>
                     {o.addSite}
+                  </Btn>
+                  <Btn busy={act.busy === 'noSite'} onClick={() => void act.run('noSite', () => mark({}, 'shop'))}>
+                    {o.noSite}
                   </Btn>
                 </div>
               </form>
             </div>
           )}
 
-          {step === 'keys' && (
-            <div className="max-w-2xl space-y-4 text-xs">
-              <div>
-                <p className="mb-1 font-semibold">{o.publishableTest}</p>
-                <CopyValue value={tenant.publishable_key} />
+          {step === 'connect' && (
+            <div className="max-w-3xl space-y-4 text-xs">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <p className="mb-1 font-semibold">{o.publishableTest}</p>
+                  <CopyValue value={tenant.publishable_key} />
+                </div>
+                <div>
+                  <p className="mb-1 font-semibold">{o.secretTest}</p>
+                  {secret ? (
+                    <Callout tone="warn" title={o.secretShownOnce}>
+                      <CopyValue value={secret} />
+                    </Callout>
+                  ) : (
+                    <Btn
+                      variant="primary"
+                      busy={act.busy === 'key'}
+                      onClick={() =>
+                        act.run('key', async () => {
+                          const res = await api.post<{ key: string }>(`/tenants/${tenantId}/keys`, { label: 'Server · test', livemode: false });
+                          setSecret(res.key);
+                        })
+                      }
+                    >
+                      {o.createTestKey}
+                    </Btn>
+                  )}
+                </div>
               </div>
-              {secret ? (
-                <Callout tone="warn" title={o.secretShownOnce}>
-                  <CopyValue value={secret} />
-                </Callout>
-              ) : (
-                <Btn
-                  variant="primary"
-                  busy={act.busy === 'key'}
-                  onClick={() =>
-                    act.run('key', async () => {
-                      const res = await api.post<{ key: string }>(`/tenants/${tenantId}/keys`, { label: 'Server · test', livemode: false });
-                      setSecret(res.key);
-                      await refreshTenants();
-                    })
-                  }
-                >
-                  {o.createTestKey}
-                </Btn>
-              )}
-              {(secret || done.keys) && (
-                <Btn onClick={() => setStep('install')}>{o.next}</Btn>
-              )}
-            </div>
-          )}
-
-          {step === 'install' && (
-            <div className="max-w-3xl space-y-4">
               <SnippetTabs publishable={tenant.publishable_key} secret={secret} platform={platform} />
-              <Btn variant="primary" busy={act.busy === 'install'} onClick={() => act.run('install', () => mark({}, 'install'))}>
-                {o.markDone}
-              </Btn>
-            </div>
-          )}
-
-          {step === 'verify' && (
-            <div className="max-w-2xl space-y-4">
               <div
                 role="status"
                 aria-live="polite"
-                className={`flex items-center gap-3 rounded-xl border p-4 text-sm ${
+                className={`flex items-center gap-3 rounded-xl border p-3 text-sm ${
                   sawTraffic ? calloutOk : 'border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] text-[var(--ng-admin-text-secondary)]'
                 }`}
               >
-                {sawTraffic ? (
-                  <CheckCircle size={22} weight="fill" aria-hidden="true" />
-                ) : (
-                  <CircleNotch size={22} className="animate-spin" aria-hidden="true" />
-                )}
+                {sawTraffic ? <CheckCircle size={20} weight="fill" aria-hidden="true" /> : <CircleNotch size={20} className="animate-spin" aria-hidden="true" />}
                 {sawTraffic
                   ? fill(o.received, { when: lastSeen ? new Date(lastSeen).toLocaleTimeString(locale === 'vi' ? 'vi-VN' : 'en-US') : '' })
                   : o.waiting}
               </div>
-              <SnippetTabs publishable={tenant.publishable_key} secret={secret} platform={platform} />
-              {!sawTraffic && (
-                <Btn onClick={() => setStep('protect')}>{o.skip}</Btn>
-              )}
+              <div className="flex flex-wrap gap-2">
+                <Btn variant="primary" busy={act.busy === 'connect'} onClick={() => void act.run('connect', () => mark({}, 'connect'))}>
+                  {sawTraffic ? o.next : o.connectLater}
+                </Btn>
+              </div>
             </div>
           )}
 
-          {step === 'protect' && (
-            <div className="max-w-2xl space-y-4">
-              <ul className="space-y-2">
-                {(Object.keys(modules) as Array<keyof TenantRow['modules']>).map((k) => (
-                  <li key={k}>
-                    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[var(--ng-admin-border)] px-3 py-2.5 text-sm">
-                      <span>{t.console.business.modules[k]}</span>
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 accent-[var(--ng-accent)]"
-                        checked={modules[k]}
-                        onChange={(e) => setModules({ ...modules, [k]: e.target.checked })}
-                      />
-                    </label>
-                  </li>
+          {step === 'try' && (
+            <div className="space-y-5">
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                {TRY_KINDS.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    disabled={Boolean(act.busy) || (Boolean(runId) && !runDone)}
+                    onClick={() => void startTry(k)}
+                    className={`rounded-xl border p-3 text-left transition-colors disabled:cursor-wait disabled:opacity-60 ${
+                      kind === k ? 'border-[var(--ng-accent)] bg-[var(--ng-accent)]/10' : 'border-[var(--ng-admin-border)] hover:bg-[var(--ng-admin-hover)]'
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold text-[var(--ng-admin-text)]">{o.tries[k].title}</span>
+                    <span className="mt-1 block text-[11px] leading-snug text-[var(--ng-admin-text-muted)]">{o.tries[k].hint}</span>
+                  </button>
                 ))}
-              </ul>
-              <Btn
-                variant="primary"
-                busy={act.busy === 'protect'}
-                onClick={() =>
-                  act.run('protect', async () => {
-                    await api.patch(`/tenants/${tenantId}`, { modules, status: 'SANDBOX', onboarding: { protect: true } });
-                    await refreshTenants();
-                    navigate(ROUTES.admin);
-                  })
-                }
-              >
-                <RocketLaunch size={15} aria-hidden="true" />
-                {o.finish}
-              </Btn>
+              </div>
+              {act.busy?.startsWith('try-') && (
+                <p role="status" className="flex items-center gap-2 text-xs text-[var(--ng-admin-text-muted)]">
+                  <CircleNotch size={15} className="animate-spin" aria-hidden="true" /> {o.preparing}
+                </p>
+              )}
+              {runId && (
+                <div className="space-y-2" aria-live="polite">
+                  {steps.length === 0 && !runDone && (
+                    <p className="flex items-center gap-2 text-xs text-[var(--ng-admin-text-muted)]">
+                      <CircleNotch size={15} className="animate-spin" aria-hidden="true" /> {o.running}
+                    </p>
+                  )}
+                  <ol className="space-y-1.5">
+                    {steps.map((x) => (
+                      <li key={x.seq} className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--ng-admin-border)] px-3 py-2 text-xs">
+                        <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">#{x.seq}</span>
+                        <span className="font-semibold text-[var(--ng-admin-text)]">{x.actor}</span>
+                        <span className="text-[var(--ng-admin-text-secondary)]">{x.action}</span>
+                        <Pill tone={outcomeTone(x.outcome)}>{o.outcomes[x.outcome as 'held'] ?? x.outcome}</Pill>
+                        <span className="text-[var(--ng-admin-text-muted)]">{o.layers[x.layer as 'pulse'] ?? x.layer}</span>
+                        {x.detail.reasons && x.detail.reasons.length > 0 && (
+                          <span className="w-full truncate font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">{x.detail.reasons.join(' · ')}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                  {run.data?.run.error && <ErrorNote error={run.data.run.error} />}
+                  {runDone && (
+                    <Callout tone="ok" live>
+                      <span>{o.tryDone}</span>{' '}
+                      <button type="button" onClick={() => navigate(ROUTES.adminAi)} className="font-semibold underline">{o.openReview}</button>
+                      {' · '}
+                      <button type="button" onClick={() => navigate(ROUTES.admin)} className="font-semibold underline">{o.openOverview}</button>
+                    </Callout>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </Panel>

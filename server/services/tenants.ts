@@ -1,6 +1,6 @@
 import type { Queryable } from '../db';
 import { encryptSecret, randomToken, sha256Hex, uuid } from '../lib/crypto';
-import { unauthorized } from '../lib/http';
+import { forbidden, unauthorized } from '../lib/http';
 import { audit, type Actor } from './audit';
 import type { Tenant } from './trust';
 
@@ -10,12 +10,13 @@ import type { Tenant } from './trust';
 export async function tenantFromApiKey(q: Queryable, raw: string | undefined): Promise<Tenant & { keyId: string }> {
   if (!raw || !raw.startsWith('ngk_')) throw unauthorized('Missing or malformed API key.');
   const [row] = await q.query<Omit<Tenant, 'livemode'> & { key_id: string; livemode: boolean }>(
-    `SELECT t.id, t.slug, t.name, t.pulse_config, k.id AS key_id, k.livemode
+    `SELECT t.id, t.slug, t.name, t.pulse_config, k.id AS key_id, k.livemode, (t.suspended_at IS NOT NULL) AS suspended
      FROM api_keys k JOIN tenants t ON t.id = k.tenant_id
      WHERE k.key_hash = $1 AND k.revoked_at IS NULL`,
     [sha256Hex(raw)],
   );
   if (!row) throw unauthorized('API key is invalid or revoked.');
+  if ((row as { suspended?: boolean }).suspended) throw forbidden('This NoosGuard account is suspended. Contact NoosGuard support.');
   await q.query(`UPDATE api_keys SET last_used_at=NOW() WHERE id=$1`, [row.key_id]);
   return {
     id: row.id,
@@ -37,10 +38,10 @@ export async function tenantFromPublishableKey(q: Queryable, pk: string | undefi
                      WHEN s.domain LIKE 'localhost%' OR s.domain LIKE '127.%' THEN 'http://' || s.domain
                      ELSE 'https://' || s.domain END
          FROM sites s WHERE s.tenant_id = t.id)) o) AS allowed_origins
-     FROM tenants t WHERE t.publishable_key=$1 OR t.publishable_key_live=$1`,
+     FROM tenants t WHERE (t.publishable_key=$1 OR t.publishable_key_live=$1) AND t.suspended_at IS NULL`,
     [pk],
   );
-  if (!row) throw unauthorized('Unknown publishable key.');
+  if (!row) throw unauthorized('Unknown or suspended publishable key.');
   return row;
 }
 

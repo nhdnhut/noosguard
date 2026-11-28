@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, type Proposal, type TrustSession, type WindowCounts, type WindowPrediction } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
@@ -39,8 +40,30 @@ export default function AdminAiPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkNote, setBulkNote] = useState('');
   const [page, setPage] = useState(0);
+  const [cursor, setCursor] = useState(0);
+  const navigate = useNavigate();
   const [amount, setAmount] = useState('500');
   const [rationale, setRationale] = useState('');
+
+  // Keyboard review: J/K move, Enter opens, R releases, X rejects (focused row).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const rows = pageRowsRef.current;
+      if (!rows.length) return;
+      const k = e.key.toLowerCase();
+      if (k === 'j') setCursor((n) => Math.min(rows.length - 1, n + 1));
+      else if (k === 'k') setCursor((n) => Math.max(0, n - 1));
+      else if (k === 'enter') navigate(`${ROUTES.adminSessions}/${rows[cursorRef.current]?.id}`);
+      else if ((k === 'r' || k === 'x') && allowed('review') && rows[cursorRef.current]) decideOneRef.current(rows[cursorRef.current].id, k === 'r' ? 'release' : 'reject');
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navigate, allowed]);
 
   useDocumentMeta({ title: `${c.ai.title} | NoosGuard Console`, description: c.ai.subtitle, canonicalPath: ROUTES.adminAi });
 
@@ -76,6 +99,16 @@ export default function AdminAiPage() {
       refresh();
     });
   const live = ai.data?.live;
+  const pageRowsRef = useRef(pageRows);
+  pageRowsRef.current = pageRows;
+  const cursorRef = useRef(cursor);
+  cursorRef.current = Math.min(cursor, Math.max(0, pageRows.length - 1));
+  const decideOneRef = useRef(decideOne);
+  decideOneRef.current = decideOne;
+  const waited = (iso: string) => {
+    const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    return m < 60 ? `${m}′` : m < 1440 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${Math.floor(m / 1440)}d`;
+  };
 
   return (
     <div className="space-y-6">
@@ -107,6 +140,7 @@ export default function AdminAiPage() {
                 </Btn>
               </div>
             )}
+            <p className="mb-2 hidden text-[11px] text-[var(--ng-admin-text-muted)] md:block">{c.ai.keys}</p>
             <Table
               head={[
                 allowed('review') ? (
@@ -131,11 +165,16 @@ export default function AdminAiPage() {
                 c.ai.colCustomer,
                 c.ai.colAmount,
                 c.ai.colWhy,
+                c.ai.colSuggestion,
                 allowed('review') ? c.common.actions : '',
               ]}
             >
-              {pageRows.map((s) => (
-                <tr key={s.id} className={selected.has(s.id) ? 'bg-[var(--ng-admin-elevated)]' : ''}>
+              {pageRows.map((s, rowIdx) => (
+                <tr
+                  key={s.id}
+                  aria-current={rowIdx === cursorRef.current ? 'true' : undefined}
+                  className={`${selected.has(s.id) ? 'bg-[var(--ng-admin-elevated)]' : ''} ${rowIdx === cursorRef.current ? 'outline outline-1 -outline-offset-1 outline-[var(--ng-accent)]' : ''}`}
+                >
                   <Td>
                     {allowed('review') && (
                       <input
@@ -155,8 +194,10 @@ export default function AdminAiPage() {
                     )}
                   </Td>
                   <Td mono className="whitespace-nowrap text-[var(--ng-admin-text)]">
-                    {s.orderRef}
-                    <span className="block text-[10.5px] text-[var(--ng-admin-text-muted)]">{fmtTime(s.createdAt, locale)}</span>
+                    <Link to={`${ROUTES.adminSessions}/${s.id}`} className="font-semibold hover:underline">{s.orderRef}</Link>
+                    <span className="block text-[10.5px] text-[var(--ng-admin-text-muted)]">
+                      {fmtTime(s.createdAt, locale)} · {fill(c.ai.waiting, { t: waited(s.createdAt) })}
+                    </span>
                   </Td>
                   <Td mono className="max-w-[180px] truncate">{s.customerRef}</Td>
                   <Td mono className="whitespace-nowrap">{fmtMoney(s.amountCents, s.currency, locale)}</Td>
@@ -168,6 +209,13 @@ export default function AdminAiPage() {
                         </Pill>
                       ))}
                     </span>
+                  </Td>
+                  <Td>
+                    {s.aiSuggestion ? (
+                      <Pill tone={s.aiSuggestion === 'release' ? 'ok' : s.aiSuggestion === 'reject' ? 'bad' : 'warn'}>{c.detail.suggestions[s.aiSuggestion]}</Pill>
+                    ) : (
+                      '—'
+                    )}
                   </Td>
                   <Td>
                     {allowed('review') && (
@@ -223,7 +271,7 @@ export default function AdminAiPage() {
                   {(['normal', 'review', 'technical'] as const).map((k) => (
                     <div key={k} className="flex items-center gap-3">
                       <span className="w-24 shrink-0">{c.windowClass[k]}</span>
-                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--ng-admin-elevated)]">
+                      <span className="h-2 flex-1 overflow-hidden bg-[var(--ng-admin-elevated)]">
                         <span
                           className={`block h-full ${k === 'normal' ? 'bg-emerald-500' : k === 'review' ? 'bg-amber-500' : 'bg-rose-500'}`}
                           style={{ width: `${(live.prediction.probabilities[k] * 100).toFixed(1)}%` }}

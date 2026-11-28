@@ -9,18 +9,24 @@ import { publish } from '../lib/bus';
 import { hashPassword, randomToken, sha256Hex, uuid, verifyPassword } from '../lib/crypto';
 import { validateWebhookUrl } from '../lib/egress';
 import { clientIp, limiter } from '../lib/clientIp';
-import { badRequest, conflict, forbidden, notFound, parse, readJson, unauthorized } from '../lib/http';
+import { ApiError, badRequest, forbidden, notFound, parse, readJson, unauthorized } from '../lib/http';
 import { evaluateWindow } from '../../src/modules/ai/windowModel';
 import { createManualProposal, decideProposal, loadProposal, submitProposal, windowCounts } from '../services/ai';
 import { audit } from '../services/audit';
+import { dashUrl, mailConfigured, sendMail } from '../services/mail';
+import { issueReset } from '../services/passwords';
+import { runIntegrationCheck } from '../services/integration';
 import { DEFAULT_PULSE } from '../services/pulse';
 import { createTenant, issueApiKey, rotateWebhookSecret } from '../services/tenants';
 import { merchantDecision, publicSession } from '../services/trust';
+import { sessionDetail } from '../services/insight';
+import { explain, llmEnabled } from '../services/copilot';
 import { dispatchWebhooks, enqueueWebhook } from '../services/webhooks';
 import { insightsRoutes } from './insights';
 import { labRoutes } from './lab';
 import { mlRoutes } from './ml';
 import { opsRoutes } from './ops';
+import { platformRoutes } from './platform';
 
 /* Console API for the NoosGuard dashboard. Sessions are random tokens stored
    as SHA-256 hashes in HttpOnly SameSite=Strict cookies; mutations also need
@@ -35,6 +41,21 @@ const loginByAccountIp = limiter(5, 5 * 60_000);
 const loginByIp = limiter(30, 15 * 60_000);
 const createBusinessByUser = limiter(10, 24 * 3600_000);
 const signupsByIp = new Map<string, { n: number; until: number }>();
+const forgotByIp = new Map<string, { n: number; until: number }>();
+const checkRuns = new Map<string, number>();
+
+/** "shop.vn" or "https://shop.vn/path" → "https://shop.vn"; null if it is not a public host name. */
+export function normalizeWebsite(input: string): string | null {
+  const v = input.trim();
+  if (!v) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname) || u.username || u.password) return null;
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return null;
+  }
+}
 
 const MEMBER_ROLES = ['OWNER', 'ADMIN', 'ANALYST', 'APPROVER', 'VIEWER'] as const;
 
@@ -140,20 +161,27 @@ export function consoleRoutes(db: Db) {
     if (lim && lim.n >= 5 && lim.until > Date.now()) {
       return c.json({ error: { code: 'rate_limited', message: 'Too many sign-ups from this network. Try again later.' } }, 429);
     }
+    const raw = (await readJson(c)) as Record<string, unknown>;
     const body = parse(
       z.object({
-        company: z.string().trim().min(2).max(120),
+        // Individual sellers need no company name: their shop is named after them.
+        accountType: z.enum(['BUSINESS', 'INDIVIDUAL']).default('BUSINESS'),
+        company: z.string().trim().max(120).optional(),
         name: z.string().trim().min(2).max(120),
         email: z.string().trim().email().max(200),
-        password: z.string().min(12).max(200),
+        password: z.string().min(10).max(200),
         website: z.string().trim().max(200).optional(),
         industry: z.string().trim().max(80).optional(),
       }),
-      await readJson(c),
+      raw,
     );
+    const company = body.company && body.company.length >= 2 ? body.company : body.accountType === 'INDIVIDUAL' ? `${body.name} (shop)` : '';
+    if (!company) throw new ApiError(400, 'company_required', 'Enter your business name.');
+    const website = body.website ? normalizeWebsite(body.website) : null;
+    if (body.website && !website) throw new ApiError(400, 'website_invalid', 'Enter a website like shop.example.vn, or leave it empty.');
     const email = body.email.toLowerCase();
     const [exists] = await db.query(`SELECT 1 FROM users WHERE email=$1`, [email]);
-    if (exists) throw conflict('An account with this email already exists. Sign in instead.');
+    if (exists) throw new ApiError(409, 'email_taken', 'An account with this email already exists. Sign in instead.');
 
     const userId = uuid();
     const tenantId = await db.tx(async (q) => {
@@ -163,22 +191,74 @@ export function consoleRoutes(db: Db) {
         body.name,
         hashPassword(body.password),
       ]);
-      let slug = slugify(body.company);
+      let slug = slugify(company);
       const [taken] = await q.query(`SELECT 1 FROM tenants WHERE slug=$1`, [slug]);
       if (taken) slug = `${slug}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`;
-      const id = await createTenant(q, { id: userId, label: email }, { slug, name: body.company, allowedOrigins: [] });
+      const id = await createTenant(q, { id: userId, label: email }, { slug, name: company, allowedOrigins: [] });
       await q.query(
-        `UPDATE tenants SET status='ONBOARDING', website=$2, industry=$3, publishable_key_live=$4,
+        `UPDATE tenants SET status='ONBOARDING', website=$2, industry=$3, publishable_key_live=$4, account_type=$5,
            onboarding='{"profile": true}'::jsonb WHERE id=$1`,
-        [id, body.website ?? null, body.industry ?? null, `ngp_live_${randomToken(16)}`],
+        [id, website, body.industry ?? null, `ngp_live_${randomToken(16)}`, body.accountType],
       );
       await q.query(`INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1,$2,'OWNER')`, [id, userId]);
-      await audit(q, { id: userId, label: email }, 'account.signup', { tenantId: id, target: body.company });
+      await audit(q, { id: userId, label: email }, 'account.signup', { tenantId: id, target: company, detail: { accountType: body.accountType } });
       return id;
     });
     signupsByIp.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 60 * 60_000 });
+    void sendMail({
+      to: email,
+      subject: `Welcome to NoosGuard, ${body.name}`,
+      text: `Your NoosGuard account for ${company} is ready in test mode.\n\nSign in: ${dashUrl('/admin/login')}\n\nIf you did not create this account, reply to this email.`,
+    });
     await startSession(db, c, userId);
     return c.json({ ...(await mePayload(db, { id: userId, email, name: body.name, role: 'MERCHANT' })), tenantId }, 201);
+  });
+
+  /** Completes a one-time password link issued by NoosGuard staff. */
+  /** Self-serve password reset. Same answer whether or not the email has an
+      account; `mail: false` only says this deployment cannot send email. */
+  app.post('/auth/forgot', async (c) => {
+    const ip = clientIp(c);
+    const lim = forgotByIp.get(ip);
+    if (lim && lim.n >= 5 && lim.until > Date.now()) {
+      return c.json({ error: { code: 'rate_limited', message: 'Too many requests. Try again later.' } }, 429);
+    }
+    forgotByIp.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 60 * 60_000 });
+    const body = parse(z.object({ email: z.string().trim().email().max(200) }), await readJson(c));
+    if (!mailConfigured()) return c.json({ mail: false });
+    const [u] = await db.query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE email=$1 AND NOT disabled`, [body.email.toLowerCase()]);
+    if (u) {
+      const [recent] = await db.query(`SELECT 1 FROM password_resets WHERE user_id=$1 AND created_at > NOW() - interval '2 minutes'`, [u.id]);
+      if (!recent) {
+        const reset = await issueReset(db, u.id, u.id);
+        await audit(db, { id: u.id, label: body.email }, 'console.password_reset_requested');
+        void sendMail({
+          to: body.email,
+          subject: 'Reset your NoosGuard password',
+          text: `Hi ${u.name},\n\nOpen this link within 24 hours to choose a new password:\n${dashUrl(reset.resetPath)}\n\nIf you did not ask for this, ignore this email; your password stays the same.`,
+        });
+      }
+    }
+    return c.json({ mail: true });
+  });
+
+  app.post('/auth/reset', async (c) => {
+    const body = parse(z.object({ token: z.string().min(10).max(200), password: z.string().min(10).max(200) }), await readJson(c));
+    const userId = await db.tx(async (q) => {
+      const [r] = await q.query<{ user_id: string }>(
+        `UPDATE password_resets SET used_at=NOW() WHERE token_hash=$1 AND used_at IS NULL AND expires_at > NOW() RETURNING user_id`,
+        [sha256Hex(body.token)],
+      );
+      if (!r) throw new ApiError(400, 'reset_invalid', 'This link is invalid, used or expired. Request a new one.');
+      await q.query(`UPDATE users SET password_hash=$2 WHERE id=$1`, [r.user_id, hashPassword(body.password)]);
+      await q.query(`DELETE FROM console_sessions WHERE user_id=$1`, [r.user_id]);
+      await audit(q, { id: r.user_id, label: 'password reset link' }, 'console.password_reset');
+      return r.user_id;
+    });
+    const [u] = await db.query<ConsoleUser>(`SELECT id, email, name, role FROM users WHERE id=$1 AND NOT disabled`, [userId]);
+    if (!u) throw forbidden('This account is disabled.');
+    await startSession(db, c, u.id);
+    return c.json(await mePayload(db, u));
   });
 
   /* ----------------------------------------------------- authenticated */
@@ -230,7 +310,7 @@ export function consoleRoutes(db: Db) {
   app.get('/tenants', async (c) => {
     const u = c.get('user');
     const rows = await db.query(
-      `SELECT t.id, t.slug, t.name, t.kind, t.status, t.plan, t.industry, t.website, t.country, t.monthly_volume,
+      `SELECT t.id, t.slug, t.name, t.kind, t.account_type, t.suspended_at, t.suspended_reason, t.status, t.plan, t.industry, t.website, t.country, t.monthly_volume,
          t.onboarding, t.modules, t.publishable_key, t.publishable_key_live, t.webhook_url, t.allowed_origins,
          t.pulse_config, t.created_at, m.role AS member_role,
          (t.webhook_secret_enc IS NOT NULL) AS has_webhook_secret,
@@ -444,6 +524,38 @@ export function consoleRoutes(db: Db) {
     return c.json({ deliveries: rows });
   });
 
+  /* ------------------------------------------------------ integration */
+
+  app.get('/integration', async (c) => {
+    const t = await ctx(c);
+    const [last] = await db.query(
+      `SELECT id, results AS items, created_at FROM integration_checks WHERE tenant_id=$1 AND livemode=$2 ORDER BY created_at DESC LIMIT 1`,
+      [t.tenant.id, t.livemode],
+    );
+    const log = await db.query(
+      `SELECT id, method, path, status, ms, error_code, key_prefix, sdk, created_at FROM api_request_log
+       WHERE tenant_id=$1 AND livemode=$2 ORDER BY created_at DESC LIMIT 100`,
+      [t.tenant.id, t.livemode],
+    );
+    const [stats] = await db.query(
+      `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status >= 400)::int AS errors,
+         COALESCE(ROUND(AVG(ms)), 0)::int AS avg_ms FROM api_request_log
+       WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours'`,
+      [t.tenant.id, t.livemode],
+    );
+    return c.json({ check: last ?? null, log, stats });
+  });
+
+  app.post('/integration/check', async (c) => {
+    const t = await ctx(c);
+    t.require('read');
+    const key = `${t.tenant.id}:${t.livemode}`;
+    const lastRun = checkRuns.get(key) ?? 0;
+    if (Date.now() - lastRun < 15_000) throw new ApiError(429, 'rate_limited', 'Wait a few seconds before checking again.');
+    checkRuns.set(key, Date.now());
+    return c.json(await runIntegrationCheck(db, t.tenant.id, t.livemode, t.user.id));
+  });
+
   /* ---------------------------------------------------------- members */
 
   app.get('/tenants/:id/members', async (c) => {
@@ -534,7 +646,16 @@ export function consoleRoutes(db: Db) {
        ORDER BY created_at DESC LIMIT 100`,
       review ? [t.tenant.id, t.livemode, review] : [t.tenant.id, t.livemode],
     );
-    return c.json({ sessions: rows.map((r) => ({ ...publicSession(r as never, t.tenant), cardBrand: (r as { card_brand?: string }).card_brand ?? null, cardIssuer: (r as { card_issuer?: string }).card_issuer ?? null, cardLast4: (r as { card_last4?: string }).card_last4 ?? null })) });
+    // The review queue shows an advisory suggestion per held order; compute the
+    // free model-based one for up to 25 rows that have none yet.
+    if (review === 'PENDING') {
+      const missing = (rows as Array<{ id: string; ai_suggestion: string | null }>).filter((r) => !r.ai_suggestion).slice(0, 25);
+      for (const r of missing) {
+        const d = await sessionDetail(db, { id: t.tenant.id, livemode: t.livemode }, r.id);
+        if (d) r.ai_suggestion = (await explain(db, d, t.tenant.id, 'vi', false)).suggestion;
+      }
+    }
+    return c.json({ sessions: rows.map((r) => ({ ...publicSession(r as never, t.tenant), aiSuggestion: (r as { ai_suggestion?: string | null }).ai_suggestion ?? null, cardBrand: (r as { card_brand?: string }).card_brand ?? null, cardIssuer: (r as { card_issuer?: string }).card_issuer ?? null, cardLast4: (r as { card_last4?: string }).card_last4 ?? null })) });
   });
 
   app.post('/sessions/:id/review', async (c) => {
@@ -543,9 +664,29 @@ export function consoleRoutes(db: Db) {
       throw forbidden('Only the business owner or approver can release or reject held orders (maker-checker).');
     }
     const body = parse(z.object({ decision: z.enum(['release', 'reject']), note: z.string().max(500).optional() }), await readJson(c));
+    const [prior] = await db.query<{ ai_suggestion: string | null }>(
+      `SELECT ai_suggestion FROM tx_sessions WHERE id=$1 AND tenant_id=$2 AND livemode=$3`,
+      [c.req.param('id'), t.tenant.id, t.livemode],
+    );
     const out = await db.tx((q) => merchantDecision(q, t.tenant, { sessionId: c.req.param('id'), ...body }, t.actor));
+    // Record what the AI suggested next to what the person decided (the AI only advises).
+    await audit(db, t.actor, 'review.ai_compare', {
+      tenantId: t.tenant.id,
+      target: c.req.param('id'),
+      detail: { suggestion: prior?.ai_suggestion ?? null, decision: body.decision, agreed: prior?.ai_suggestion ? prior.ai_suggestion === body.decision : null },
+    });
     void dispatchWebhooks(db);
     return c.json(out);
+  });
+
+  /** One decision, explained: layers, model contributions, history and the copilot's advice. */
+  app.get('/sessions/:id/detail', async (c) => {
+    const t = await ctx(c);
+    const locale = c.req.query('locale') === 'en' ? 'en' : 'vi';
+    const detail = await sessionDetail(db, { id: t.tenant.id, livemode: t.livemode }, c.req.param('id'));
+    if (!detail) throw notFound('Session not found.');
+    const explanation = await explain(db, detail, t.tenant.id, locale);
+    return c.json({ detail, explanation, copilot: { llm: llmEnabled() }, can: { review: t.can('review') } });
   });
 
   app.get('/devices', async (c) => {
@@ -750,6 +891,7 @@ export function consoleRoutes(db: Db) {
   app.route('/', labRoutes(db));
   app.route('/', mlRoutes(db));
   app.route('/', opsRoutes(db));
+  app.route('/ops', platformRoutes(db));
 
   return app;
 }

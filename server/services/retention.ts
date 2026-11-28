@@ -49,5 +49,6 @@ export async function purgeExpired(db: Db) {
   }
   // Idempotency records only need to outlive client retries.
   await db.query(`DELETE FROM idempotency_records WHERE created_at < NOW() - interval '2 days'`);
+  await db.query(`DELETE FROM api_request_log WHERE created_at < NOW() - interval '7 days'`);
   return summary;
 }
