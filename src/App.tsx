@@ -26,6 +26,7 @@ const NotFoundPage = lazy(() => import('./app/routes/public/NotFoundPage'));
 
 const AdminDashboardPage = lazy(() => import('./app/routes/admin/AdminDashboardPage'));
 const AdminIntegrationsPage = lazy(() => import('./app/routes/admin/AdminIntegrationsPage'));
+const AdminIntegratePage = lazy(() => import('./app/routes/admin/AdminIntegratePage'));
 const AdminSecurityPage = lazy(() => import('./app/routes/admin/AdminSecurityPage'));
 const AdminAiPage = lazy(() => import('./app/routes/admin/AdminAiPage'));
 const AdminSettingsPage = lazy(() => import('./app/routes/admin/AdminSettingsPage'));
@@ -242,6 +243,7 @@ export function AppRoutes() {
             <Route path="models" element={<AdminLayout><AdminModelsPage /></AdminLayout>} />
             <Route index element={<AdminLayout><AdminDashboardPage /></AdminLayout>} />
             <Route path="integrations" element={<AdminLayout><AdminIntegrationsPage /></AdminLayout>} />
+            <Route path="integrate" element={<AdminLayout><AdminIntegratePage /></AdminLayout>} />
             <Route path="security" element={<AdminLayout><AdminSecurityPage /></AdminLayout>} />
             <Route path="ai" element={<AdminLayout><AdminAiPage /></AdminLayout>} />
             <Route path="sessions/:id" element={<AdminLayout><AdminSessionPage /></AdminLayout>} />

@@ -46,7 +46,16 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
     return c.json({ ok: true, mode: env.mode, driver: db.driver });
   });
 
-  app.get('/sdk/:file{(noosid|shield)\\.js}', (c) => {
+  app.get('/sdk/:file{noosguard-node-[0-9.]+\\.tgz}', (c) => {
+    const file = path.join(SDK_DIR, c.req.param('file'));
+    if (!fs.existsSync(file)) return c.text('SDK package not built on this deployment.', 404);
+    c.header('content-type', 'application/gzip');
+    c.header('cache-control', 'public, max-age=3600');
+    c.header('content-disposition', `attachment; filename="${path.basename(file)}"`);
+    return c.body(fs.readFileSync(file));
+  });
+
+  app.get('/sdk/:file{(noosid|shield|noosguard)\\.js}', (c) => {
     const file = c.req.param('file');
     const body = fs.readFileSync(path.join(SDK_DIR, file), 'utf8');
     c.header('content-type', 'application/javascript; charset=utf-8');

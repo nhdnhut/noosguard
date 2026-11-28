@@ -9,6 +9,7 @@ import {
   Flask,
   IdentificationCard,
   type Icon as PhosphorIcon,
+  Plug,
   PlugsConnected,
   Plus,
   Pulse,
@@ -81,6 +82,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
     {
       label: n.connect,
       items: [
+        { to: ROUTES.adminIntegrate, label: t.console.integrate.nav, icon: Plug },
         { to: ROUTES.adminConnections, label: n.connections, icon: PlugsConnected },
         { to: ROUTES.adminIntegrations, label: n.integrations, icon: Code },
       ],

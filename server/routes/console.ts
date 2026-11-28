@@ -15,6 +15,7 @@ import { createManualProposal, decideProposal, loadProposal, submitProposal, win
 import { audit } from '../services/audit';
 import { dashUrl, mailConfigured, sendMail } from '../services/mail';
 import { issueReset } from '../services/passwords';
+import { runIntegrationCheck } from '../services/integration';
 import { DEFAULT_PULSE } from '../services/pulse';
 import { createTenant, issueApiKey, rotateWebhookSecret } from '../services/tenants';
 import { merchantDecision, publicSession } from '../services/trust';
@@ -41,6 +42,7 @@ const loginByIp = limiter(30, 15 * 60_000);
 const createBusinessByUser = limiter(10, 24 * 3600_000);
 const signupsByIp = new Map<string, { n: number; until: number }>();
 const forgotByIp = new Map<string, { n: number; until: number }>();
+const checkRuns = new Map<string, number>();
 
 /** "shop.vn" or "https://shop.vn/path" → "https://shop.vn"; null if it is not a public host name. */
 export function normalizeWebsite(input: string): string | null {
@@ -520,6 +522,38 @@ export function consoleRoutes(db: Db) {
       [t.tenant.id, t.livemode],
     );
     return c.json({ deliveries: rows });
+  });
+
+  /* ------------------------------------------------------ integration */
+
+  app.get('/integration', async (c) => {
+    const t = await ctx(c);
+    const [last] = await db.query(
+      `SELECT id, results AS items, created_at FROM integration_checks WHERE tenant_id=$1 AND livemode=$2 ORDER BY created_at DESC LIMIT 1`,
+      [t.tenant.id, t.livemode],
+    );
+    const log = await db.query(
+      `SELECT id, method, path, status, ms, error_code, key_prefix, sdk, created_at FROM api_request_log
+       WHERE tenant_id=$1 AND livemode=$2 ORDER BY created_at DESC LIMIT 100`,
+      [t.tenant.id, t.livemode],
+    );
+    const [stats] = await db.query(
+      `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status >= 400)::int AS errors,
+         COALESCE(ROUND(AVG(ms)), 0)::int AS avg_ms FROM api_request_log
+       WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours'`,
+      [t.tenant.id, t.livemode],
+    );
+    return c.json({ check: last ?? null, log, stats });
+  });
+
+  app.post('/integration/check', async (c) => {
+    const t = await ctx(c);
+    t.require('read');
+    const key = `${t.tenant.id}:${t.livemode}`;
+    const lastRun = checkRuns.get(key) ?? 0;
+    if (Date.now() - lastRun < 15_000) throw new ApiError(429, 'rate_limited', 'Wait a few seconds before checking again.');
+    checkRuns.set(key, Date.now());
+    return c.json(await runIntegrationCheck(db, t.tenant.id, t.livemode, t.user.id));
   });
 
   /* ---------------------------------------------------------- members */

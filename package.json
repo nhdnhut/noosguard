@@ -13,9 +13,10 @@
     "test:watch": "vitest",
     "dev:server": "NG_SERVE_SPA=false tsx watch server/index.ts",
     "start": "tsx server/index.ts",
-    "test:server": "vitest run --root server",
+    "test:server": "npm --prefix sdk/node run -s build && vitest run --root server",
     "demo:traffic": "tsx scripts/demo-traffic.ts",
-    "demo": "bash scripts/demo.sh"
+    "demo": "bash scripts/demo.sh",
+    "test:sdk": "npm --prefix sdk/node run -s build && npm --prefix sdk/node test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

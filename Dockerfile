@@ -14,6 +14,8 @@ ARG VITE_DEMO_SHOP_URL=
 ENV VITE_DEMO_SHOP_URL=$VITE_DEMO_SHOP_URL
 ENV VITE_HOST_SITE=$VITE_HOST_SITE VITE_HOST_DASH=$VITE_HOST_DASH VITE_HOST_ID=$VITE_HOST_ID VITE_HOST_ADMIN=$VITE_HOST_ADMIN
 RUN npx vite build
+# Server SDK tarball, served at /sdk/noosguard-node-<version>.tgz for `npm i <url>`.
+RUN cd sdk/node && npm run build && npm test && mkdir -p /app/sdk-out && npm pack --pack-destination /app/sdk-out
 
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app
@@ -22,6 +24,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY --from=build /app/dist ./dist
 COPY server ./server
+COPY --from=build /app/sdk-out/ ./server/sdk/
 COPY src/modules/ai/windowModel.ts ./src/modules/ai/windowModel.ts
 EXPOSE 8787
 HEALTHCHECK --interval=10s --timeout=3s --retries=12 CMD node -e "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

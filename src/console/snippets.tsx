@@ -17,9 +17,8 @@ export function serverSnippet(origin: string, secret: string) {
 }
 
 export function browserSnippet(origin: string, publishable: string) {
-  return `<!-- NoosGuard: NoosID signing + NoosShield page integrity -->
-<script src="${origin}/sdk/noosid.js" async></script>
-<script src="${origin}/sdk/shield.js" data-pk="${publishable}" async></script>`;
+  return `<!-- NoosGuard: device signing, NoosID approvals and page integrity -->
+<script src="${origin}/sdk/noosguard.js" data-key="${publishable}" async></script>`;
 }
 
 export function SnippetTabs({ publishable, secret, platform }: { publishable: string; secret?: string | null; platform: Platform }) {

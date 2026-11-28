@@ -66,6 +66,7 @@ export function AdminTopbar({
     [ROUTES.adminCards]: nv.cards,
     [ROUTES.adminConnections]: nv.connections,
     [ROUTES.adminIntegrations]: nv.integrations,
+    [ROUTES.adminIntegrate]: t.console.integrate.nav,
     [ROUTES.adminMembers]: nv.members,
     [ROUTES.adminSettings]: nv.settings,
   };

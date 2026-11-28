@@ -90,6 +90,14 @@ const createSchema = z.object({
     .optional(),
 });
 
+/** "/v1/sessions/6f1…/decide" → "/v1/sessions/:id/decide"; customer refs are hidden too. */
+export function routeShape(p: string) {
+  return p
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')
+    .replace(/\/(customers)\/[^/]+/, '/$1/:ref')
+    .slice(0, 120);
+}
+
 export function v1Routes(db: Db) {
   const app = new Hono<Vars>();
 
@@ -173,7 +181,27 @@ export function v1Routes(db: Db) {
     c.set('tenant', tenant);
     c.header('noosguard-mode', tenant.livemode ? 'live' : 'test');
     publish(tenant, 'api.request', { method: c.req.method, path: c.req.path });
+    const started = Date.now();
     await next();
+    // Integration log for the merchant: route shape, status, latency, error code. No bodies.
+    const status = c.res.status;
+    const errorCode = status >= 400 ? await c.res.clone().json().then((b: { error?: { code?: string } }) => b.error?.code ?? null).catch(() => null) : null;
+    void db
+      .query(
+        `INSERT INTO api_request_log (tenant_id, livemode, method, path, status, ms, error_code, key_prefix, sdk) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [
+          tenant.id,
+          tenant.livemode,
+          c.req.method,
+          routeShape(c.req.path),
+          status,
+          Date.now() - started,
+          errorCode,
+          auth.replace(/^Bearer\s+/i, '').slice(0, 13),
+          (c.req.header('user-agent') ?? '').match(/^noosguard-[a-z]+\/[\d.]+/)?.[0] ?? null,
+        ],
+      )
+      .catch(() => undefined);
   });
 
   app.post('/sessions', async (c) => {

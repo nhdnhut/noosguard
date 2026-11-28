@@ -36,6 +36,7 @@ export const ROUTES = {
   adminLogin: '/admin/login',
   adminSignup: '/admin/signup',
   adminForgot: '/admin/forgot-password',
+  adminIntegrate: '/admin/integrate',
   adminOnboarding: '/admin/onboarding',
   adminAnalytics: '/admin/analytics',
   adminEvents: '/admin/events',
