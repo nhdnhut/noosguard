@@ -31,14 +31,19 @@ const MODEL = 'claude-opus-5-5';
 export const llmEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
 const FEATURE_TEXT: Record<string, { vi: (v: number) => string; en: (v: number) => string }> = {
-  logAmount: { vi: (v) => `số tiền ~${Math.round(Math.exp(v) / 1000).toLocaleString('vi-VN')}k`, en: (v) => `amount ~${Math.round(Math.exp(v) / 1000).toLocaleString('en-US')}k` },
+  // Stored as log10(1 + minor units): describe it without a misleading number.
+  logAmount: { vi: () => 'giá trị đơn hàng', en: () => 'the order amount' },
   noDevice: { vi: (v) => (v ? 'không có thiết bị đã gắn' : 'có thiết bị đã gắn'), en: (v) => (v ? 'no bound device' : 'a bound device') },
   deviceAgeDays: { vi: (v) => `thiết bị ${v.toFixed(0)} ngày tuổi`, en: (v) => `device ${v.toFixed(0)} days old` },
   deviceCards10m: { vi: (v) => `${v} thẻ khác nhau trên thiết bị trong 10 phút`, en: (v) => `${v} different cards on the device in 10 min` },
   deviceAttempts1m: { vi: (v) => `${v} lần thử trên thiết bị trong 1 phút`, en: (v) => `${v} attempts on the device in 1 min` },
   cardFirstSeen: { vi: (v) => (v ? 'thẻ xuất hiện lần đầu' : 'thẻ đã từng dùng'), en: (v) => (v ? 'card seen for the first time' : 'card seen before') },
   cardDeclineRate: { vi: (v) => `tỷ lệ bị từ chối của thẻ ${(v * 100).toFixed(0)}%`, en: (v) => `card decline rate ${(v * 100).toFixed(0)}%` },
-  customerAllowed: { vi: (v) => `khách đã có ${v} giao dịch được cho phép`, en: (v) => `customer has ${v} allowed payments` },
+  // Stored as log1p(count).
+  customerAllowed: {
+    vi: (v) => `khách đã có ${Math.round(Math.expm1(v))} giao dịch được cho phép`,
+    en: (v) => `customer has ${Math.round(Math.expm1(v))} allowed payments`,
+  },
   customerSessions1h: { vi: (v) => `khách mở ${v} phiên trong 1 giờ`, en: (v) => `customer opened ${v} sessions in 1 h` },
   noosidLinked: { vi: (v) => (v ? 'khách đã liên kết NoosID' : 'khách chưa liên kết NoosID'), en: (v) => (v ? 'customer linked NoosID' : 'customer has no NoosID link') },
   deviceSeenForCustomer: { vi: (v) => (v ? 'thiết bị quen của khách' : 'thiết bị lạ với khách'), en: (v) => (v ? 'device known for this customer' : 'device new for this customer') },
@@ -48,6 +53,13 @@ const fmtAmount = (minor: number, currency: string, locale: 'vi' | 'en') => {
   const f = new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { style: 'currency', currency });
   return f.format(minor / 10 ** (f.resolvedOptions().maximumFractionDigits ?? 2));
 };
+
+/** Feature values on a human scale (some are stored log-transformed). */
+export function displayValue(feature: string, v: number) {
+  if (feature === 'customerAllowed') return Math.round(Math.expm1(v));
+  if (feature === 'logAmount') return Math.round(10 ** v - 1);
+  return Math.round(v * 100) / 100;
+}
 
 /** Facts both sources use. Non-identifying by construction. */
 export function facts(d: SessionDetail) {
@@ -67,7 +79,7 @@ export function facts(d: SessionDetail) {
           version: d.model.version,
           risk: Math.round(d.model.p * 100) / 100,
           threshold: d.model.threshold,
-          topFactors: d.model.contributions.slice(0, 5).map((c) => ({ feature: c.feature, value: Math.round(c.value * 100) / 100, pushesRisk: c.contribution > 0, weight: c.contribution })),
+          topFactors: d.model.contributions.slice(0, 5).map((c) => ({ feature: c.feature, value: displayValue(c.feature, c.value), pushesRisk: c.contribution > 0, weight: c.contribution })),
         }
       : null,
     history: {

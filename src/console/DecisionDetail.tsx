@@ -187,7 +187,11 @@ export function DecisionDetail({
                     <div className="flex justify-between gap-3">
                       <span className="text-[var(--ng-admin-text)]">
                         {(t.console.ml.features as Record<string, string>)[c.feature] ?? c.feature}{' '}
-                        <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">= {Number.isInteger(c.value) ? c.value : c.value.toFixed(2)}</span>
+                        {c.feature !== 'logAmount' && (
+                          <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">
+                            = {c.feature === 'customerAllowed' ? Math.round(Math.expm1(c.value)) : Number.isInteger(c.value) ? c.value : c.value.toFixed(2)}
+                          </span>
+                        )}
                       </span>
                       <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">
                         {c.contribution > 0 ? '+' : ''}

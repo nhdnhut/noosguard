@@ -1,8 +1,10 @@
+import { sessionDetail } from '../services/insight';
+import { explain } from '../services/copilot';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { Db, Queryable } from '../db';
 import { sha256Hex, uuid } from '../lib/crypto';
-import { conflict, parse, readJson } from '../lib/http';
+import { conflict, notFound, parse, readJson } from '../lib/http';
 import { activePolicies, POLICY_SNAPSHOT_MINUTES } from '../services/policy';
 import { publish } from '../lib/bus';
 import { recordCard } from '../services/cards';
@@ -208,6 +210,52 @@ export function v1Routes(db: Db) {
   });
 
   app.get('/sessions/:id', async (c) => c.json(await getSession(db, c.get('tenant'), c.req.param('id'))));
+
+  /** Why this decision was made: layers, model weighing and a plain-language explanation (advice only). */
+  app.get('/sessions/:id/explain', async (c) => {
+    const tenant = c.get('tenant');
+    const d = await sessionDetail(db, { id: tenant.id, livemode: tenant.livemode }, c.req.param('id'));
+    if (!d) throw notFound('Session not found.');
+    const locale = c.req.query('locale') === 'en' ? 'en' : 'vi';
+    const explanation = await explain(db, d, tenant.id, locale);
+    return c.json({
+      sessionId: d.session.id,
+      verdict: d.session.verdict,
+      reviewStatus: d.session.review_status,
+      layers: d.layers,
+      model: d.model ? { version: d.model.version, risk: d.model.p, threshold: d.model.threshold, factors: d.model.contributions.slice(0, 6) } : null,
+      explanation,
+    });
+  });
+
+  /** A customer's recent decisions, bound device and NoosID status (for the merchant's customer page). */
+  app.get('/customers/:ref/risk', async (c) => {
+    const tenant = c.get('tenant');
+    const customerRef = parse(ref, c.req.param('ref'));
+    const p = [tenant.id, tenant.livemode, customerRef];
+    const [sessions, [counts], [device], [link]] = await Promise.all([
+      db.query(
+        `SELECT id, order_ref, amount_cents, currency, verdict, review_status, approval_method, created_at FROM tx_sessions
+         WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 ORDER BY created_at DESC LIMIT 20`,
+        p,
+      ),
+      db.query<Record<string, string>>(
+        `SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE verdict='ALLOW') AS allow, COUNT(*) FILTER (WHERE verdict='HOLD') AS hold,
+           COUNT(*) FILTER (WHERE verdict='DENY') AS deny, COUNT(*) FILTER (WHERE review_status='REJECTED') AS rejected
+         FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3`,
+        p,
+      ),
+      db.query(`SELECT status, enrolled_at, last_signed_at FROM devices WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 AND status='ACTIVE' LIMIT 1`, p),
+      db.query(`SELECT created_at FROM noosid_links WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 AND status='ACTIVE' LIMIT 1`, p),
+    ]);
+    return c.json({
+      customerRef,
+      counts: Object.fromEntries(Object.entries(counts ?? {}).map(([k, v]) => [k, Number(v)])),
+      device: device ?? null,
+      noosid: { linked: Boolean(link), since: (link as { created_at?: string } | undefined)?.created_at ?? null },
+      sessions,
+    });
+  });
 
   app.post('/devices/enroll', async (c) => {
     const tenant = c.get('tenant');

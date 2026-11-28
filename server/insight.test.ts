@@ -56,6 +56,8 @@ describe('decision detail and copilot', () => {
       expect(r.data.explanation.source).toBe('model');
       expect(['release', 'reject', 'verify']).toContain(r.data.explanation.suggestion);
       expect(r.data.explanation.summary).toMatch(/Giao dịch/);
+      // Human-scale numbers only (log-transformed features are converted back).
+      expect([r.data.explanation.summary, ...r.data.explanation.points].join(' ')).not.toMatch(/\d[.,]\d{4,}/);
       expect(r.data.copilot.llm).toBe(false);
     }
     const blocked = list.data.sessions.find((s: { verdict: string }) => s.verdict === 'DENY');
@@ -142,5 +144,25 @@ describe('decision detail and copilot', () => {
     expect(await count()).toBe(before);
     const [{ n }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM ai_models WHERE tenant_id=$1 AND status='CHAMPION'`, [tenantId]);
     expect(Number(n)).toBe(0);
+  });
+});
+
+describe('merchant API: explain and customer risk', () => {
+  const KEY = 'ngk_sbx_amazoo_local_development_only_key';
+  const v1 = (path: string) => app.request(`/v1${path}`, { headers: { authorization: `Bearer ${KEY}` } });
+
+  it('explains an Amazoo decision and summarises the customer, scoped to the key', async () => {
+    const [s] = await db.query<{ id: string; customer_ref: string }>(
+      `SELECT s.id, s.customer_ref FROM tx_sessions s JOIN tenants t ON t.id=s.tenant_id WHERE t.slug='amazoo' AND NOT s.livemode ORDER BY s.created_at DESC LIMIT 1`,
+    );
+    const ex = await (await v1(`/sessions/${s.id}/explain?locale=en`)).json();
+    expect(ex.layers).toHaveLength(6);
+    expect(ex.explanation.source).toBe('model');
+    const risk = await (await v1(`/customers/${encodeURIComponent(s.customer_ref)}/risk`)).json();
+    expect(risk.counts.total).toBeGreaterThan(0);
+    expect(risk.sessions[0]).toHaveProperty('verdict');
+    // Another business's session is not reachable with Amazoo's key.
+    const [other] = await db.query<{ id: string }>(`SELECT id FROM tx_sessions WHERE tenant_id=$1 LIMIT 1`, [tenantId]);
+    expect((await v1(`/sessions/${other.id}/explain`)).status).toBe(404);
   });
 });
