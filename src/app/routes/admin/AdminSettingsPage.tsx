@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ConnectorsTab, ListsTab, NotificationsTab, ProtectionTab } from './SettingsTabs';
 import { api } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
@@ -23,13 +25,48 @@ export default function AdminSettingsPage() {
 
   useDocumentMeta({ title: `${s.title} | NoosGuard Console`, description: s.subtitle, canonicalPath: ROUTES.adminSettings });
 
+  const [params, setParams] = useSearchParams();
+  const TABS = ['general', 'protection', 'lists', 'notifications', 'connectors'] as const;
+  const tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as (typeof TABS)[number]) : 'general';
+
   useEffect(() => {
     setPulse({ ...DEFAULTS, ...(tenant?.pulse_config ?? {}) });
   }, [tenant]);
 
+  const tabBar = (
+    <div role="tablist" aria-label={s.title} className="flex flex-wrap border-b border-[var(--ng-admin-text)]">
+      {TABS.map((k) => (
+        <button
+          key={k}
+          role="tab"
+          type="button"
+          aria-selected={tab === k}
+          onClick={() => setParams(k === 'general' ? {} : { tab: k }, { replace: true })}
+          className={`-mb-px border-b-2 px-3.5 py-2 text-xs font-semibold ${tab === k ? 'border-[var(--ng-accent)] text-[var(--ng-admin-text)]' : 'border-transparent text-[var(--ng-admin-text-muted)] hover:text-[var(--ng-admin-text)]'}`}
+        >
+          {c.prefs.tabs[k]}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (tab !== 'general') {
+    return (
+      <div className="space-y-6">
+        <PageHeader title={s.title} subtitle={s.subtitle} />
+        {tabBar}
+        {tab === 'protection' && <ProtectionTab />}
+        {tab === 'lists' && <ListsTab />}
+        {tab === 'notifications' && <NotificationsTab />}
+        {tab === 'connectors' && <ConnectorsTab />}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader title={s.title} subtitle={s.subtitle} />
+      {tabBar}
       <ErrorNote error={act.error} />
       {saved && <Pill tone="ok">{saved}</Pill>}
 

@@ -15,6 +15,9 @@ import { setLabTransport } from './services/lab/runner';
 import { setApprovalNotifier } from './services/noosid';
 import { statusReport } from './services/monitor';
 import { internalRoutes } from './routes/testruns';
+import { connectorRoutes } from './routes/connectors';
+import { holdMessage, notifyTenant } from './services/notify';
+import { setHoldNotifier } from './services/trust';
 import { notifyUser } from './services/push';
 
 const SDK_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sdk');
@@ -40,6 +43,7 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   app.use('/api/*', limit);
   app.use('/v1/*', limit);
   app.use('/noosid/api/*', limit);
+  app.use('/connectors/*', limit);
 
   app.get('/healthz', async (c) => {
     await db.query('SELECT 1');
@@ -78,6 +82,19 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   });
 
   app.route('/noosid/api', noosidRoutes(db));
+  setHoldNotifier((e) => {
+    // After the decision commits: only notify if the payment is really still held.
+    setTimeout(() => {
+      void db
+        .query(`SELECT 1 FROM tx_sessions WHERE id=$1 AND review_status='PENDING'`, [e.sessionId])
+        .then((rows) => {
+          if (!rows.length) return;
+          const m = holdMessage(e);
+          return notifyTenant(db, e.tenantId, 'session.held', m.subject, m.text);
+        })
+        .catch(() => undefined);
+    }, 1500);
+  });
   setApprovalNotifier(({ userId, approvalId, sessionId, tenantName }) => {
     void (async () => {
       const [s] = await db.query<{ amount_cents: number; currency: string }>(`SELECT amount_cents, currency FROM tx_sessions WHERE id=$1`, [sessionId]);
@@ -95,6 +112,8 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   // Sandbox Lab drives the public API in-process, through this same app.
   setLabTransport((req) => Promise.resolve(app.fetch(req)));
   app.route('/v1', v1Routes(db));
+  // Payment-provider webhooks (Stripe/PayPal signatures), labels from real disputes.
+  app.route('/connectors', connectorRoutes(db));
   // Runner-to-server API (shared token), before the console's session check.
   app.route('/api/internal', internalRoutes(db));
   // Public status: uptime from stored checks, nothing estimated.

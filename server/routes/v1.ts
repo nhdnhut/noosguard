@@ -1,5 +1,6 @@
 import { sessionDetail } from '../services/insight';
 import { explain } from '../services/copilot';
+import { getProtection } from '../services/protection';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { Db, Queryable } from '../db';
@@ -81,6 +82,7 @@ const createSchema = z.object({
   customerRef: ref,
   merchantLabel: z.string().max(120).optional(),
   deviceRef: ref.optional(),
+  customerEmail: z.string().trim().email().max(200).optional(),
   card: z
     .object({
       bin: z.string().regex(/^\d{6,8}$/),
@@ -408,6 +410,28 @@ export function v1Routes(db: Db) {
       policies,
       labRuns,
     });
+  });
+
+  /** The merchant's protection settings an SDK needs at runtime (fail mode). */
+  app.get('/protection', async (c) => {
+    const tenant = c.get('tenant');
+    const p = await getProtection(db, tenant);
+    return c.json({ failMode: p.failMode, preset: p.preset, livemode: tenant.livemode });
+  });
+
+  /** Attach the gateway's payment id (e.g. PayPal capture id) after charging, so
+      disputes reported by payment connectors reach this session. */
+  app.post('/sessions/:id/payment', async (c) => {
+    const tenant = c.get('tenant');
+    const body = parse(z.object({ paymentRef: ref }), await readJson(c));
+    const id = c.req.param('id');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound('Session not found.');
+    const rows = await db.query(
+      `UPDATE tx_sessions SET payment_ref=$4 WHERE id=$1 AND tenant_id=$2 AND livemode=$3 AND (payment_ref IS NULL OR payment_ref=$4) RETURNING id`,
+      [id, tenant.id, tenant.livemode, body.paymentRef],
+    );
+    if (!rows.length) throw conflict('Session not found or it already has a different payment reference.');
+    return c.json({ ok: true, paymentRef: body.paymentRef });
   });
 
   app.get('/policy', async (c) => {

@@ -81,6 +81,8 @@ answer. Apply the fail mode you chose in Dashboard → Settings → Protection: 
 | `checkout.complete(id, action, signature)` | Submit the device signature; returns the verdict. |
 | `checkout.status(id)` | Current verdict and review state. |
 | `sessions.create/get/decide/review/explain` | Lower-level session calls. |
+| `sessions.attachPayment(id, paymentRef)` | After charging: link the gateway payment id (disputes become labels). |
+| `protection()` | Your dashboard settings, e.g. `failMode` (`open`/`closed`). |
 | `devices.enroll/unlink` | Bind or remove the shopper's browser key. |
 | `customers.risk(ref)` | History and counts for one customer. |
 | `noosid.linkCode(ref)` / `noosid.status(ref)` | Let a customer link NoosID. |

@@ -1,0 +1,210 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { Db } from '../db';
+import { type ConsoleUser, tenantContext } from '../lib/access';
+import { encryptSecret, randomToken, uuid } from '../lib/crypto';
+import { ApiError, badRequest, notFound, parse, readJson } from '../lib/http';
+import { audit } from '../services/audit';
+import { paypalToken } from '../services/connectors';
+import { mailConfigured } from '../services/mail';
+import { deliver, NOTIFY_EVENTS } from '../services/notify';
+import { getProtection, PRESETS, setProtection } from '../services/protection';
+
+/* Settings for small sellers: protection, allow/block lists, notifications,
+   payment-provider connectors. Reads need membership; writes need 'manage'. */
+
+type Vars = { Variables: { user: ConsoleUser } };
+
+const listValue = {
+  customer: z.string().trim().min(1).max(120),
+  email_domain: z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Enter a domain like example.com'),
+  bin: z.string().trim().regex(/^\d{6,8}$/, 'A BIN has 6 to 8 digits'),
+  card_country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Use a 2-letter country code, e.g. VN'),
+} as const;
+
+export function settingsRoutes(db: Db) {
+  const app = new Hono<Vars>();
+  const ctx = (c: Parameters<typeof tenantContext>[1]) => tenantContext(db, c, c.get('user'));
+
+  /* ------------------------------------------------------- protection */
+
+  app.get('/protection', async (c) => {
+    const t = await ctx(c);
+    return c.json({ protection: await getProtection(db, t.tenant), presets: PRESETS });
+  });
+
+  app.put('/protection', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const body = parse(
+      z.object({
+        preset: z.enum(['cautious', 'balanced', 'relaxed', 'custom']).optional(),
+        threshold: z.number().min(0.5).max(0.99).optional(),
+        holdAboveCents: z.number().int().positive().max(1e12).nullable().optional(),
+        holdNewDeviceMinutes: z.number().int().min(1).max(10_080).nullable().optional(),
+        autoAfterHours: z.number().int().min(1).max(720).nullable().optional(),
+        autoAction: z.enum(['release', 'reject']).nullable().optional(),
+        failMode: z.enum(['open', 'closed']).optional(),
+      }),
+      await readJson(c),
+    );
+    if (body.autoAfterHours && !body.autoAction) throw badRequest('Choose whether held payments are released or rejected automatically.');
+    const out = await setProtection(db, t.tenant, body, t.actor);
+    await audit(db, t.actor, 'settings.protection_updated', { tenantId: t.tenant.id, detail: { ...body, livemode: t.livemode } });
+    return c.json({ protection: out });
+  });
+
+  /* ------------------------------------------------------------ lists */
+
+  app.get('/lists', async (c) => {
+    const t = await ctx(c);
+    const rows = await db.query(
+      `SELECT id, list, kind, value, note, created_by, created_at FROM tenant_lists WHERE tenant_id=$1 AND livemode=$2 ORDER BY created_at DESC LIMIT 500`,
+      [t.tenant.id, t.livemode],
+    );
+    return c.json({ entries: rows });
+  });
+
+  app.post('/lists', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const base = parse(
+      z.object({ list: z.enum(['allow', 'block']), kind: z.enum(['customer', 'email_domain', 'bin', 'card_country']), value: z.string(), note: z.string().trim().max(200).optional() }),
+      await readJson(c),
+    );
+    const checked = listValue[base.kind].safeParse(base.value);
+    if (!checked.success) throw new ApiError(400, 'list_invalid', checked.error.issues[0]?.message ?? 'Invalid value.');
+    const value = checked.data;
+    const id = uuid();
+    const rows = await db.query(
+      `INSERT INTO tenant_lists (id, tenant_id, livemode, list, kind, value, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (tenant_id, livemode, kind, value) DO NOTHING RETURNING id`,
+      [id, t.tenant.id, t.livemode, base.list, base.kind, value, base.note ?? null, t.actor.label],
+    );
+    if (!rows.length) throw new ApiError(409, 'list_duplicate', 'This value is already on a list. Remove it first to move it.');
+    await audit(db, t.actor, `settings.list_${base.list}_added`, { tenantId: t.tenant.id, target: `${base.kind}:${value}`, detail: { livemode: t.livemode } });
+    return c.json({ id }, 201);
+  });
+
+  app.delete('/lists/:entry', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const rows = await db.query<{ kind: string; value: string; list: string }>(
+      `DELETE FROM tenant_lists WHERE id=$1 AND tenant_id=$2 RETURNING kind, value, list`,
+      [c.req.param('entry'), t.tenant.id],
+    );
+    if (!rows.length) throw notFound('Entry not found.');
+    await audit(db, t.actor, `settings.list_${rows[0].list}_removed`, { tenantId: t.tenant.id, target: `${rows[0].kind}:${rows[0].value}` });
+    return c.json({ ok: true });
+  });
+
+  /* ---------------------------------------------------- notifications */
+
+  app.get('/notifications', async (c) => {
+    const t = await ctx(c);
+    const rows = await db.query(
+      `SELECT id, kind, target, events, enabled, last_ok_at, last_error, created_at FROM notification_channels WHERE tenant_id=$1 ORDER BY created_at`,
+      [t.tenant.id],
+    );
+    return c.json({ channels: rows, emailAvailable: mailConfigured(), events: NOTIFY_EVENTS });
+  });
+
+  app.post('/notifications', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const body = parse(
+      z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('telegram'), botToken: z.string().trim().regex(/^\d{5,15}:[A-Za-z0-9_-]{30,60}$/, 'That does not look like a Telegram bot token.'), chatId: z.string().trim().regex(/^-?\d{3,20}$|^@[A-Za-z0-9_]{5,64}$/, 'Enter a numeric chat id or @channel.'), events: z.array(z.enum(NOTIFY_EVENTS)).min(1) }),
+        z.object({ kind: z.literal('email'), email: z.string().trim().email().max(200), events: z.array(z.enum(NOTIFY_EVENTS)).min(1) }),
+      ]),
+      await readJson(c),
+    );
+    if (body.kind === 'email' && !mailConfigured()) throw new ApiError(400, 'mail_unavailable', 'Email is not configured on this deployment yet. Use Telegram for now.');
+    const [{ n }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM notification_channels WHERE tenant_id=$1`, [t.tenant.id]);
+    if (Number(n) >= 10) throw badRequest('Up to 10 channels per business.');
+    const id = uuid();
+    await db.query(
+      `INSERT INTO notification_channels (id, tenant_id, kind, target, secret_enc, events, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [id, t.tenant.id, body.kind, body.kind === 'telegram' ? body.chatId : body.email, body.kind === 'telegram' ? encryptSecret(body.botToken) : null, body.events, t.actor.label],
+    );
+    await audit(db, t.actor, 'settings.notification_added', { tenantId: t.tenant.id, target: body.kind });
+    return c.json({ id }, 201);
+  });
+
+  app.post('/notifications/:ch/test', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const [ch] = await db.query<{ id: string; kind: 'telegram' | 'email'; target: string; secret_enc: string | null; events: string[] }>(
+      `SELECT id, kind, target, secret_enc, events FROM notification_channels WHERE id=$1 AND tenant_id=$2`,
+      [c.req.param('ch'), t.tenant.id],
+    );
+    if (!ch) throw notFound('Channel not found.');
+    const r = await deliver(db, ch, 'NoosGuard test notification', `Notifications for ${t.tenant.name} reach this ${ch.kind === 'telegram' ? 'chat' : 'inbox'}.`);
+    return c.json(r);
+  });
+
+  app.delete('/notifications/:ch', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const rows = await db.query(`DELETE FROM notification_channels WHERE id=$1 AND tenant_id=$2 RETURNING id`, [c.req.param('ch'), t.tenant.id]);
+    if (!rows.length) throw notFound('Channel not found.');
+    await audit(db, t.actor, 'settings.notification_removed', { tenantId: t.tenant.id, target: c.req.param('ch') });
+    return c.json({ ok: true });
+  });
+
+  /* ------------------------------------------------------- connectors */
+
+  app.get('/connectors', async (c) => {
+    const t = await ctx(c);
+    const rows = await db.query(
+      `SELECT id, provider, token, events_received, labels_applied, last_event_at, last_error, created_at FROM payment_connectors WHERE tenant_id=$1 AND livemode=$2`,
+      [t.tenant.id, t.livemode],
+    );
+    return c.json({ connectors: rows });
+  });
+
+  app.post('/connectors', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const body = parse(
+      z.discriminatedUnion('provider', [
+        z.object({ provider: z.literal('stripe'), signingSecret: z.string().trim().regex(/^whsec_[A-Za-z0-9]{20,}$/, 'Paste the Stripe webhook signing secret (whsec_…).') }),
+        z.object({
+          provider: z.literal('paypal'),
+          env: z.enum(['sandbox', 'live']),
+          clientId: z.string().trim().min(20).max(200),
+          clientSecret: z.string().trim().min(20).max(200),
+          webhookId: z.string().trim().regex(/^[A-Z0-9]{10,40}$/, 'Paste the PayPal webhook ID.'),
+        }),
+      ]),
+      await readJson(c),
+    );
+    if (body.provider === 'paypal') {
+      // Check the credentials now, not at the first dispute.
+      try {
+        await paypalToken(body);
+      } catch {
+        throw new ApiError(400, 'paypal_auth', 'PayPal refused these credentials. Check client ID, secret and sandbox/live.');
+      }
+    }
+    const { provider, ...config } = body;
+    const token = randomToken(24).replace(/[^A-Za-z0-9_-]/g, 'x');
+    await db.query(
+      `INSERT INTO payment_connectors (id, tenant_id, livemode, provider, token, config_enc, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT (tenant_id, livemode, provider) DO UPDATE SET token=$5, config_enc=$6, created_by=$7, last_error=NULL`,
+      [uuid(), t.tenant.id, t.livemode, provider, token, encryptSecret(JSON.stringify(config)), t.actor.label],
+    );
+    await audit(db, t.actor, 'settings.connector_saved', { tenantId: t.tenant.id, target: provider, detail: { livemode: t.livemode } });
+    return c.json({ provider, path: `/connectors/${provider}/${token}` }, 201);
+  });
+
+  app.delete('/connectors/:provider', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    await db.query(`DELETE FROM payment_connectors WHERE tenant_id=$1 AND livemode=$2 AND provider=$3`, [t.tenant.id, t.livemode, c.req.param('provider')]);
+    await audit(db, t.actor, 'settings.connector_removed', { tenantId: t.tenant.id, target: c.req.param('provider') });
+    return c.json({ ok: true });
+  });
+
+  return app;
+}

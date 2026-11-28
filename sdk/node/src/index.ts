@@ -54,6 +54,8 @@ export interface CreateSessionInput {
   merchantLabel?: string;
   /** Opaque id of the shopper's browser/device (noosguard.js gives you one). */
   deviceRef?: string;
+  /** Optional. NoosGuard keeps only the domain, for your allow/block lists. */
+  customerEmail?: string;
   /** Only BIN + last 4 + your own fingerprint. Never send full card numbers. */
   card?: { bin: string; last4: string; fingerprint: string };
 }
@@ -192,9 +194,18 @@ export class NoosGuard {
     /** Release or reject a held payment from your own back office. */
     review: (id: string, decision: 'release' | 'reject', note?: string) =>
       this.request<Session>('POST', `/sessions/${encodeURIComponent(id)}/merchant-decision`, { decision, note }, `review:${id}:${decision}`),
+    /** After charging: attach the gateway's payment id (PayPal capture id, Stripe PaymentIntent…)
+        so disputes reported by your payment connector label the right session. */
+    attachPayment: (id: string, paymentRef: string) =>
+      this.request<{ ok: boolean; paymentRef: string }>('POST', `/sessions/${encodeURIComponent(id)}/payment`, { paymentRef }, `payment:${id}:${paymentRef}`),
     /** The six layers, the model's weighing and an advisory suggestion. */
     explain: (id: string) => this.request<ExplainResult>('GET', `/sessions/${encodeURIComponent(id)}/explain`),
   };
+
+  /** Your protection settings from the dashboard (fail mode: what to do when NoosGuard is unreachable). */
+  async protection() {
+    return this.request<{ failMode: 'open' | 'closed'; preset: string; livemode: boolean }>('GET', '/protection');
+  }
 
   readonly devices = {
     /** Bind the shopper's browser key (public JWK from noosguard.js) to the customer. */
