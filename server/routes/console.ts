@@ -16,6 +16,8 @@ import { audit } from '../services/audit';
 import { DEFAULT_PULSE } from '../services/pulse';
 import { createTenant, issueApiKey, rotateWebhookSecret } from '../services/tenants';
 import { merchantDecision, publicSession } from '../services/trust';
+import { sessionDetail } from '../services/insight';
+import { explain, llmEnabled } from '../services/copilot';
 import { dispatchWebhooks, enqueueWebhook } from '../services/webhooks';
 import { insightsRoutes } from './insights';
 import { labRoutes } from './lab';
@@ -559,7 +561,16 @@ export function consoleRoutes(db: Db) {
        ORDER BY created_at DESC LIMIT 100`,
       review ? [t.tenant.id, t.livemode, review] : [t.tenant.id, t.livemode],
     );
-    return c.json({ sessions: rows.map((r) => ({ ...publicSession(r as never, t.tenant), cardBrand: (r as { card_brand?: string }).card_brand ?? null, cardIssuer: (r as { card_issuer?: string }).card_issuer ?? null, cardLast4: (r as { card_last4?: string }).card_last4 ?? null })) });
+    // The review queue shows an advisory suggestion per held order; compute the
+    // free model-based one for up to 25 rows that have none yet.
+    if (review === 'PENDING') {
+      const missing = (rows as Array<{ id: string; ai_suggestion: string | null }>).filter((r) => !r.ai_suggestion).slice(0, 25);
+      for (const r of missing) {
+        const d = await sessionDetail(db, { id: t.tenant.id, livemode: t.livemode }, r.id);
+        if (d) r.ai_suggestion = (await explain(db, d, t.tenant.id, 'vi', false)).suggestion;
+      }
+    }
+    return c.json({ sessions: rows.map((r) => ({ ...publicSession(r as never, t.tenant), aiSuggestion: (r as { ai_suggestion?: string | null }).ai_suggestion ?? null, cardBrand: (r as { card_brand?: string }).card_brand ?? null, cardIssuer: (r as { card_issuer?: string }).card_issuer ?? null, cardLast4: (r as { card_last4?: string }).card_last4 ?? null })) });
   });
 
   app.post('/sessions/:id/review', async (c) => {
@@ -568,9 +579,29 @@ export function consoleRoutes(db: Db) {
       throw forbidden('Only the business owner or approver can release or reject held orders (maker-checker).');
     }
     const body = parse(z.object({ decision: z.enum(['release', 'reject']), note: z.string().max(500).optional() }), await readJson(c));
+    const [prior] = await db.query<{ ai_suggestion: string | null }>(
+      `SELECT ai_suggestion FROM tx_sessions WHERE id=$1 AND tenant_id=$2 AND livemode=$3`,
+      [c.req.param('id'), t.tenant.id, t.livemode],
+    );
     const out = await db.tx((q) => merchantDecision(q, t.tenant, { sessionId: c.req.param('id'), ...body }, t.actor));
+    // Record what the AI suggested next to what the person decided (the AI only advises).
+    await audit(db, t.actor, 'review.ai_compare', {
+      tenantId: t.tenant.id,
+      target: c.req.param('id'),
+      detail: { suggestion: prior?.ai_suggestion ?? null, decision: body.decision, agreed: prior?.ai_suggestion ? prior.ai_suggestion === body.decision : null },
+    });
     void dispatchWebhooks(db);
     return c.json(out);
+  });
+
+  /** One decision, explained: layers, model contributions, history and the copilot's advice. */
+  app.get('/sessions/:id/detail', async (c) => {
+    const t = await ctx(c);
+    const locale = c.req.query('locale') === 'en' ? 'en' : 'vi';
+    const detail = await sessionDetail(db, { id: t.tenant.id, livemode: t.livemode }, c.req.param('id'));
+    if (!detail) throw notFound('Session not found.');
+    const explanation = await explain(db, detail, t.tenant.id, locale);
+    return c.json({ detail, explanation, copilot: { llm: llmEnabled() }, can: { review: t.can('review') } });
   });
 
   app.get('/devices', async (c) => {

@@ -81,17 +81,27 @@ async function takeChallenge(q: Queryable, id: string, purpose: string) {
 
 export const LAB_EMAIL_DOMAIN = 'sandbox.noosid.test';
 
-export async function beginRegistration(q: Queryable, input: { email: string; displayName: string }, opts: { lab?: boolean } = {}) {
-  const email = input.email.trim().toLowerCase();
+/** Short public identifier; with a recovery code it restores access (no email needed). */
+export function newHandle() {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = crypto.randomBytes(8);
+  return `nid-${[...bytes].map((b) => alphabet[b % alphabet.length]).join('')}`;
+}
+
+export async function beginRegistration(q: Queryable, input: { email?: string | null; displayName: string }, opts: { lab?: boolean } = {}) {
+  const email = input.email?.trim().toLowerCase() || null;
   // Sandbox Lab shoppers live under a reserved domain nobody can register (E-12).
-  if (!opts.lab && email.endsWith(`@${LAB_EMAIL_DOMAIN}`)) throw badRequest('This email domain is reserved for Sandbox Lab.');
-  const [exists] = await q.query(`SELECT 1 FROM noosid_users WHERE email=$1`, [email]);
-  if (exists) throw conflict('This email already has a NoosID. Sign in with your passkey or use a recovery code.');
+  if (email && !opts.lab && email.endsWith(`@${LAB_EMAIL_DOMAIN}`)) throw badRequest('This email domain is reserved for Sandbox Lab.');
+  if (email) {
+    const [exists] = await q.query(`SELECT 1 FROM noosid_users WHERE email=$1`, [email]);
+    if (exists) throw conflict('This email already has a NoosID. Sign in with your passkey or use a recovery code.');
+  }
+  const handle = newHandle();
   const userHandle = crypto.randomBytes(32);
   const options = await generateRegistrationOptions({
     rpName: webauthn.rpName,
     rpID: webauthn.rpId,
-    userName: email,
+    userName: email ?? handle,
     userDisplayName: input.displayName,
     userID: userHandle,
     attestationType: 'none',
@@ -100,6 +110,7 @@ export async function beginRegistration(q: Queryable, input: { email: string; di
   });
   const challengeId = await saveChallenge(q, 'register', options.challenge, null, {
     email,
+    handle,
     displayName: input.displayName,
     userHandle: b64u(userHandle),
   });
@@ -181,19 +192,23 @@ export async function finishRegistration(
 ) {
   const ch = await takeChallenge(q, input.challengeId, 'register');
   const info = await verifyNewCredential(ch.challenge, input.response);
-  const [exists] = await q.query(`SELECT 1 FROM noosid_users WHERE email=$1`, [ch.data.email]);
-  if (exists) throw conflict('This email already has a NoosID.');
+  if (ch.data.email) {
+    const [exists] = await q.query(`SELECT 1 FROM noosid_users WHERE email=$1`, [ch.data.email]);
+    if (exists) throw conflict('This email already has a NoosID.');
+  }
   const userId = uuid();
-  await q.query(`INSERT INTO noosid_users (id, email, display_name, webauthn_user_id) VALUES ($1,$2,$3,$4)`, [
+  const handle = (ch.data.handle as string | undefined) ?? newHandle();
+  await q.query(`INSERT INTO noosid_users (id, email, display_name, webauthn_user_id, handle) VALUES ($1,$2,$3,$4,$5)`, [
     userId,
-    ch.data.email,
+    ch.data.email ?? null,
     ch.data.displayName,
     ch.data.userHandle,
+    handle,
   ]);
   const cred = await insertCredential(q, userId, info, input.response, input.label, Boolean(input.virtual));
   const recoveryCodes = await storeRecoveryCodes(q, userId);
-  await audit(q, { id: null, label: `noosid:${ch.data.email}` }, 'noosid.account.created', { target: userId, detail: { kind: cred.kind } });
-  return { userId, recoveryCodes };
+  await audit(q, { id: null, label: `noosid:${handle}` }, 'noosid.account.created', { target: userId, detail: { kind: cred.kind } });
+  return { userId, recoveryCodes, handle };
 }
 
 /* ---------------------------------------------------------------- login */
@@ -274,8 +289,8 @@ export async function endNoosidSession(q: Queryable, token: string) {
 /* ------------------------------------------------- passkeys (management) */
 
 export async function beginAddCredential(q: Queryable, userId: string) {
-  const [u] = await q.query<{ email: string; display_name: string; webauthn_user_id: string }>(
-    `SELECT email, display_name, webauthn_user_id FROM noosid_users WHERE id=$1`,
+  const [u] = await q.query<{ email: string | null; handle: string; display_name: string; webauthn_user_id: string }>(
+    `SELECT email, handle, display_name, webauthn_user_id FROM noosid_users WHERE id=$1`,
     [userId],
   );
   if (!u) throw notFound();
@@ -286,7 +301,7 @@ export async function beginAddCredential(q: Queryable, userId: string) {
   const options = await generateRegistrationOptions({
     rpName: webauthn.rpName,
     rpID: webauthn.rpId,
-    userName: u.email,
+    userName: u.email ?? u.handle,
     userDisplayName: u.display_name,
     userID: Buffer.from(u.webauthn_user_id, 'base64url'),
     attestationType: 'none',
@@ -325,6 +340,7 @@ export async function revokeCredential(q: Queryable, userId: string, credentialR
 
 const recoveryFailures = new Map<string, { n: number; until: number }>();
 
+/** `email` may be the account email or its NoosID handle. */
 export async function recover(q: Queryable, input: { email: string; code: string }) {
   const email = input.email.trim().toLowerCase();
   const lim = recoveryFailures.get(email);
@@ -334,12 +350,12 @@ export async function recover(q: Queryable, input: { email: string; code: string
   const code = input.code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{4})(.{4})$/, '$1-$2');
   const [row] = await q.query<{ id: string; user_id: string }>(
     `SELECT r.id, r.user_id FROM noosid_recovery_codes r JOIN noosid_users u ON u.id = r.user_id
-     WHERE u.email=$1 AND r.code_hash=$2 AND r.used_at IS NULL AND u.status='ACTIVE'`,
+     WHERE (u.email=$1 OR u.handle=$1) AND r.code_hash=$2 AND r.used_at IS NULL AND u.status='ACTIVE'`,
     [email, sha256Hex(code)],
   );
   if (!row) {
     recoveryFailures.set(email, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 15 * 60_000 });
-    throw unauthorized('Email or recovery code is not valid.');
+    throw unauthorized('Email / NoosID handle or recovery code is not valid.');
   }
   recoveryFailures.delete(email);
   await q.query(`UPDATE noosid_recovery_codes SET used_at=NOW() WHERE id=$1`, [row.id]);
@@ -447,6 +463,13 @@ export async function linkedUser(q: Queryable, tenant: Tenant, customerRef: stri
 
 /** Called after a session is created: if the customer has a linked NoosID,
     the payment waits for a passkey approval in the NoosID app. */
+/** Set by the app: tells the person's devices that an approval is waiting (Web Push). */
+type ApprovalNotifier = (n: { userId: string; approvalId: string; sessionId: string; tenantName: string }) => void;
+let approvalNotifier: ApprovalNotifier = () => undefined;
+export function setApprovalNotifier(fn: ApprovalNotifier) {
+  approvalNotifier = fn;
+}
+
 export async function attachApproval(q: Queryable, tenant: Tenant, sessionId: string, customerRef: string, verdict: string | null) {
   if (verdict) return { linked: false as const };
   const userId = await linkedUser(q, tenant, customerRef);
@@ -458,6 +481,8 @@ export async function attachApproval(q: Queryable, tenant: Tenant, sessionId: st
     [id, tenant.id, tenant.livemode, sessionId, userId, expiresAt],
   );
   publish(tenant, 'noosid.approval.requested', { sessionId, approvalId: id, customerRef });
+  // After the transaction commits, so the approval exists when the person taps.
+  setTimeout(() => approvalNotifier({ userId, approvalId: id, sessionId, tenantName: tenant.name }), 50);
   const approveUrl = `${env.publicUrl}/id/approve/${id}`;
   return {
     linked: true as const,
@@ -586,8 +611,8 @@ export async function finishApproval(
 /* ---------------------------------------------------------------- profile */
 
 export async function profile(q: Queryable, userId: string) {
-  const [u] = await q.query<{ id: string; email: string; display_name: string; created_at: Date }>(
-    `SELECT id, email, display_name, created_at FROM noosid_users WHERE id=$1`,
+  const [u] = await q.query<{ id: string; email: string | null; handle: string; display_name: string; created_at: Date }>(
+    `SELECT id, email, handle, display_name, created_at FROM noosid_users WHERE id=$1`,
     [userId],
   );
   const credentials = await q.query(
@@ -617,7 +642,7 @@ export async function profile(q: Queryable, userId: string) {
     [userId],
   );
   return {
-    user: { id: u.id, email: u.email, displayName: u.display_name, createdAt: u.created_at },
+    user: { id: u.id, email: u.email, handle: u.handle, displayName: u.display_name, createdAt: u.created_at },
     credentials,
     links,
     cards,

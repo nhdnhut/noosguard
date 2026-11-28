@@ -31,7 +31,7 @@ export const noosidVi: NoosidMessages = {
   register: {
     title: 'Tạo NoosID',
     name: 'Họ tên',
-    email: 'Email',
+    email: 'Email (không bắt buộc, giúp khôi phục)',
     deviceLabel: 'Đặt tên thiết bị (không bắt buộc)',
     devicePlaceholder: 'VD: iPhone của tôi',
     submit: 'Tạo bằng passkey',
@@ -40,6 +40,7 @@ export const noosidVi: NoosidMessages = {
   },
   codes: {
     title: 'Lưu mã khôi phục',
+    handle: 'Mã NoosID của bạn: cần để khôi phục nếu không có email',
     body: 'Nếu mất mọi thiết bị và khóa bảo mật, một trong các mã này cho phép bạn thêm passkey mới. Mỗi mã dùng một lần. Hãy cất ở nơi an toàn, ngoại tuyến — NoosGuard không thể hiển thị lại.',
     confirm: 'Tôi đã lưu mã',
     download: 'Tải về dạng văn bản',
@@ -47,13 +48,23 @@ export const noosidVi: NoosidMessages = {
   recover: {
     title: 'Khôi phục NoosID',
     body: 'Nhập email và một mã khôi phục chưa dùng. Sau đó bạn sẽ thêm passkey mới trên thiết bị này.',
-    email: 'Email',
+    email: 'Email hoặc mã NoosID (nid-…)',
     code: 'Mã khôi phục',
     submit: 'Tiếp tục',
     addPasskey: 'Thêm passkey trên thiết bị này',
     addHint: 'Khôi phục chỉ hoàn tất khi bạn thêm passkey mới.',
   },
   tabs: { approvals: 'Duyệt', devices: 'Passkey', cards: 'Thẻ', shops: 'Cửa hàng', account: 'Tài khoản' },
+  push: {
+    title: 'Thông báo khi cần duyệt',
+    body: 'Nhận thông báo trên thiết bị này ngay khi một cửa hàng cần bạn duyệt thanh toán. Chạm vào thông báo để mở yêu cầu.',
+    enable: 'Bật thông báo',
+    disable: 'Tắt thông báo trên thiết bị này',
+    on: 'Đang bật trên thiết bị này. Bạn vẫn có thể mở ứng dụng để xem yêu cầu.',
+    denied: 'Trình duyệt đang chặn thông báo của NoosID. Hãy cho phép trong cài đặt trang web rồi thử lại.',
+    unsupported: 'Trình duyệt này chưa hỗ trợ thông báo đẩy. Mở NoosID để xem yêu cầu đang chờ.',
+    iosHint: 'Trên iPhone: chạm Chia sẻ → Thêm vào MH chính, mở NoosID từ biểu tượng đó rồi bật thông báo.',
+  },
   approvals: {
     title: 'Duyệt thanh toán',
     pending: 'Đang chờ bạn',
@@ -63,6 +74,7 @@ export const noosidVi: NoosidMessages = {
     open: 'Xem',
   },
   approve: {
+    signInFirst: 'Có một thanh toán đang chờ bạn duyệt. Đăng nhập bằng passkey, hoặc tạo NoosID chỉ với họ tên, rồi bạn sẽ quay lại đúng yêu cầu này.',
     eyebrow: 'Yêu cầu thanh toán',
     to: 'cho {merchant}',
     order: 'Đơn hàng',

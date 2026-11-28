@@ -5,6 +5,8 @@ import { type ConsoleUser, isPlatform } from '../lib/access';
 import { hashPassword, randomToken, sha256Hex, uuid } from '../lib/crypto';
 import { badRequest, conflict, forbidden, notFound, parse, readJson } from '../lib/http';
 import { audit } from '../services/audit';
+import { sessionDetail } from '../services/insight';
+import { explain } from '../services/copilot';
 
 /* NoosGuard platform administration (admin.noosguard…/ops → /api/ops/*).
    Cross-tenant views of accounts, users, NoosID users, transactions and
@@ -311,10 +313,10 @@ export function platformRoutes(db: Db) {
     const q = like(c.req.query('q'));
     const p = page(c.req.query('page'));
     const args: unknown[] = q ? [q] : [];
-    const w = q ? `WHERE (u.email ILIKE $1 OR u.display_name ILIKE $1)` : '';
+    const w = q ? `WHERE (u.email ILIKE $1 OR u.handle ILIKE $1 OR u.display_name ILIKE $1)` : '';
     const [{ total }] = await db.query<{ total: string }>(`SELECT COUNT(*) AS total FROM noosid_users u ${w}`, args);
     const rows = await db.query(
-      `SELECT u.id, u.email, u.display_name, u.status, u.created_at, u.last_seen_at,
+      `SELECT u.id, COALESCE(u.email, u.handle) AS email, u.handle, u.display_name, u.status, u.created_at, u.last_seen_at,
          (SELECT COUNT(*) FROM noosid_credentials k WHERE k.user_id=u.id AND k.status='ACTIVE') AS passkeys,
          (SELECT COUNT(*) FROM noosid_links l WHERE l.user_id=u.id AND l.status='ACTIVE') AS links,
          (SELECT COUNT(*) FROM noosid_approvals a WHERE a.user_id=u.id) AS approvals
@@ -328,7 +330,7 @@ export function platformRoutes(db: Db) {
     const id = c.req.param('id');
     if (!isUuid(id)) throw notFound('NoosID user not found.');
     const [user] = await db.query(
-      `SELECT id, email, display_name, status, created_at, last_seen_at FROM noosid_users WHERE id=$1`,
+      `SELECT id, COALESCE(email, handle) AS email, handle, display_name, status, created_at, last_seen_at FROM noosid_users WHERE id=$1`,
       [id],
     );
     if (!user) throw notFound('NoosID user not found.');
@@ -426,7 +428,9 @@ export function platformRoutes(db: Db) {
         [id, t.tenant_id],
       ),
     ]);
-    return c.json({ transaction: tx, features: features ?? null, events, webhooks });
+    const detail = await sessionDetail(db, null, id);
+    const explanation = detail ? await explain(db, detail, t.tenant_id, c.req.query('locale') === 'en' ? 'en' : 'vi', false) : null;
+    return c.json({ transaction: tx, features: features ?? null, events, webhooks, detail, explanation });
   });
 
   /* ------------------------------------------------------ connections */

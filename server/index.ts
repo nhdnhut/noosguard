@@ -6,6 +6,7 @@ import { seed } from './seed';
 import { runAiCycle } from './services/ai';
 import { dispatchWebhooks } from './services/webhooks';
 import { recoverInterruptedRuns } from './services/lab/runner';
+import { autoTrain } from './services/ml/autotrain';
 import { purgeExpired } from './services/retention';
 import { track } from './lib/heartbeat';
 
@@ -28,6 +29,8 @@ if (role !== 'web') {
   const purge = track('retention-purge', 3_600_000, () => purgeExpired(db));
   timers.push(setInterval(purge, 3_600_000));
   timers.push(setTimeout(purge, 60_000));
+  const learn = track('noosai-autotrain', 3_600_000, () => autoTrain(db));
+  timers.push(setInterval(learn, 3_600_000));
 }
 
 // Graceful shutdown (docker stop sends SIGTERM): stop accepting requests and

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { Db } from './db';
 import { env } from './env';
@@ -11,6 +12,8 @@ import { v1Routes } from './routes/v1';
 import { noosidRoutes } from './routes/noosid';
 import QRCode from 'qrcode';
 import { setLabTransport } from './services/lab/runner';
+import { setApprovalNotifier } from './services/noosid';
+import { notifyUser } from './services/push';
 
 const SDK_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sdk');
 
@@ -25,6 +28,16 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   });
 
   app.onError((err, c) => errorResponse(err, c));
+
+  // Every JSON API takes small bodies; cap them so oversized payloads never
+  // reach parsing or validation (memory exhaustion, e.g. zod < 4.6.6 advisory).
+  const limit = bodyLimit({
+    maxSize: 256 * 1024,
+    onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'Request body is too large (max 256 KB).' } }, 413),
+  });
+  app.use('/api/*', limit);
+  app.use('/v1/*', limit);
+  app.use('/noosid/api/*', limit);
 
   app.get('/healthz', async (c) => {
     await db.query('SELECT 1');
@@ -54,6 +67,20 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   });
 
   app.route('/noosid/api', noosidRoutes(db));
+  setApprovalNotifier(({ userId, approvalId, sessionId, tenantName }) => {
+    void (async () => {
+      const [s] = await db.query<{ amount_cents: number; currency: string }>(`SELECT amount_cents, currency FROM tx_sessions WHERE id=$1`, [sessionId]);
+      if (!s) return;
+      const f = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: s.currency });
+      const amount = f.format(s.amount_cents / 10 ** (f.resolvedOptions().maximumFractionDigits ?? 2));
+      await notifyUser(db, userId, {
+        title: `${tenantName}: ${amount}`,
+        body: 'Duyệt hoặc từ chối thanh toán này bằng passkey · Approve or deny with your passkey',
+        url: `/id/approve/${approvalId}`,
+        tag: `approval-${approvalId}`,
+      });
+    })();
+  });
   // Sandbox Lab drives the public API in-process, through this same app.
   setLabTransport((req) => Promise.resolve(app.fetch(req)));
   app.route('/v1', v1Routes(db));

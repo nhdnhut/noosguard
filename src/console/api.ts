@@ -126,6 +126,7 @@ export interface TrustSession {
   cardLast4?: string | null;
   review: { status: 'PENDING' | 'RELEASED' | 'REJECTED'; at: string | null; note: string | null } | null;
   approvalMethod?: string | null;
+  aiSuggestion?: 'release' | 'reject' | 'verify' | null;
   createdAt: string;
   decidedAt: string | null;
 }

@@ -42,6 +42,7 @@ const AdminCustomersPage = lazy(() => import('./app/routes/admin/AdminCustomersP
 const AdminCardsPage = lazy(() => import('./app/routes/admin/AdminCardsPage'));
 const AdminConnectionsPage = lazy(() => import('./app/routes/admin/AdminConnectionsPage'));
 const AdminMembersPage = lazy(() => import('./app/routes/admin/AdminMembersPage'));
+const AdminSessionPage = lazy(() => import('./app/routes/admin/AdminSessionPage'));
 const ResetPasswordPage = lazy(() => import('./app/routes/admin/ResetPasswordPage'));
 const OpsLayout = lazy(() => import('./app/layouts/OpsLayout').then((m) => ({ default: m.OpsLayout })));
 const OpsOverviewPage = lazy(() => import('./app/routes/ops/OpsOverviewPage'));
@@ -230,6 +231,7 @@ export function AppRoutes() {
             <Route path="integrations" element={<AdminLayout><AdminIntegrationsPage /></AdminLayout>} />
             <Route path="security" element={<AdminLayout><AdminSecurityPage /></AdminLayout>} />
             <Route path="ai" element={<AdminLayout><AdminAiPage /></AdminLayout>} />
+            <Route path="sessions/:id" element={<AdminLayout><AdminSessionPage /></AdminLayout>} />
             <Route path="settings" element={<AdminLayout><AdminSettingsPage /></AdminLayout>} />
           </Route>
 

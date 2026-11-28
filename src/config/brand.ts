@@ -45,6 +45,7 @@ export const ROUTES = {
   adminLab: '/admin/lab',
   adminModels: '/admin/models',
   adminSystem: '/admin/system',
+  adminSessions: '/admin/sessions',
   resetPassword: '/reset-password',
   ops: '/ops',
   opsLogin: '/ops/login',

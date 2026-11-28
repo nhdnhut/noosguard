@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { usePoll } from '../../../console/usePoll';
+import { DecisionDetail, type DetailPayload } from '../../../console/DecisionDetail';
 import { fmtMoney, fmtTime, LoadState, PageHeader, Panel, Pill, Select, Table, Td, verdictTone } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
@@ -115,6 +116,8 @@ interface TxDetail {
   features: { features: Record<string, number>; scores: Record<string, unknown> } | null;
   events: Array<{ outcome: string; checkout_endpoint: string; signed: boolean; created_at: string }>;
   webhooks: Array<{ id: string; event: string; status: string; attempts: number; last_status_code: number | null; created_at: string }>;
+  detail: DetailPayload['detail'] | null;
+  explanation: DetailPayload['explanation'];
 }
 
 export function OpsTransactionPage() {
@@ -122,11 +125,10 @@ export function OpsTransactionPage() {
   const { t, locale } = useI18n();
   const p = t.platform;
   const x = p.tx;
-  const { data, error, loading, reload } = usePoll<TxDetail>(`/ops/transactions/${id}`, 15_000);
+  const { data, error, loading, reload } = usePoll<TxDetail>(`/ops/transactions/${id}?locale=${locale}`, 15_000);
   useDocumentMeta({ title: `${data?.transaction.order_ref ?? x.title} | ${p.title}`, description: x.subtitle, canonicalPath: `${ROUTES.opsTransactions}/${id}` });
   if (!data) return <LoadState loading={loading} error={error} onRetry={reload} />;
   const tx = data.transaction;
-  const reasons = [...(tx.reasons ?? []), ...(tx.pulse_reasons ?? [])];
 
   return (
     <div className="space-y-5">
@@ -138,7 +140,7 @@ export function OpsTransactionPage() {
         subtitle={`${tx.tenant} · ${fmtTime(tx.created_at, locale)} · ${tx.livemode ? p.common.live : p.common.test}`}
         aside={<Pill tone={verdictTone(tx.verdict)}>{tx.verdict ?? tx.status}</Pill>}
       />
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4">
         <Panel title={x.title}>
           <KV
             rows={[
@@ -153,32 +155,8 @@ export function OpsTransactionPage() {
             ]}
           />
         </Panel>
-        <Panel title={x.reasons}>
-          {reasons.length ? (
-            <ul className="flex flex-wrap gap-1.5">
-              {reasons.map((r) => (
-                <li key={r}><Pill tone={r.startsWith('noosai:') ? 'ai' : r.startsWith('pulse:') ? 'warn' : 'neutral'}>{r}</Pill></li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-[var(--ng-admin-text-muted)]">—</p>
-          )}
-        </Panel>
       </div>
-      <Panel title={x.features}>
-        {data.features ? (
-          <div className="grid gap-x-6 gap-y-1.5 font-mono-tabular text-xs sm:grid-cols-2 lg:grid-cols-3">
-            {Object.entries(data.features.features).map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-3 border-b border-[var(--ng-admin-border)] py-1">
-                <span className="text-[var(--ng-admin-text-muted)]">{k}</span>
-                <span className="text-[var(--ng-admin-text)]">{Number.isInteger(v) ? v : Number(v).toFixed(3)}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs text-[var(--ng-admin-text-muted)]">{x.noFeatures}</p>
-        )}
-      </Panel>
+      {data.detail && <DecisionDetail data={{ detail: data.detail, explanation: data.explanation }} historyHref={(sid) => `${ROUTES.opsTransactions}/${sid}`} />}
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title={x.events}>
           <Table head={[x.cols.when, 'Outcome', 'Endpoint', 'Signed']} empty={data.events.length ? false : p.common.none}>

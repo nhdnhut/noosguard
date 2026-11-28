@@ -24,6 +24,7 @@ import {
   noosid,
   NoosidError,
   passkeysSupported,
+  push,
   type Approval,
   type CredentialKind,
   type Profile,
@@ -176,13 +177,19 @@ const dateFmt = (iso: string | null, locale: string) =>
 
 /* -------------------------------------------------------- signed out */
 
-function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+function RecoveryCodes({ codes, handle, onDone }: { codes: string[]; handle?: string; onDone: () => void }) {
   const { t } = useI18n();
   const c = t.noosid.codes;
-  const text = codes.join('\n');
+  const text = `${handle ? `NoosID: ${handle}\n\n` : ''}${codes.join('\n')}`;
   return (
     <div className="space-y-4">
       <h1 className="g-display text-[28px]">{c.title}</h1>
+      {handle && (
+        <div className="border border-[var(--ng-accent)] p-3">
+          <p className="text-[12px] text-[var(--ng-text-muted)]">{c.handle}</p>
+          <p className="mt-1 font-mono-tabular text-[20px] font-semibold text-[var(--ng-accent-text)]">{handle}</p>
+        </div>
+      )}
       <p className="text-[14px] leading-relaxed text-[var(--ng-text-secondary)]">{c.body}</p>
       <ol className="grid grid-cols-2 gap-2 border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 font-mono-tabular text-[15px]">
         {codes.map((code, i) => (
@@ -197,7 +204,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
           {t.noosid.common.copy}
         </Btn>
         <a
-          className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-xl border border-[var(--ng-border-strong)] text-[15px] font-semibold"
+          className="inline-flex min-h-[52px] flex-1 items-center justify-center border border-[var(--ng-text-primary)] font-display text-[15px] font-semibold uppercase tracking-[0.03em]"
           href={`data:text/plain;charset=utf-8,${encodeURIComponent(`NoosID recovery codes\n\n${text}\n`)}`}
           download="noosid-recovery-codes.txt"
         >
@@ -217,17 +224,19 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
   const [view, setView] = useState<'welcome' | 'register' | 'recover' | 'codes'>('welcome');
   const [form, setForm] = useState({ name: '', email: '', label: '', code: '' });
   const [codes, setCodes] = useState<string[]>([]);
+  const [handle, setHandle] = useState<string | undefined>();
   const a = useAsync();
   const supported = passkeysSupported();
 
-  if (view === 'codes') return <RecoveryCodes codes={codes} onDone={() => void onSignedIn()} />;
+  if (view === 'codes') return <RecoveryCodes codes={codes} handle={handle} onDone={() => void onSignedIn()} />;
 
   if (view === 'register') {
     const submit = (e: FormEvent) => {
       e.preventDefault();
       void a.run(async () => {
-        const out = await noosid.register({ email: form.email.trim(), displayName: form.name.trim(), label: form.label.trim() });
+        const out = await noosid.register({ email: form.email.trim() || undefined, displayName: form.name.trim(), label: form.label.trim() });
         setCodes(out.recoveryCodes);
+        setHandle(out.handle);
         setView('codes');
       });
     };
@@ -238,7 +247,7 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         </button>
         <h1 className="g-display text-[28px]">{n.register.title}</h1>
         <Input label={n.register.name} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" required />
-        <Input label={n.register.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email webauthn" required />
+        <Input label={n.register.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email webauthn" />
         <Input
           label={n.register.deviceLabel}
           placeholder={n.register.devicePlaceholder}
@@ -247,7 +256,7 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         />
         <p className="text-[13px] leading-relaxed text-[var(--ng-text-muted)]">{n.register.hint}</p>
         <ErrorLine error={a.error} />
-        <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={form.name.trim().length < 2 || !form.email.includes('@')}>
+        <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={form.name.trim().length < 2 || (form.email.trim() !== '' && !form.email.includes('@'))}>
           <Fingerprint size={20} aria-hidden="true" />
           {a.busy ? n.register.working : n.register.submit}
         </Btn>
@@ -270,7 +279,7 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         </button>
         <h1 className="g-display text-[28px]">{n.recover.title}</h1>
         <p className="text-[14px] text-[var(--ng-text-secondary)]">{n.recover.body}</p>
-        <Input label={n.recover.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
+        <Input label={n.recover.email} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" autoCapitalize="none" />
         <Input
           label={n.recover.code}
           value={form.code}
@@ -280,7 +289,7 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
           className="font-mono-tabular"
         />
         <ErrorLine error={a.error} />
-        <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={!form.email.includes('@') || form.code.trim().length < 8}>
+        <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={form.email.trim().length < 5 || form.code.trim().length < 8}>
           {n.recover.submit}
         </Btn>
       </form>
@@ -378,6 +387,44 @@ function StatusPill({ status }: { status: Approval['status'] }) {
   return <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusTone[status]}`}>{t.noosid.approvals.status[status]}</span>;
 }
 
+/** Approval notifications on this device (Web Push). */
+function PushCard({ compact = false }: { compact?: boolean }) {
+  const { t } = useI18n();
+  const pn = t.noosid.push;
+  const [state, setState] = useState<'loading' | 'unsupported' | 'denied' | 'on' | 'off'>('loading');
+  const a = useAsync();
+  useEffect(() => {
+    void push.status().then(setState).catch(() => setState('unsupported'));
+  }, []);
+  if (state === 'loading' || (compact && state !== 'off')) return null;
+  const ios = typeof navigator !== 'undefined' && /iPhone|iPad/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
+  return (
+    <Card className="space-y-2">
+      <p className="text-[15px] font-semibold">{pn.title}</p>
+      <p className="text-[13px] leading-relaxed text-[var(--ng-text-secondary)]">
+        {state === 'unsupported' ? (ios ? pn.iosHint : pn.unsupported) : state === 'denied' ? pn.denied : state === 'on' ? pn.on : pn.body}
+      </p>
+      {(state === 'off' || state === 'on') && (
+        <Btn
+          variant={state === 'off' ? 'primary' : 'secondary'}
+          className="w-full"
+          busy={a.busy}
+          onClick={() =>
+            void a.run(async () => {
+              if (state === 'off') await push.enable();
+              else await push.disable();
+              setState(await push.status());
+            })
+          }
+        >
+          {state === 'off' ? pn.enable : pn.disable}
+        </Btn>
+      )}
+      <ErrorLine error={a.error === 'denied' ? pn.denied : a.error} />
+    </Card>
+  );
+}
+
 function ApprovalsTab() {
   const { t, locale } = useI18n();
   const n = t.noosid;
@@ -423,10 +470,11 @@ function ApprovalsTab() {
   return (
     <div className="space-y-5">
       <h1 className="g-display text-[28px]">{n.approvals.title}</h1>
+      <PushCard compact />
       {list.length === 0 && <p className="text-[14px] leading-relaxed text-[var(--ng-text-muted)]">{n.approvals.empty}</p>}
       {pending.length > 0 && (
-        <Card className="border-amber-400/60">
-          <h2 className="mb-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-amber-700 [[data-theme=dark]_&]:text-amber-300">{n.approvals.pending}</h2>
+        <Card className="!border-[var(--ng-review)]">
+          <h2 className="mb-1 font-display text-[13px] font-semibold uppercase tracking-[0.04em] text-[var(--ng-review)]">{n.approvals.pending}</h2>
           <ul className="divide-y divide-[var(--ng-border-subtle)]">
             {pending.map((a) => (
               <Row key={a.id} a={a} />
@@ -672,9 +720,11 @@ function AccountTab({ profile, reload, onSignOut }: { profile: Profile; reload: 
   return (
     <div className="space-y-5">
       <h1 className="g-display text-[28px]">{ac.title}</h1>
+      <PushCard />
       <Card className="space-y-1">
         <p className="text-[17px] font-semibold">{profile.user.displayName}</p>
-        <p className="text-[14px] text-[var(--ng-text-secondary)]">{profile.user.email}</p>
+        <p className="text-[14px] text-[var(--ng-text-secondary)]">{profile.user.email ?? ''}</p>
+        <p className="font-mono-tabular text-[13px] text-[var(--ng-accent-text)]">{profile.user.handle}</p>
         <p className="text-[12px] text-[var(--ng-text-muted)]">
           {ac.since} {dateFmt(profile.user.createdAt, locale)}
         </p>
@@ -682,7 +732,7 @@ function AccountTab({ profile, reload, onSignOut }: { profile: Profile; reload: 
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
           <p className="text-[15px] font-semibold">{ac.recovery}</p>
-          <p className={`text-[13px] ${profile.recoveryCodesLeft < 3 ? 'text-amber-700 [[data-theme=dark]_&]:text-amber-300' : 'text-[var(--ng-text-muted)]'}`}>
+          <p className={`text-[13px] ${profile.recoveryCodesLeft < 3 ? 'text-[var(--ng-deny)]' : 'text-[var(--ng-text-muted)]'}`}>
             {fill(ac.recoveryLeft, { n: profile.recoveryCodesLeft })}
           </p>
         </div>
@@ -929,7 +979,10 @@ export default function NoosIdApp() {
   useDocumentMeta({ title: `${n.appName} — ${n.tagline}`, description: n.welcome.body, canonicalPath: '/id' });
 
   const onAuthLost = useCallback(() => void reload(), [reload]);
-  const notice = useMemo(() => (location.pathname.startsWith('/id/link/') ? n.link.signInFirst : undefined), [location.pathname, n.link.signInFirst]);
+  const notice = useMemo(
+    () => (location.pathname.startsWith('/id/link/') ? n.link.signInFirst : location.pathname.startsWith('/id/approve/') ? n.approve.signInFirst : undefined),
+    [location.pathname, n.link.signInFirst, n.approve.signInFirst],
+  );
 
   if (state === 'loading') {
     return (
