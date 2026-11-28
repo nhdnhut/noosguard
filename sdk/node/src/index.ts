@@ -166,7 +166,7 @@ export class NoosGuard {
           headers: {
             authorization: `Bearer ${this.key}`,
             'content-type': 'application/json',
-            'user-agent': 'noosguard-node/1.0.0',
+            'user-agent': 'noosguard-node/1.1.0',
             ...(key ? { 'idempotency-key': key } : {}),
           },
           body: body === undefined ? undefined : JSON.stringify(body),

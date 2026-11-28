@@ -3,7 +3,7 @@
 Official NoosGuard server SDK. Zero dependencies, Node 18+, ESM and CommonJS.
 
 ```sh
-npm i https://site.noosguard.workers.dev/sdk/noosguard-node-1.0.0.tgz
+npm i https://site.noosguard.workers.dev/sdk/noosguard-node-1.1.0.tgz
 ```
 
 ## 1. Add the browser tag to your checkout page

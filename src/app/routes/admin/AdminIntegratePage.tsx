@@ -168,7 +168,7 @@ export default function AdminIntegratePage() {
       <Panel
         title={g.platform}
         aside={
-          <a href={`${origin}/sdk/noosguard-node-1.0.0.tgz`} className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ng-accent-text)] hover:underline">
+          <a href={`${origin}/sdk/noosguard-node-1.1.0.tgz`} className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ng-accent-text)] hover:underline">
             <DownloadSimple size={14} aria-hidden="true" /> {g.sdkDownload}
           </a>
         }
