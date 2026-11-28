@@ -8,6 +8,10 @@ import { publish } from '../lib/bus';
 import { recordCard } from '../services/cards';
 import { DEFAULT_PULSE, pulseCheck } from '../services/pulse';
 import { ingestBeacon, ingestCspReport } from '../services/shield';
+import { LAB_ORIGIN } from '../services/lab/dataset';
+import { attachApproval, createLinkCode, linkedUser } from '../services/noosid';
+import { onPaymentOutcome } from '../services/ml/playbooks';
+import { labelByOrderRef } from '../services/ml/registry';
 import { tenantFromApiKey, tenantFromPublishableKey } from '../services/tenants';
 import {
   createSession,
@@ -44,8 +48,8 @@ async function idempotent<T>(
   const reqHash = sha256Hex(JSON.stringify(body ?? null));
   const result = await db.tx(async (q) => {
     const [prev] = await q.query<{ request_hash: string; status_code: number; response: unknown }>(
-      `SELECT request_hash, status_code, response FROM idempotency_records WHERE tenant_id=$1 AND op=$2 AND key=$3`,
-      [tenant.id, op, key],
+      `SELECT request_hash, status_code, response FROM idempotency_records WHERE tenant_id=$1 AND op=$2 AND key=$3 AND livemode=$4`,
+      [tenant.id, op, key, tenant.livemode],
     );
     if (prev) {
       if (prev.request_hash !== reqHash) {
@@ -55,8 +59,8 @@ async function idempotent<T>(
     }
     const out = await fn(q);
     await q.query(
-      `INSERT INTO idempotency_records (tenant_id, op, key, request_hash, status_code, response) VALUES ($1,$2,$3,$4,$5,$6)`,
-      [tenant.id, op, key, reqHash, status, JSON.stringify(out)],
+      `INSERT INTO idempotency_records (tenant_id, op, key, request_hash, status_code, response, livemode) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [tenant.id, op, key, reqHash, status, JSON.stringify(out), tenant.livemode],
     );
     return { replay: false, status, body: out };
   });
@@ -98,6 +102,10 @@ export function v1Routes(db: Db) {
     }
     return tenant;
   };
+  /** Telemetry writes need an Origin from the merchant's own sites (security review E-10):
+      a script without one, or from elsewhere, cannot plant alerts with the public key. */
+  const telemetryAllowed = (c: Context, tenant: { allowed_origins: string[]; livemode: boolean }, origin = c.req.header('origin')) =>
+    Boolean(origin && (tenant.allowed_origins.includes(origin) || (!tenant.livemode && origin === LAB_ORIGIN)));
 
   app.options('/shield/*', async (c) => {
     await corsFor(c, c.req.query('pk'));
@@ -108,6 +116,7 @@ export function v1Routes(db: Db) {
 
   app.post('/shield/beacon', async (c) => {
     const tenant = await corsFor(c, c.req.query('pk'));
+    if (!telemetryAllowed(c, tenant)) return c.body(null, 403);
     const raw = await c.req.text();
     if (raw.length > 64_000) return c.body(null, 413);
     const body = parse(
@@ -130,6 +139,8 @@ export function v1Routes(db: Db) {
 
   app.post('/shield/csp', async (c) => {
     const tenant = await corsFor(c, c.req.query('pk'));
+    // Browsers send CSP reports without an Origin header; accept those only
+    // when the report's document belongs to an allowed site.
     const raw = await c.req.text();
     let report: Record<string, unknown> = {};
     try {
@@ -138,7 +149,17 @@ export function v1Routes(db: Db) {
       return c.body(null, 204);
     }
     const list = Array.isArray(report) ? report.map((r) => (r as { body?: Record<string, unknown> }).body ?? r) : [report];
-    for (const r of list.slice(0, 10)) await ingestCspReport(db, tenant, r as Record<string, unknown>);
+    for (const r of list.slice(0, 10)) {
+      const doc = String((r as Record<string, unknown>)['document-uri'] ?? (r as Record<string, unknown>).documentURL ?? '');
+      let docOrigin: string | undefined;
+      try {
+        docOrigin = new URL(doc).origin;
+      } catch {
+        docOrigin = undefined;
+      }
+      if (!telemetryAllowed(c, tenant, docOrigin)) continue;
+      await ingestCspReport(db, tenant, r as Record<string, unknown>);
+    }
     return c.body(null, 204);
   });
 
@@ -156,7 +177,34 @@ export function v1Routes(db: Db) {
   app.post('/sessions', async (c) => {
     const tenant = c.get('tenant');
     const body = parse(createSchema, await readJson(c));
-    return idempotent(db, c, tenant, 'create', body, (q) => createSession(q, tenant, body), 201);
+    return idempotent(
+      db,
+      c,
+      tenant,
+      'create',
+      body,
+      async (q) => {
+        const out = await createSession(q, tenant, body);
+        // Linked NoosID customers approve in the NoosID app with a passkey.
+        const noosid = await attachApproval(q, tenant, out.session.id, body.customerRef, out.session.verdict);
+        return { ...out, noosid };
+      },
+      201,
+    );
+  });
+
+  /* ------------------------------------------------ NoosID (people) ---- */
+
+  app.post('/noosid/link-codes', async (c) => {
+    const tenant = c.get('tenant');
+    const body = parse(z.object({ customerRef: ref }), await readJson(c));
+    return c.json(await db.tx((q) => createLinkCode(q, tenant, body.customerRef)), 201);
+  });
+
+  app.get('/noosid/customers/:customerRef', async (c) => {
+    const tenant = c.get('tenant');
+    const userId = await linkedUser(db, tenant, c.req.param('customerRef'));
+    return c.json({ linked: Boolean(userId) });
   });
 
   app.get('/sessions/:id', async (c) => c.json(await getSession(db, c.get('tenant'), c.req.param('id'))));
@@ -198,6 +246,94 @@ export function v1Routes(db: Db) {
     );
   });
 
+  /* ------------------------------------------- risk overview (merchant) */
+
+  /** Everything a merchant's own admin needs for a risk panel, in one call. */
+  app.get('/risk/overview', async (c) => {
+    const tenant = c.get('tenant');
+    const p = [tenant.id, tenant.livemode];
+    const [totals] = await db.query<Record<string, string>>(
+      `SELECT COUNT(*) AS sessions,
+         COUNT(*) FILTER (WHERE verdict='ALLOW') AS allow, COUNT(*) FILTER (WHERE verdict='HOLD') AS hold,
+         COUNT(*) FILTER (WHERE verdict='DENY') AS deny,
+         COUNT(*) FILTER (WHERE review_status='PENDING') AS pending_review
+       FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours'`,
+      p,
+    );
+    const valueByCurrency = await db.query(
+      `SELECT currency, COUNT(*)::int AS sessions,
+         COALESCE(SUM(amount_cents) FILTER (WHERE verdict='ALLOW'), 0)::bigint AS allowed,
+         COALESCE(SUM(amount_cents) FILTER (WHERE verdict IN ('HOLD','DENY')), 0)::bigint AS stopped
+       FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours'
+       GROUP BY currency ORDER BY COUNT(*) DESC`,
+      p,
+    );
+    const series = await db.query(
+      `SELECT date_trunc('hour', created_at) AS bucket,
+         COUNT(*) FILTER (WHERE verdict='ALLOW')::int AS allow, COUNT(*) FILTER (WHERE verdict='HOLD')::int AS hold,
+         COUNT(*) FILTER (WHERE verdict='DENY')::int AS deny
+       FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours'
+       GROUP BY 1 ORDER BY 1`,
+      p,
+    );
+    const sessionCols = `s.id, s.order_ref, s.payment_ref, s.amount_cents, s.currency, s.customer_ref, s.verdict, s.reasons,
+       s.review_status, s.approval_method, s.card_bin, s.card_last4, s.card_brand, s.card_issuer, s.created_at, s.decided_at,
+       (f.scores->'champion'->>'p')::float AS risk`;
+    const reviewQueue = await db.query(
+      `SELECT ${sessionCols} FROM tx_sessions s LEFT JOIN tx_features f ON f.session_id=s.id
+       WHERE s.tenant_id=$1 AND s.livemode=$2 AND s.review_status='PENDING' ORDER BY s.decided_at DESC NULLS LAST LIMIT 50`,
+      p,
+    );
+    const recent = await db.query(
+      `SELECT ${sessionCols} FROM tx_sessions s LEFT JOIN tx_features f ON f.session_id=s.id
+       WHERE s.tenant_id=$1 AND s.livemode=$2 AND s.verdict IS NOT NULL ORDER BY s.created_at DESC LIMIT 30`,
+      p,
+    );
+    const [protections] = await db.query<Record<string, string>>(
+      `SELECT
+         (SELECT COUNT(*) FROM pulse_attempts WHERE tenant_id=$1 AND livemode=$2 AND verdict='BLOCK' AND created_at > NOW() - interval '24 hours') AS pulse_blocks,
+         (SELECT COUNT(*) FROM shield_alerts WHERE tenant_id=$1 AND livemode=$2 AND acknowledged_at IS NULL) AS open_alerts,
+         (SELECT COUNT(*) FROM cards WHERE tenant_id=$1 AND livemode=$2 AND status='BLOCKED') AS blocked_cards,
+         (SELECT COUNT(*) FROM blocked_devices WHERE tenant_id=$1 AND livemode=$2 AND (expires_at IS NULL OR expires_at > NOW())) AS blocked_devices,
+         (SELECT COUNT(*) FROM ai_playbook_runs WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - interval '24 hours') AS playbook_runs,
+         (SELECT COUNT(*) FROM noosid_links WHERE tenant_id=$1 AND livemode=$2 AND status='ACTIVE') AS noosid_customers`,
+      p,
+    );
+    const alerts = await db.query(
+      `SELECT id, page, kind, severity, detail, created_at FROM shield_alerts WHERE tenant_id=$1 AND livemode=$2 AND acknowledged_at IS NULL
+       ORDER BY created_at DESC LIMIT 8`,
+      p,
+    );
+    const [model] = await db.query(
+      `SELECT version, promoted_at, (metrics->'validation'->>'auc')::float AS auc FROM ai_models
+       WHERE tenant_id=$1 AND livemode=$2 AND status='CHAMPION'`,
+      p,
+    );
+    const policies = await activePolicies(db, tenant.id, tenant.livemode);
+    const labRuns = tenant.livemode
+      ? []
+      : await db.query(
+          `SELECT id, scenario, status, stats - 'byLayer' AS stats, started_at, finished_at FROM lab_runs WHERE tenant_id=$1
+           ORDER BY started_at DESC LIMIT 6`,
+          [tenant.id],
+        );
+    return c.json({
+      livemode: tenant.livemode,
+      generatedAt: new Date().toISOString(),
+      totals: Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Number(v)])),
+      protections: Object.fromEntries(Object.entries(protections).map(([k, v]) => [k, Number(v)])),
+      /** Amounts in minor units, summed per currency only. */
+      valueByCurrency: valueByCurrency.map((v) => ({ ...v, allowed: Number(v.allowed), stopped: Number(v.stopped) })),
+      series,
+      reviewQueue,
+      recent,
+      alerts,
+      model: model ?? null,
+      policies,
+      labRuns,
+    });
+  });
+
   app.get('/policy', async (c) => {
     const tenant = c.get('tenant');
     const policies = await activePolicies(db, tenant.id, tenant.livemode);
@@ -224,14 +360,16 @@ export function v1Routes(db: Db) {
         cardFingerprint: z.string().min(8).max(128).optional(),
         signed: z.boolean().default(false),
         amountCents: money.optional(),
+        /** Issuer response code, e.g. "51" insufficient funds, "43" stolen card. */
+        declineCode: z.string().trim().max(40).optional(),
       }),
       await readJson(c),
     );
     await db.tx(async (q) => {
       await q.query(
         `INSERT INTO payment_events (id, tenant_id, outcome, order_ref, device_ref, checkout_endpoint, card_bin, signed, amount_cents,
-           livemode, card_last4, card_fingerprint, customer_ref)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+           livemode, card_last4, card_fingerprint, customer_ref, decline_code)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [
           uuid(),
           tenant.id,
@@ -246,6 +384,7 @@ export function v1Routes(db: Db) {
           body.cardLast4 ?? null,
           body.cardFingerprint ?? null,
           body.customerRef ?? null,
+          body.declineCode ?? null,
         ],
       );
       if (body.cardBin && body.cardLast4 && body.cardFingerprint) {
@@ -257,6 +396,14 @@ export function v1Routes(db: Db) {
           declined: body.outcome !== 'approved',
         });
       }
+      const pb = await onPaymentOutcome(q, tenant, {
+        outcome: body.outcome,
+        declineCode: body.declineCode,
+        fingerprint: body.cardFingerprint,
+        orderRef: body.orderRef,
+      });
+      // An issuer "lost/stolen" answer is a fraud label for the session.
+      if (pb.stolen && body.orderRef) await labelByOrderRef(q, tenant, body.orderRef, 'issuer', 'fraud');
     });
     publish(tenant, 'payment.event', { outcome: body.outcome, amountCents: body.amountCents ?? null, bin: body.cardBin ?? null });
     return c.json({ accepted: true, livemode: tenant.livemode }, 202);

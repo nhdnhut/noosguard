@@ -2,7 +2,7 @@ import { CheckCircle, CircleDashed, PauseCircle } from '@phosphor-icons/react';
 import { useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
 import { describeLive, liveTone, useLiveStream } from '../../../console/useLiveStream';
-import { fill, LoadState, PageHeader, Panel, Pill } from '../../../console/ui';
+import { fill, LoadState, PageHeader, Panel, Pill, toneText } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -31,8 +31,8 @@ interface ConnectionData {
 }
 
 function StatusIcon({ status }: { status: Status }) {
-  if (status === 'connected') return <CheckCircle size={20} weight="fill" className="text-emerald-600" aria-hidden="true" />;
-  if (status === 'idle') return <PauseCircle size={20} weight="fill" className="text-amber-500" aria-hidden="true" />;
+  if (status === 'connected') return <CheckCircle size={20} weight="fill" className={toneText('ok')} aria-hidden="true" />;
+  if (status === 'idle') return <PauseCircle size={20} weight="fill" className={toneText('warn')} aria-hidden="true" />;
   return <CircleDashed size={20} className="text-[var(--ng-admin-text-muted)]" aria-hidden="true" />;
 }
 

@@ -32,6 +32,10 @@ const AdminAiPage = lazy(() => import('./app/routes/admin/AdminAiPage'));
 const AdminAccessPage = lazy(() => import('./app/routes/admin/AdminAccessPage'));
 const AdminSettingsPage = lazy(() => import('./app/routes/admin/AdminSettingsPage'));
 const AdminLoginPage = lazy(() => import('./app/routes/admin/AdminLoginPage'));
+const AdminSystemPage = lazy(() => import('./app/routes/admin/AdminSystemPage'));
+const AdminModelsPage = lazy(() => import('./app/routes/admin/AdminModelsPage'));
+const AdminLabPage = lazy(() => import('./app/routes/admin/AdminLabPage'));
+const NoosIdApp = lazy(() => import('./app/routes/noosid/NoosIdApp'));
 const AdminSignupPage = lazy(() => import('./app/routes/admin/AdminSignupPage'));
 const AdminOnboardingPage = lazy(() => import('./app/routes/admin/AdminOnboardingPage'));
 const AdminAnalyticsPage = lazy(() => import('./app/routes/admin/AdminAnalyticsPage'));
@@ -184,6 +188,9 @@ export function AppRoutes() {
             }
           />
 
+          {/* NoosID: the person-facing passkey app (installable PWA) */}
+          <Route path="/id/*" element={<NoosIdApp />} />
+
           {/* Admin console: one auth provider for every console route */}
           <Route path={ROUTES.admin} element={<ConsoleShell />}>
             <Route path="login" element={<AdminLoginPage />} />
@@ -195,6 +202,9 @@ export function AppRoutes() {
             <Route path="cards" element={<AdminLayout><AdminCardsPage /></AdminLayout>} />
             <Route path="connections" element={<AdminLayout><AdminConnectionsPage /></AdminLayout>} />
             <Route path="members" element={<AdminLayout><AdminMembersPage /></AdminLayout>} />
+            <Route path="lab" element={<AdminLayout><AdminLabPage /></AdminLayout>} />
+            <Route path="models" element={<AdminLayout><AdminModelsPage /></AdminLayout>} />
+            <Route path="system" element={<AdminLayout><AdminSystemPage /></AdminLayout>} />
             <Route index element={<AdminLayout><AdminDashboardPage /></AdminLayout>} />
             <Route path="organizations" element={<AdminLayout><AdminOrganizationsPage /></AdminLayout>} />
             <Route path="products" element={<AdminLayout><AdminProductsPage /></AdminLayout>} />

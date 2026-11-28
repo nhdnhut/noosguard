@@ -388,3 +388,39 @@ The signature component. Twelve compositions share one drafting grid and one lab
 - **Don't** use violet, teal, amber or rose for anything but AI, verified, review and technical risk.
 - **Don't** round content containers or square off controls.
 - **Don't** run a separate `requestAnimationFrame` loop per drawing.
+
+## Console & app component system
+
+The operator surfaces (NoosGuard console `/admin`, NoosID app `/id`) share one vocabulary. Pages compose these
+pieces from `src/console/ui.tsx` and `src/console/charts.tsx`; they do not invent local styles.
+
+| Need | Use | Notes |
+|---|---|---|
+| Page title + one-line purpose + right-side controls | `PageHeader` | Subtitle says what the page is *for*, not what it contains. |
+| Grouped content | `Panel` (title, optional `aside` for actions/filters) | One panel = one question an operator asks. |
+| Headline number | `Stat` (tone) | Tone only when the number has a direction (good/bad). |
+| State label | `Pill` (tone) | Uppercase mono, short. Never colour alone: the text carries the meaning. |
+| Notice, one-time secret, caution, confirmation | `Callout` (tone, title, `live`) | Replaces ad-hoc amber/emerald boxes. `live` announces to screen readers. |
+| Inline status text / status icon colour | `toneText(tone)` | Same palette as Pill/Callout in both admin themes. |
+| Records | `Table` + `Td` (`mono` for ids, money, times) | Dense rows; actions in the last column; bulk actions above the table. |
+| Actions | `Btn` (`primary` = the one main action, `danger` = destructive/refusal, default otherwise) | Busy state via `useAction`. |
+| Inputs | `Field`, `Select` | Labels always visible; validation errors through `ErrorNote`. |
+| Loading / failure | `LoadState`, `ErrorNote` | Every data panel has both. |
+| Time series | `StackedBars` | Legend for ≥ 2 series, table view toggle, hover detail, 2 px gaps. |
+| Ranked magnitudes | `BarList` | Single hue (`--viz-series-1`), direct value labels. |
+| Money | `fmtMoney(minor, currency)` | Minor units per ISO 4217 (VND 0 decimals, USD 2). Never sum across currencies. |
+
+**Tones.** `neutral · ok · warn · bad · info · ai`. Verdicts map ALLOW→ok, HOLD→warn, DENY→bad; NoosAI-originated
+items use `ai`. Status colours in charts use the reserved `--viz-good/warning/serious/critical` tokens and are never
+reused for categorical series.
+
+**Themes.** The console theme is chosen in the app (`data-admin-theme`), independent of the OS setting — never use
+Tailwind's `dark:` variant on console surfaces; use `[[data-admin-theme=dark]_&]:` or the CSS variables.
+
+**Mode.** Test mode is always visibly marked (amber switch + banner); Live is green. Lab pages refuse to run in Live.
+
+**Permissions in the UI.** Show or hide actions with `allowed(action)` from `useConsole()` — the same per-business
+action matrix the server enforces — never with platform role names.
+
+**States checklist for any new page.** loading · error with retry · empty with a next step · forbidden (role) ·
+Test vs Live · narrow screen (390 px, no horizontal scroll) · dark admin theme.

@@ -1,12 +1,15 @@
 import { NavLink, Link } from 'react-router-dom';
 import {
   ArrowLeft,
+  Brain,
   Buildings,
   ChartLineUp,
   Code,
   Cpu,
   CreditCard,
   Cube,
+  Flask,
+  Heartbeat,
   IdentificationCard,
   type Icon as PhosphorIcon,
   PlugsConnected,
@@ -68,7 +71,9 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
       label: n.protect,
       items: [
         { to: ROUTES.adminAi, label: n.ai, icon: Cpu },
+        { to: ROUTES.adminModels, label: n.models, icon: Brain },
         { to: ROUTES.adminSecurity, label: n.shield, icon: ShieldCheck },
+        { to: ROUTES.adminLab, label: n.lab, icon: Flask },
       ],
     },
     {
@@ -99,6 +104,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
             items: [
               { to: ROUTES.adminOrganizations, label: n.businesses, icon: Buildings },
               { to: ROUTES.adminAccess, label: n.users, icon: UserGear },
+              { to: ROUTES.adminSystem, label: n.system, icon: Heartbeat },
               { to: ROUTES.adminProducts, label: n.products, icon: Cube },
             ],
           },

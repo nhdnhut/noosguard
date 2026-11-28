@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../config/brand';
 import { SignIn } from '@phosphor-icons/react';
@@ -10,12 +10,12 @@ import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { usePreferences } from '../../../hooks/usePreferences';
 import { useI18n } from '../../../i18n/I18nProvider';
 
-const DEV_ACCOUNTS = [
-  ['admin@noosguard.local', 'PLATFORM_ADMIN'],
-  ['analyst@noosguard.local', 'FRAUD_ANALYST'],
-  ['approver@amazoo.local', 'MERCHANT_APPROVER'],
-  ['auditor@noosguard.local', 'AUDITOR'],
-] as const;
+interface DemoInfo {
+  enabled: boolean;
+  judged?: boolean;
+  password?: string;
+  accounts?: Array<{ email: string; name: string; role: string }>;
+}
 
 export default function AdminLoginPage() {
   const { t } = useI18n();
@@ -28,6 +28,15 @@ export default function AdminLoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const c = t.console;
+  const [demo, setDemo] = useState<DemoInfo | null>(null);
+  useEffect(() => {
+    fetch('/api/public/demo', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : { enabled: false }))
+      .then(setDemo)
+      .catch(() => setDemo({ enabled: false }));
+  }, []);
+  const roleLabel = (r: string) =>
+    (c.memberRoles as Record<string, string>)[r] ?? (c.roles as Record<string, string>)[r] ?? r;
 
   useDocumentMeta({ title: `${c.login.title} | NoosGuard`, description: c.login.subtitle, canonicalPath: '/admin/login' });
 
@@ -83,29 +92,29 @@ export default function AdminLoginPage() {
           </p>
         </form>
 
-        {import.meta.env.DEV || import.meta.env.VITE_APP_ENV !== 'production' ? (
+        {demo?.enabled && demo.accounts && (
           <div className="cf-admin-panel mt-4 rounded-2xl p-4 text-xs">
-            <p className="font-semibold">{c.login.devTitle}</p>
-            <p className="mt-0.5 text-[var(--ng-admin-text-muted)]">{c.login.devNote}</p>
+            <p className="font-semibold">{demo.judged ? c.login.judgeTitle : c.login.devTitle}</p>
+            <p className="mt-0.5 text-[var(--ng-admin-text-muted)]">{c.login.devNote.replace('{password}', demo.password ?? '')}</p>
             <ul className="mt-3 space-y-1.5">
-              {DEV_ACCOUNTS.map(([mail, role]) => (
-                <li key={mail}>
+              {demo.accounts.map((a) => (
+                <li key={a.email}>
                   <button
                     type="button"
                     onClick={() => {
-                      setEmail(mail);
-                      setPassword('NoosGuard!2026-demo');
+                      setEmail(a.email);
+                      setPassword(demo.password ?? '');
                     }}
                     className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-[var(--ng-admin-hover)]"
                   >
-                    <span className="font-mono-tabular">{mail}</span>
-                    <span className="text-[var(--ng-admin-text-muted)]">{c.roles[role]}</span>
+                    <span className="font-mono-tabular">{a.email}</span>
+                    <span className="text-[var(--ng-admin-text-muted)]">{roleLabel(a.role)}</span>
                   </button>
                 </li>
               ))}
             </ul>
           </div>
-        ) : null}
+        )}
       </div>
     </div>
   );

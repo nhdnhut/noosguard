@@ -30,7 +30,7 @@ interface BankRow {
   blocked: string;
 }
 
-type Tab = 'cards' | 'banks' | 'directory';
+type Tab = 'cards' | 'banks' | 'directory' | 'devices';
 
 export default function AdminCardsPage() {
   const { t, locale } = useI18n();
@@ -44,10 +44,16 @@ export default function AdminCardsPage() {
     8000,
   );
   const banks = usePoll<{ banks: BankRow[]; directory: Array<{ prefix: string; brand: string; issuer: string; country: string }> }>(
-    tab !== 'cards' ? tp('/banks') : null,
+    tab === 'banks' || tab === 'directory' ? tp('/banks') : null,
     0,
   );
   const act = useAction();
+  const blocked = usePoll<{ devices: Array<{ id: string; device_ref: string; reason: string; created_by: string; created_at: string }> }>(
+    tab === 'devices' ? tp('/blocked-devices') : null,
+    0,
+  );
+  const [dev, setDev] = useState({ deviceRef: '', reason: '' });
+  const bd = t.console.blockedDevices;
 
   useDocumentMeta({ title: `${k.title} | NoosGuard Console`, description: k.subtitle, canonicalPath: ROUTES.adminCards });
 
@@ -64,7 +70,7 @@ export default function AdminCardsPage() {
     <div className="space-y-6">
       <PageHeader title={k.title} subtitle={k.subtitle} />
       <div role="tablist" className="inline-flex gap-1 rounded-lg border border-[var(--ng-admin-border)] p-0.5 text-xs">
-        {(['cards', 'banks', 'directory'] as const).map((id) => (
+        {(['cards', 'banks', 'directory', 'devices'] as const).map((id) => (
           <button
             key={id}
             role="tab"
@@ -141,7 +147,7 @@ export default function AdminCardsPage() {
         </>
       )}
 
-      {tab !== 'cards' && !banks.data && <LoadState loading={banks.loading} error={banks.error} onRetry={banks.reload} />}
+      {(tab === 'banks' || tab === 'directory') && !banks.data && <LoadState loading={banks.loading} error={banks.error} onRetry={banks.reload} />}
 
       {tab === 'banks' && banks.data && (
         <Panel>
@@ -176,6 +182,63 @@ export default function AdminCardsPage() {
               </tr>
             ))}
           </Table>
+        </Panel>
+      )}
+
+      {tab === 'devices' && (
+        <Panel title={bd.title}>
+          {!blocked.data && <LoadState loading={blocked.loading} error={blocked.error} onRetry={blocked.reload} />}
+          {blocked.data && (
+            <Table head={[bd.deviceRef, bd.reason, k.columns.last, t.console.common.actions]} empty={blocked.data.devices.length === 0 ? bd.empty : false}>
+              {blocked.data.devices.map((d) => (
+                <tr key={d.id}>
+                  <Td mono className="text-[var(--ng-admin-text)]">{d.device_ref}</Td>
+                  <Td>
+                    {d.reason}
+                    <span className="block text-[10.5px] text-[var(--ng-admin-text-muted)]">{d.created_by}</span>
+                  </Td>
+                  <Td mono className="whitespace-nowrap">{fmtTime(d.created_at, locale)}</Td>
+                  <Td>
+                    {allowed('manage') ? (
+                      <Btn
+                        className="!min-h-[28px] !px-2.5"
+                        busy={act.busy === d.id}
+                        onClick={() =>
+                          act.run(d.id, async () => {
+                            await api.post(tp(`/blocked-devices/${d.id}/remove`));
+                            await blocked.reload();
+                          })
+                        }
+                      >
+                        {bd.remove}
+                      </Btn>
+                    ) : (
+                      '—'
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          )}
+          {allowed('manage') && (
+            <form
+              className="mt-4 grid gap-3 md:grid-cols-[1fr_1.4fr_auto] md:items-end"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act.run('add-device', async () => {
+                  await api.post(tp('/blocked-devices'), dev);
+                  setDev({ deviceRef: '', reason: '' });
+                  await blocked.reload();
+                });
+              }}
+            >
+              <Field label={bd.deviceRef} value={dev.deviceRef} onChange={(e) => setDev({ ...dev, deviceRef: e.target.value })} />
+              <Field label={bd.reason} value={dev.reason} onChange={(e) => setDev({ ...dev, reason: e.target.value })} />
+              <Btn type="submit" variant="danger" busy={act.busy === 'add-device'} disabled={dev.deviceRef.trim().length < 3 || dev.reason.trim().length < 3}>
+                {bd.add}
+              </Btn>
+            </form>
+          )}
         </Panel>
       )}
     </div>

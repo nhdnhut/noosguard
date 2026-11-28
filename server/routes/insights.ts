@@ -138,6 +138,15 @@ export function insightsRoutes(db: Db) {
        FROM tx_sessions WHERE ${scoped}`,
       sp,
     );
+    // Amounts are only ever summed within one currency.
+    const valueByCurrency = await db.query<{ currency: string; sessions: string; allowed: string; held: string; denied: string }>(
+      `SELECT currency, COUNT(*) AS sessions,
+         COALESCE(SUM(amount_cents) FILTER (WHERE verdict='ALLOW'), 0) AS allowed,
+         COALESCE(SUM(amount_cents) FILTER (WHERE verdict='HOLD'), 0) AS held,
+         COALESCE(SUM(amount_cents) FILTER (WHERE verdict='DENY'), 0) AS denied
+       FROM tx_sessions WHERE ${scoped} GROUP BY currency ORDER BY COUNT(*) DESC`,
+      sp,
+    );
     const [pay] = await db.query<Record<string, string>>(
       `SELECT COUNT(*) AS events, COUNT(*) FILTER (WHERE outcome='approved') AS approved,
          COUNT(*) FILTER (WHERE outcome='declined') AS declined, COUNT(*) FILTER (WHERE outcome='gateway_error') AS gateway_error,
@@ -195,6 +204,13 @@ export function insightsRoutes(db: Db) {
         cards: n(crd.cards),
         pulseBlocks: n(pul.blocks),
       },
+      valueByCurrency: valueByCurrency.map((v) => ({
+        currency: v.currency,
+        sessions: n(v.sessions),
+        allowed: n(v.allowed),
+        held: n(v.held),
+        denied: n(v.denied),
+      })),
       breakdowns: { byBrand, byIssuer, topReasons },
     });
   });
@@ -377,7 +393,10 @@ export function insightsRoutes(db: Db) {
     const rows = await db.query(
       `SELECT s.customer_ref, COUNT(*) AS sessions, MAX(s.created_at) AS last_seen, MIN(s.created_at) AS first_seen,
          COUNT(*) FILTER (WHERE s.verdict='ALLOW') AS allow, COUNT(*) FILTER (WHERE s.verdict='HOLD') AS hold,
-         COUNT(*) FILTER (WHERE s.verdict='DENY') AS deny, COALESCE(SUM(s.amount_cents) FILTER (WHERE s.verdict='ALLOW'),0) AS allowed_cents,
+         COUNT(*) FILTER (WHERE s.verdict='DENY') AS deny,
+         -- value only when the customer used a single currency (never add VND to USD)
+         CASE WHEN COUNT(DISTINCT s.currency) = 1 THEN COALESCE(SUM(s.amount_cents) FILTER (WHERE s.verdict='ALLOW'),0) END AS allowed_cents,
+         MIN(s.currency) AS currency, COUNT(DISTINCT s.currency) AS currencies,
          (SELECT COUNT(*) FROM devices d WHERE d.tenant_id=$1 AND d.livemode=$2 AND d.customer_ref=s.customer_ref AND d.status='ACTIVE') AS devices,
          (SELECT COUNT(*) FROM card_customers cc JOIN cards k ON k.id=cc.card_id WHERE k.tenant_id=$1 AND k.livemode=$2 AND cc.customer_ref=s.customer_ref) AS cards
        FROM tx_sessions s WHERE s.tenant_id=$1 AND s.livemode=$2 ${q ? 'AND s.customer_ref ILIKE $3' : ''}
@@ -406,7 +425,24 @@ export function insightsRoutes(db: Db) {
        WHERE k.tenant_id=$1 AND k.livemode=$2 AND cc.customer_ref=$3 ORDER BY k.last_seen DESC`,
       p,
     );
-    return c.json({ customerRef: ref, sessions: sessions.map((s) => publicSession(s as never, t.tenant)), devices, cards });
+    // NoosID link: whether this customer approves payments with passkeys. The
+    // merchant sees the link and passkey count, never the person's identity.
+    const [noosid] = await db.query<{ created_at: string; passkeys: string; security_keys: string }>(
+      `SELECT l.created_at,
+         (SELECT COUNT(*) FROM noosid_credentials c WHERE c.user_id=l.user_id AND c.status='ACTIVE') AS passkeys,
+         (SELECT COUNT(*) FROM noosid_credentials c WHERE c.user_id=l.user_id AND c.status='ACTIVE' AND c.kind='security_key') AS security_keys
+       FROM noosid_links l WHERE l.tenant_id=$1 AND l.livemode=$2 AND l.customer_ref=$3 AND l.status='ACTIVE'`,
+      p,
+    );
+    return c.json({
+      customerRef: ref,
+      sessions: sessions.map((s) => publicSession(s as never, t.tenant)),
+      devices,
+      cards,
+      noosid: noosid
+        ? { linked: true, since: noosid.created_at, passkeys: Number(noosid.passkeys), securityKeys: Number(noosid.security_keys) }
+        : { linked: false },
+    });
   });
 
   app.get('/cards', async (c) => {

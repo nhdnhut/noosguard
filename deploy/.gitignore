@@ -1,0 +1,6 @@
+# Server-only state. Never commit it.
+.env
+backups/
+certs/
+RELEASE
+*.partial

@@ -38,12 +38,12 @@ export default function AdminSecurityPage() {
   const { t, locale } = useI18n();
   const c = t.console;
   const s = c.security;
-  const { can } = useConsole();
+  const { allowed } = useConsole();
   const tp = useTenantPath();
   const [tab, setTab] = useState<Tab>('shield');
   const shield = usePoll<ShieldData>(tab === 'shield' ? tp('/shield') : null, 5000);
   const pulse = usePoll<PulseData>(tab === 'pulse' ? tp('/pulse') : null, 5000);
-  const audit = usePoll<AuditData>(tab === 'audit' && can('PLATFORM_ADMIN', 'AUDITOR') ? '/audit' : null, 8000);
+  const audit = usePoll<AuditData>(tab === 'audit' && allowed('audit') ? tp('/audit') : null, 8000);
   const act = useAction();
 
   useDocumentMeta({ title: `${s.title} | NoosGuard Console`, description: s.subtitle, canonicalPath: ROUTES.adminSecurity });
@@ -100,7 +100,7 @@ export default function AdminSecurityPage() {
                       <Td>
                         {a.acknowledged_at ? (
                           <Pill tone="ok">{s.acked}</Pill>
-                        ) : can('PLATFORM_ADMIN', 'MERCHANT_APPROVER', 'FRAUD_ANALYST') ? (
+                        ) : allowed('ack') ? (
                           <Btn
                             busy={act.busy === `ack-${a.id}`}
                             onClick={() => act.run(`ack-${a.id}`, async () => {
@@ -133,7 +133,7 @@ export default function AdminSecurityPage() {
                       <Td mono>{fmtTime(sc.first_seen, locale)}</Td>
                       <Td mono>{fmtTime(sc.last_seen, locale)}</Td>
                       <Td>
-                        {can('PLATFORM_ADMIN', 'MERCHANT_APPROVER') ? (
+                        {allowed('scripts') ? (
                           <span className="flex gap-1.5">
                             {sc.status !== 'AUTHORIZED' && (
                               <Btn busy={act.busy === `AUTHORIZED-${sc.id}`} onClick={() => setScript(sc.id, 'AUTHORIZED')}>
@@ -191,11 +191,18 @@ export default function AdminSecurityPage() {
       )}
 
       {tab === 'audit' &&
-        (can('PLATFORM_ADMIN', 'AUDITOR') ? (
+        (allowed('audit') ? (
           <>
             {!audit.data && <LoadState loading={audit.loading} error={audit.error} onRetry={audit.reload} />}
             {audit.data && (
-              <Panel title={s.auditTitle}>
+              <Panel
+                title={s.auditTitle}
+                aside={
+                  <a href={tp('/api/export/audit.csv')} download className="cf-admin-keycap inline-flex min-h-[32px] items-center px-3 text-xs font-semibold">
+                    {t.console.ops.exportCsv}
+                  </a>
+                }
+              >
                 <Table head={Object.values(s.auditColumns)}>
                   {audit.data.events.map((e) => (
                     <tr key={e.id}>

@@ -18,4 +18,7 @@ COPY server ./server
 COPY src/modules/ai/windowModel.ts ./src/modules/ai/windowModel.ts
 EXPOSE 8787
 HEALTHCHECK --interval=10s --timeout=3s --retries=12 CMD node -e "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["npx", "tsx", "server/index.ts"]
+# Node is PID 1 directly (no npx wrapper) so docker stop's SIGTERM reaches the
+# graceful-shutdown handler in server/index.ts.
+STOPSIGNAL SIGTERM
+CMD ["node", "--import", "tsx", "server/index.ts"]

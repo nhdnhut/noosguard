@@ -1,0 +1,109 @@
+# Production / judged deployment on one VPS: PostgreSQL + NoosGuard + Amazoo
+# behind Caddy (automatic HTTPS via Let's Encrypt).
+#   cp .env.production.example .env  (or let bootstrap.sh generate it)
+#   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# Only Caddy publishes ports (80/443). Apps and the database stay on the
+# internal network.
+name: noosguard
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: noosguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U noosguard -d amazoo']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    logging: &logging
+      driver: json-file
+      options: { max-size: '20m', max-file: '5' }
+
+  noosguard:
+    build:
+      context: ..
+      args:
+        VITE_APP_ENV: production
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      NG_MODE: production
+      NG_DATABASE_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/noosguard
+      NG_SECRETS_KEY: ${NG_SECRETS_KEY:?set NG_SECRETS_KEY}
+      NG_PUBLIC_URL: https://${NG_DOMAIN:?set NG_DOMAIN}
+      NG_SDK_ORIGINS: https://${SHOP_DOMAIN:?set SHOP_DOMAIN}
+      NG_RP_ID: ${NG_DOMAIN}
+      NG_RP_ORIGINS: https://${NG_DOMAIN}
+      NG_SEED_PASSWORD: ${NG_SEED_PASSWORD:?set NG_SEED_PASSWORD}
+      NG_SEED_ADMIN_PASSWORD: ${NG_SEED_ADMIN_PASSWORD:?set NG_SEED_ADMIN_PASSWORD}
+      NG_SEED_AMAZOO_ORIGIN: https://${SHOP_DOMAIN}
+      NG_SEED_AMAZOO_API_KEY: ${NG_AMAZOO_TEST_KEY:?set NG_AMAZOO_TEST_KEY}
+      NG_SEED_AMAZOO_LIVE_API_KEY: ${NG_AMAZOO_LIVE_KEY:?set NG_AMAZOO_LIVE_KEY}
+      NG_SEED_AMAZOO_PUBLISHABLE_KEY: ${NG_AMAZOO_TEST_PK:?set NG_AMAZOO_TEST_PK}
+      NG_SEED_AMAZOO_LIVE_PUBLISHABLE_KEY: ${NG_AMAZOO_LIVE_PK:?set NG_AMAZOO_LIVE_PK}
+      NG_SEED_AMAZOO_WEBHOOK_SECRET: ${NG_AMAZOO_WEBHOOK_SECRET:?set NG_AMAZOO_WEBHOOK_SECRET}
+      # Webhooks travel on the internal network.
+      NG_SEED_AMAZOO_WEBHOOK_URL: http://amazoo:3000/api/webhooks/noosguard
+      # The only internal host webhooks may reach (SSRF protection blocks all others).
+      NG_WEBHOOK_INTERNAL_HOSTS: amazoo
+      NG_DEMO_MODE: ${NG_DEMO_MODE:-false}
+      # Caddy sets X-Forwarded-For; trust it for client IPs (rate limits).
+      NG_TRUST_PROXY: 'true'
+    logging: *logging
+
+  amazoo:
+    build:
+      context: ${AMAZOO_DIR:-../../amazoo}
+      args:
+        NEXT_PUBLIC_NOOSGUARD_URL: https://${NG_DOMAIN}
+        NEXT_PUBLIC_NOOSGUARD_PK: ${NG_AMAZOO_LIVE_PK}
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      noosguard: { condition: service_healthy }
+    environment:
+      APP_MODE: sandbox
+      NEXT_PUBLIC_APP_URL: https://${SHOP_DOMAIN}
+      DATABASE_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/amazoo
+      SESSION_SECRET: ${AMAZOO_SESSION_SECRET:?set AMAZOO_SESSION_SECRET}
+      SECRETS_ENCRYPTION_KEY: ${AMAZOO_SECRETS_KEY:?set AMAZOO_SECRETS_KEY}
+      AMAZOO_SEED_SUPERADMIN_PASSWORD: ${AMAZOO_SUPERADMIN_PASSWORD:?set AMAZOO_SUPERADMIN_PASSWORD}
+      AMAZOO_SEED_STAFF_PASSWORD: ${AMAZOO_STAFF_PASSWORD:?set AMAZOO_STAFF_PASSWORD}
+      NOOSGUARD_URL: http://noosguard:8787
+      NOOSGUARD_API_KEY: ${NG_AMAZOO_LIVE_KEY}
+      NOOSGUARD_TEST_API_KEY: ${NG_AMAZOO_TEST_KEY}
+      NOOSGUARD_WEBHOOK_SECRET: ${NG_AMAZOO_WEBHOOK_SECRET}
+    # Migrate, seed (idempotent), serve.
+    command: ['sh', '-c', 'npx tsx src/db/migrate.ts && npx tsx src/db/seed.ts && npm run start -- -p 3000']
+    logging: *logging
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on: [noosguard, amazoo]
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      NG_DOMAIN: ${NG_DOMAIN}
+      SHOP_DOMAIN: ${SHOP_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

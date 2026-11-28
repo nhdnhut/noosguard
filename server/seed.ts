@@ -23,6 +23,10 @@ export const SEED_USERS = [
   { email: 'auditor@noosguard.local', name: 'Compliance Auditor', role: 'AUDITOR' },
 ] as const;
 
+/** Demo business accounts: listed on the login page in demo mode and locked
+    against account-wide changes there (see DEMO_LOCKED in routes/console.ts). */
+export const DEMO_ACCOUNTS: string[] = SEED_USERS.filter((u) => 'membership' in u).map((u) => u.email);
+
 export async function seed(db: Db, log = console.log) {
   const [{ n }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM tenants`);
   if (Number(n) > 0) return;
@@ -31,30 +35,40 @@ export async function seed(db: Db, log = console.log) {
   const apiKey = env.seedAmazooApiKey || (prod ? '' : DEV_API_KEY);
   const webhookSecret = env.seedAmazooWebhookSecret || (prod ? '' : DEV_WEBHOOK_SECRET);
   const password = env.seedPassword || (prod ? '' : DEV_PASSWORD);
-  if (prod && (!apiKey || !webhookSecret || !password)) {
-    throw new Error('Production seed requires NG_SEED_AMAZOO_API_KEY, NG_SEED_AMAZOO_WEBHOOK_SECRET and NG_SEED_PASSWORD.');
+  const adminPassword = env.seedAdminPassword || (prod ? '' : DEV_PASSWORD);
+  const liveKey = process.env.NG_SEED_AMAZOO_LIVE_API_KEY || (prod ? '' : DEV_LIVE_API_KEY);
+  const publishable = process.env.NG_SEED_AMAZOO_PUBLISHABLE_KEY || (prod ? '' : DEV_PUBLISHABLE_KEY);
+  const publishableLive = process.env.NG_SEED_AMAZOO_LIVE_PUBLISHABLE_KEY || (prod ? '' : DEV_LIVE_PUBLISHABLE_KEY);
+  if (prod && (!apiKey || !webhookSecret || !password || !adminPassword || !liveKey || !publishable || !publishableLive)) {
+    throw new Error(
+      'Production seed requires NG_SEED_AMAZOO_API_KEY, NG_SEED_AMAZOO_LIVE_API_KEY, NG_SEED_AMAZOO_PUBLISHABLE_KEY, NG_SEED_AMAZOO_LIVE_PUBLISHABLE_KEY, NG_SEED_AMAZOO_WEBHOOK_SECRET, NG_SEED_PASSWORD and NG_SEED_ADMIN_PASSWORD.',
+    );
   }
+  if (prod && (password.length < 12 || adminPassword.length < 12)) throw new Error('NG_SEED_PASSWORD and NG_SEED_ADMIN_PASSWORD must be at least 12 characters.');
+  if (prod && password === adminPassword) throw new Error('NG_SEED_ADMIN_PASSWORD must differ from the demo password NG_SEED_PASSWORD.');
+  const shop = env.seedAmazooOrigin;
+  const shopHost = new URL(shop).host;
 
   await db.tx(async (q) => {
     const tenantId = await createTenant(q, SYSTEM, {
       slug: 'amazoo',
       name: 'Amazoo (reference merchant · sandbox)',
-      allowedOrigins: Array.from(new Set(['http://localhost:3000', ...env.sdkOrigins])),
+      allowedOrigins: Array.from(new Set([shop, ...env.sdkOrigins])),
       webhookUrl: env.seedAmazooWebhookUrl,
-      publishableKey: process.env.NG_SEED_AMAZOO_PUBLISHABLE_KEY || (prod ? undefined : DEV_PUBLISHABLE_KEY),
+      publishableKey: publishable,
     });
     await issueApiKey(q, SYSTEM, tenantId, 'Amazoo server · test (seeded)', apiKey, false);
-    const liveKey = process.env.NG_SEED_AMAZOO_LIVE_API_KEY || (prod ? '' : DEV_LIVE_API_KEY);
     if (liveKey) await issueApiKey(q, SYSTEM, tenantId, 'Amazoo server · live (seeded)', liveKey, true);
     await q.query(
-      `UPDATE tenants SET publishable_key_live=$2, industry='E-commerce marketplace', website='http://localhost:3000',
+      `UPDATE tenants SET publishable_key_live=$2, industry='E-commerce marketplace', website=$3,
          plan='business', onboarding='{"profile":true,"site":true,"keys":true,"install":true,"verify":true,"protect":true}'::jsonb
        WHERE id=$1`,
-      [tenantId, process.env.NG_SEED_AMAZOO_LIVE_PUBLISHABLE_KEY || DEV_LIVE_PUBLISHABLE_KEY],
+      [tenantId, publishableLive, shop],
     );
-    await q.query(`INSERT INTO sites (id, tenant_id, name, domain, platform) VALUES ($1,$2,'Amazoo storefront','localhost:3000','amazoo')`, [
+    await q.query(`INSERT INTO sites (id, tenant_id, name, domain, platform) VALUES ($1,$2,'Amazoo storefront',$3,'amazoo')`, [
       uuid(),
       tenantId,
+      shopHost,
     ]);
     await rotateWebhookSecret(q, SYSTEM, tenantId, webhookSecret);
     for (const u of SEED_USERS) {
@@ -63,7 +77,7 @@ export async function seed(db: Db, log = console.log) {
         id,
         u.email,
         u.name,
-        hashPassword(password),
+        hashPassword('membership' in u ? password : adminPassword),
         u.role,
       ]);
       if ('membership' in u) {

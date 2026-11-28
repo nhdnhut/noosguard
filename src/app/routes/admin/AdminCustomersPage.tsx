@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { X } from '@phosphor-icons/react';
-import type { TrustSession } from '../../../console/api';
-import { useTenantPath } from '../../../console/ConsoleAuth';
+import { api, type TrustSession } from '../../../console/api';
+import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
-import { Field, fmtMoney, fmtTime, LoadState, PageHeader, Panel, Pill, Table, Td, verdictTone } from '../../../console/ui';
+import { Btn, Field, fill, fmtMoney, fmtTime, LoadState, PageHeader, Panel, Pill, Table, Td, verdictTone } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -16,7 +16,9 @@ interface CustomerRow {
   deny: string;
   devices: string;
   cards: string;
-  allowed_cents: string;
+  allowed_cents: string | null;
+  currency: string;
+  currencies: string;
   last_seen: string;
 }
 interface CardRow {
@@ -32,6 +34,7 @@ interface Detail {
   sessions: TrustSession[];
   devices: Array<{ id: string; thumbprint: string; status: string; enrolled_at: string; last_signed_at: string | null }>;
   cards: CardRow[];
+  noosid: { linked: true; since: string; passkeys: number; securityKeys: number } | { linked: false };
 }
 
 function CustomerDrawer({ customerRef, onClose }: { customerRef: string; onClose: () => void }) {
@@ -39,6 +42,12 @@ function CustomerDrawer({ customerRef, onClose }: { customerRef: string; onClose
   const c = t.console;
   const tp = useTenantPath();
   const { data, error, loading, reload } = usePoll<Detail>(tp(`/customers/${encodeURIComponent(customerRef)}`), 0);
+  const { allowed } = useConsole();
+  const [labelled, setLabelled] = useState<Record<string, 'fraud' | 'legit'>>({});
+  const label = async (id: string, l: 'fraud' | 'legit') => {
+    await api.post(tp(`/ml/sessions/${id}/label`), { label: l });
+    setLabelled((x) => ({ ...x, [id]: l }));
+  };
   return (
     <div role="dialog" aria-modal="true" aria-label={c.customers.detail} className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
       <div className="h-full w-full max-w-xl overflow-y-auto bg-[var(--ng-admin-bg)] p-5" onClick={(e) => e.stopPropagation()}>
@@ -54,6 +63,13 @@ function CustomerDrawer({ customerRef, onClose }: { customerRef: string; onClose
         {!data && <LoadState loading={loading} error={error} onRetry={reload} />}
         {data && (
           <div className="space-y-4">
+            <Panel title={c.customers.noosidTitle} aside={<Pill tone={data.noosid.linked ? 'ok' : 'neutral'}>{data.noosid.linked ? '✓' : '—'}</Pill>}>
+              <p className="text-xs leading-relaxed text-[var(--ng-admin-text-secondary)]">
+                {data.noosid.linked
+                  ? fill(c.customers.noosidLinked, { date: fmtTime(data.noosid.since, locale), n: data.noosid.passkeys, keys: data.noosid.securityKeys })
+                  : c.customers.noosidNone}
+              </p>
+            </Panel>
             <Panel title={c.customers.devices}>
               <ul className="space-y-1.5 text-xs">
                 {data.devices.map((d) => (
@@ -93,8 +109,23 @@ function CustomerDrawer({ customerRef, onClose }: { customerRef: string; onClose
                       </span>
                       {s.verdict && <Pill tone={verdictTone(s.verdict)}>{c.verdict[s.verdict]}</Pill>}
                     </div>
+                    {allowed('review') && (
+                      <div className="mt-1.5 flex items-center gap-1.5">
+                        {(['fraud', 'legit'] as const).map((l) => (
+                          <Btn
+                            key={l}
+                            variant={labelled[s.id] === l ? (l === 'fraud' ? 'danger' : 'primary') : 'default'}
+                            className="!min-h-[24px] !px-2 !text-[10.5px]"
+                            onClick={() => void label(s.id, l)}
+                          >
+                            {l === 'fraud' ? c.ml.markFraud : c.ml.markLegit}
+                          </Btn>
+                        ))}
+                      </div>
+                    )}
                     <p className="mt-1 font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">
-                      {fmtTime(s.createdAt, locale)} · {s.reasons.join(' · ')}
+                      {fmtTime(s.createdAt, locale)}
+                      {s.approvalMethod ? ` · ${c.customers.methods[s.approvalMethod as 'passkey' | 'device_key'] ?? s.approvalMethod}` : ''} · {s.reasons.join(' · ')}
                     </p>
                   </li>
                 ))}
@@ -142,7 +173,7 @@ export default function AdminCustomersPage() {
                 </Td>
                 <Td mono>{r.devices}</Td>
                 <Td mono>{r.cards}</Td>
-                <Td mono>{fmtMoney(Number(r.allowed_cents), 'USD', locale)}</Td>
+                <Td mono>{r.allowed_cents === null || Number(r.currencies) > 1 ? '—' : fmtMoney(Number(r.allowed_cents), r.currency, locale)}</Td>
                 <Td mono>{fmtTime(r.last_seen, locale)}</Td>
               </tr>
             ))}

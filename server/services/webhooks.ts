@@ -1,3 +1,4 @@
+import { assertPublicDestination, EgressError } from '../lib/egress';
 import type { Db, Queryable } from '../db';
 import { decryptSecret, hmacHex, uuid } from '../lib/crypto';
 import { publish } from '../lib/bus';
@@ -40,10 +41,17 @@ export async function dispatchWebhooks(db: Db) {
       webhook_secret_enc: string | null;
       event: string;
     }>(
-      `SELECT d.id, d.payload, d.attempts, d.event, d.tenant_id, d.livemode, t.webhook_url, t.webhook_secret_enc
-       FROM webhook_deliveries d JOIN tenants t ON t.id = d.tenant_id
-       WHERE d.status IN ('PENDING','RETRYING') AND d.next_attempt_at <= NOW()
-       ORDER BY d.created_at LIMIT 20`,
+      // Claim due deliveries with a 60 s lease (SKIP LOCKED), so several app
+      // nodes can run the dispatcher without sending the same webhook twice.
+      `WITH claimed AS (
+         UPDATE webhook_deliveries SET next_attempt_at = NOW() + interval '60 seconds'
+         WHERE id IN (
+           SELECT id FROM webhook_deliveries
+           WHERE status IN ('PENDING','RETRYING') AND next_attempt_at <= NOW()
+           ORDER BY created_at LIMIT 20 FOR UPDATE SKIP LOCKED)
+         RETURNING id, payload, attempts, event, tenant_id, livemode)
+       SELECT d.id, d.payload, d.attempts, d.event, d.tenant_id, d.livemode, t.webhook_url, t.webhook_secret_enc
+       FROM claimed d JOIN tenants t ON t.id = d.tenant_id`,
     );
     for (const d of due) {
       const attempts = d.attempts + 1;
@@ -59,8 +67,10 @@ export async function dispatchWebhooks(db: Db) {
       let error: string | null = null;
       const started = Date.now();
       try {
+        await assertPublicDestination(d.webhook_url);
         const res = await fetch(d.webhook_url, {
           method: 'POST',
+          redirect: 'manual',
           headers: {
             'content-type': 'application/json',
             'x-noosguard-event': d.event,
@@ -72,7 +82,9 @@ export async function dispatchWebhooks(db: Db) {
         code = res.status;
         if (!res.ok) error = `HTTP ${res.status}`;
       } catch (err) {
-        error = err instanceof Error ? err.message : String(err);
+        // Generic messages only: raw network errors would turn the delivery log
+        // into a port/host oracle for the internal network.
+        error = err instanceof EgressError ? err.message : err instanceof Error && err.name === 'TimeoutError' ? 'Timed out after 8 s.' : 'Connection failed.';
       }
       const duration = Date.now() - started;
       publish({ id: d.tenant_id, livemode: d.livemode }, 'webhook.attempt', {

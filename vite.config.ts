@@ -12,6 +12,7 @@ export default defineConfig({
       '/v1': 'http://localhost:8787',
       '/sdk': 'http://localhost:8787',
       '/healthz': 'http://localhost:8787',
+      '/noosid/api': 'http://localhost:8787',
     },
   },
   build: {

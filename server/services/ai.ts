@@ -47,11 +47,24 @@ function rationale(pred: ReturnType<typeof evaluateWindow>, counts: WindowCounts
     `${counts.distinctDevices} devices, ${counts.signedOrders} signed. Top margin contributors: ${top || 'n/a'}.`;
 }
 
-export async function runAiCycle(db: Db) {
+async function cycle(db: Db) {
   const tenants = await db.query<{ id: string }>(`SELECT id FROM tenants`);
   for (const tenant of tenants) {
     for (const livemode of [false, true]) await evaluateTenant(db, { id: tenant.id, livemode });
   }
+}
+
+export async function runAiCycle(db: Db) {
+  // Embedded PGlite is single-process: nothing to coordinate (and queries
+  // would queue behind an open transaction).
+  if (db.driver === 'pglite') return cycle(db);
+  // PostgreSQL: a transaction-scoped advisory lock is held on one connection
+  // while the cycle runs on the pool; other nodes skip this tick instead of
+  // duplicating windows and policy drafts.
+  await db.tx(async (q) => {
+    const [{ locked }] = await q.query<{ locked: boolean }>(`SELECT pg_try_advisory_xact_lock(727401) AS locked`);
+    if (locked) await cycle(db);
+  });
 }
 
 async function evaluateTenant(db: Db, t: { id: string; livemode: boolean }) {

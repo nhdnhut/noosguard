@@ -5,18 +5,44 @@ import { env } from './env';
 import { seed } from './seed';
 import { runAiCycle } from './services/ai';
 import { dispatchWebhooks } from './services/webhooks';
+import { recoverInterruptedRuns } from './services/lab/runner';
+import { purgeExpired } from './services/retention';
+import { track } from './lib/heartbeat';
 
 const db = await openDb();
 await migrate(db);
 await seed(db);
+// NG_ROLE: all (default, single node) · web (serve HTTP only) · worker (loops).
+const role = (process.env.NG_ROLE ?? 'all') as 'all' | 'web' | 'worker';
+if (role !== 'web') await recoverInterruptedRuns(db);
 
 const app = buildApp(db, { serveSpa: process.env.NG_SERVE_SPA !== 'false' });
-serve({ fetch: app.fetch, port: env.port }, (info) => {
-  console.log(`[noosguard] ${env.mode} · ${db.driver} · http://localhost:${info.port}`);
+const server = serve({ fetch: app.fetch, port: env.port }, (info) => {
+  console.log(`[noosguard] ${env.mode} · ${db.driver} · ${role} · http://localhost:${info.port}`);
 });
 
-const safe = (name: string, fn: () => Promise<void>) => () =>
-  fn().catch((err) => console.error(`[noosguard] ${name} failed`, err));
+const timers: NodeJS.Timeout[] = [];
+if (role !== 'web') {
+  timers.push(setInterval(track('noosai-cycle', env.aiIntervalMs, () => runAiCycle(db)), env.aiIntervalMs));
+  timers.push(setInterval(track('webhook-dispatcher', 3000, () => dispatchWebhooks(db)), 3000));
+  const purge = track('retention-purge', 3_600_000, () => purgeExpired(db));
+  timers.push(setInterval(purge, 3_600_000));
+  timers.push(setTimeout(purge, 60_000));
+}
 
-setInterval(safe('ai', () => runAiCycle(db)), env.aiIntervalMs);
-setInterval(safe('webhooks', () => dispatchWebhooks(db)), 3000);
+// Graceful shutdown (docker stop sends SIGTERM): stop accepting requests and
+// background jobs, let in-flight work finish briefly, then close the database.
+let stopping = false;
+async function shutdown(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`[noosguard] ${signal} received — shutting down`);
+  timers.forEach((t) => clearInterval(t));
+  const force = setTimeout(() => process.exit(1), 10_000);
+  force.unref();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await db.close().catch(() => undefined);
+  process.exit(0);
+}
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));

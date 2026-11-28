@@ -54,7 +54,7 @@ export type Tone = 'neutral' | 'ok' | 'warn' | 'bad' | 'info' | 'ai';
 
 const TONE_TEXT: Record<Tone, string> = {
   neutral: 'text-[var(--ng-admin-text)]',
-  ok: 'text-emerald-700 dark:text-emerald-300 [[data-admin-theme=dark]_&]:text-emerald-300',
+  ok: 'text-emerald-700 [[data-admin-theme=dark]_&]:text-emerald-300',
   warn: 'text-amber-700 [[data-admin-theme=dark]_&]:text-amber-300',
   bad: 'text-rose-700 [[data-admin-theme=dark]_&]:text-rose-300',
   info: 'text-[#0369A1] [[data-admin-theme=dark]_&]:text-sky-300',
@@ -78,6 +78,36 @@ export function Pill({ tone = 'neutral', children }: { tone?: Tone; children: Re
     >
       {children}
     </span>
+  );
+}
+
+/** Classes of a tone-coloured block, for custom layouts (same tokens as Callout). */
+export const calloutOk = TONE_PILL.ok;
+
+/** Text colour for a tone (inline status text, icons). */
+export const toneText = (tone: Tone) => TONE_TEXT[tone];
+
+/** Bordered message block in a status tone — the one way to show notices,
+    one-time secrets, confirmations and cautions in the console. */
+export function Callout({
+  tone = 'info',
+  title,
+  children,
+  live = false,
+  className = '',
+}: {
+  tone?: Tone;
+  title?: ReactNode;
+  children: ReactNode;
+  /** Announce changes to screen readers (role=status). */
+  live?: boolean;
+  className?: string;
+}) {
+  return (
+    <div role={live ? 'status' : undefined} className={`rounded-lg border p-3 text-xs leading-relaxed ${TONE_PILL[tone]} ${className}`}>
+      {title && <p className="mb-1 font-semibold">{title}</p>}
+      {children}
+    </div>
   );
 }
 
@@ -160,14 +190,14 @@ export function Select({
   );
 }
 
-export function Table({ head, children, empty }: { head: string[]; children: ReactNode; empty?: string | false }) {
+export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: string | false }) {
   return (
     <div className="-mx-4 overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse text-left text-xs">
         <thead>
           <tr className="border-b border-[var(--ng-admin-border)] text-[10.5px] uppercase tracking-[0.06em] text-[var(--ng-admin-text-muted)]">
-            {head.map((h) => (
-              <th key={h} scope="col" className="px-4 py-2 font-semibold">
+            {head.map((h, i) => (
+              <th key={typeof h === 'string' && h ? h : `col-${i}`} scope="col" className="px-4 py-2 font-semibold">
                 {h}
               </th>
             ))}
@@ -245,8 +275,11 @@ export function fmtTime(v: string | null | undefined, locale: string) {
   });
 }
 
-export function fmtMoney(cents: number, currency: string, locale: string) {
-  return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { style: 'currency', currency }).format(cents / 100);
+/** Formats an amount in minor units (ISO 4217): 2 decimals for USD, 0 for VND/JPY, 3 for KWD… */
+export function fmtMoney(minor: number, currency: string, locale: string) {
+  const fmt = new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { style: 'currency', currency });
+  const digits = fmt.resolvedOptions().maximumFractionDigits ?? 2;
+  return fmt.format(minor / 10 ** digits);
 }
 
 export function fill(template: string, values: Record<string, string | number>) {

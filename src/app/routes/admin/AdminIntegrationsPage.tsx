@@ -29,7 +29,7 @@ export default function AdminIntegrationsPage() {
   const { t, locale } = useI18n();
   const c = t.console;
   const g = c.integrations;
-  const { tenants, tenantId, can } = useConsole();
+  const { tenants, tenantId, allowed } = useConsole();
   const tp = useTenantPath();
   const tenant = tenants.find((x) => x.id === tenantId);
   const keys = usePoll<{ keys: KeyRow[] }>(tenantId ? `/tenants/${tenantId}/keys` : null, 0);
@@ -59,7 +59,7 @@ export default function AdminIntegrationsPage() {
       <Panel
         title={g.keysTitle}
         aside={
-          can('PLATFORM_ADMIN') && tenantId ? (
+          allowed('manage') && tenantId ? (
             <form
               className="flex items-end gap-2"
               onSubmit={(e) => {
@@ -89,7 +89,7 @@ export default function AdminIntegrationsPage() {
               <Td mono>{k.last_used_at ? fmtTime(k.last_used_at, locale) : c.common.never}</Td>
               <Td>{k.revoked_at ? <Pill tone="bad">{g.revoked}</Pill> : <Pill tone="ok">{g.active}</Pill>}</Td>
               <Td>
-                {!k.revoked_at && can('PLATFORM_ADMIN') ? (
+                {!k.revoked_at && allowed('manage') ? (
                   <Btn
                     variant="danger"
                     busy={act.busy === `rv-${k.id}`}
@@ -112,7 +112,7 @@ export default function AdminIntegrationsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={g.webhookTitle}>
           <p className="break-all font-mono-tabular text-xs text-[var(--ng-admin-text)]">{tenant?.webhook_url ?? '—'}</p>
-          {can('PLATFORM_ADMIN') && tenantId && (
+          {allowed('manage') && tenantId && (
             <div className="mt-3 flex flex-wrap gap-2">
               <Btn
                 busy={act.busy === 'ping'}

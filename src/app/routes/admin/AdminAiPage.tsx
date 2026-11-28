@@ -6,6 +6,7 @@ import {
   Btn,
   ErrorNote,
   Field,
+  fill,
   fmtMoney,
   fmtTime,
   LoadState,
@@ -30,12 +31,14 @@ interface AiData {
 export default function AdminAiPage() {
   const { t, locale } = useI18n();
   const c = t.console;
-  const { can } = useConsole();
+  const { allowed } = useConsole();
   const tp = useTenantPath();
   const ai = usePoll<AiData>(tp('/ai'), 4000);
-  const sessions = usePoll<{ sessions: TrustSession[] }>(tp('/sessions'), 4000);
+  const sessions = usePoll<{ sessions: TrustSession[] }>(tp('/sessions?review=PENDING'), 4000);
   const act = useAction();
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkNote, setBulkNote] = useState('');
+  const [page, setPage] = useState(0);
   const [amount, setAmount] = useState('500');
   const [rationale, setRationale] = useState('');
 
@@ -47,6 +50,31 @@ export default function AdminAiPage() {
   };
 
   const held = (sessions.data?.sessions ?? []).filter((s) => s.review?.status === 'PENDING');
+  const PAGE = 25;
+  const pages = Math.max(1, Math.ceil(held.length / PAGE));
+  const pageRows = held.slice(Math.min(page, pages - 1) * PAGE, Math.min(page, pages - 1) * PAGE + PAGE);
+  /** Short label for a hold reason; the full text stays in the row's tooltip. */
+  const reasonTag = (r: string) =>
+    r.startsWith('noosai:') ? `NoosAI ${r.match(/risk ([0-9.]+)/)?.[1] ?? ''}`.trim() : r.startsWith('pulse:') ? 'NoosPulse' : r.split(/[:(—]/)[0].trim().slice(0, 28);
+  const decideOne = (id: string, decision: 'release' | 'reject') =>
+    act.run(`${decision === 'release' ? 'rel' : 'rej'}-${id}`, async () => {
+      await api.post(tp(`/sessions/${id}/review`), { decision });
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      refresh();
+    });
+  const decideMany = (decision: 'release' | 'reject') =>
+    act.run(`bulk-${decision}`, async () => {
+      for (const id of selected) {
+        await api.post(tp(`/sessions/${id}/review`), { decision, note: bulkNote || undefined });
+      }
+      setSelected(new Set());
+      setBulkNote('');
+      refresh();
+    });
   const live = ai.data?.live;
 
   return (
@@ -54,68 +82,116 @@ export default function AdminAiPage() {
       <PageHeader title={c.ai.title} subtitle={c.ai.subtitle} aside={<Pill tone="info">{c.common.live}</Pill>} />
       <ErrorNote error={act.error} />
 
-      {/* Held orders: the human decision */}
-      <Panel title={c.ai.queueTitle} aside={<Pill tone={held.length ? 'warn' : 'neutral'}>{held.length}</Pill>}>
+      {/* Held orders: the human decision — dense, selectable, bulk-actionable */}
+      <Panel
+        title={c.ai.queueTitle}
+        aside={<Pill tone={held.length ? 'warn' : 'neutral'}>{held.length}</Pill>}
+      >
         {held.length === 0 ? (
           <p className="text-xs text-[var(--ng-admin-text-muted)]">{c.ai.queueEmpty}</p>
         ) : (
-          <ul className="space-y-3">
-            {held.map((s) => (
-              <li key={s.id} className="rounded-lg border border-[var(--ng-admin-border)] p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-mono-tabular text-sm font-semibold text-[var(--ng-admin-text)]">
-                      {s.orderRef} · {fmtMoney(s.amountCents, s.currency, locale)}
-                    </p>
-                    <p className="text-xs text-[var(--ng-admin-text-muted)]">
-                      {s.customerRef} · {fmtTime(s.createdAt, locale)}
-                    </p>
-                  </div>
-                  <Pill tone="warn">{c.review.PENDING}</Pill>
+          <>
+            {allowed('review') && (
+              <div className="mb-3 flex flex-wrap items-end gap-2 rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-2.5">
+                <span className="self-center text-xs font-semibold text-[var(--ng-admin-text-secondary)]">
+                  {fill(c.ai.selected, { n: selected.size })}
+                </span>
+                <div className="min-w-[200px] flex-1">
+                  <Field label={c.common.note} value={bulkNote} onChange={(e) => setBulkNote(e.target.value)} />
                 </div>
-                <ul className="mt-2 space-y-0.5 font-mono-tabular text-[11px] text-[var(--ng-admin-text-secondary)]">
-                  {s.reasons.map((r) => (
-                    <li key={r}>· {r}</li>
-                  ))}
-                </ul>
-                {can('MERCHANT_APPROVER') && (
-                  <div className="mt-3 flex flex-wrap items-end gap-2">
-                    <div className="min-w-[220px] flex-1">
-                      <Field
-                        label={c.common.note}
-                        value={notes[s.id] ?? ''}
-                        onChange={(e) => setNotes((n) => ({ ...n, [s.id]: e.target.value }))}
+                <Btn variant="primary" disabled={!selected.size} busy={act.busy === 'bulk-release'} onClick={() => decideMany('release')}>
+                  {c.ai.releaseSelected}
+                </Btn>
+                <Btn variant="danger" disabled={!selected.size} busy={act.busy === 'bulk-reject'} onClick={() => decideMany('reject')}>
+                  {c.ai.rejectSelected}
+                </Btn>
+              </div>
+            )}
+            <Table
+              head={[
+                allowed('review') ? (
+                  <input
+                    key="all"
+                    type="checkbox"
+                    aria-label={c.ai.selectPage}
+                    className="h-4 w-4 accent-[var(--ng-accent)]"
+                    checked={pageRows.length > 0 && pageRows.every((r) => selected.has(r.id))}
+                    onChange={(e) =>
+                      setSelected((prev) => {
+                        const next = new Set(prev);
+                        for (const r of pageRows) (e.target.checked ? next.add(r.id) : next.delete(r.id));
+                        return next;
+                      })
+                    }
+                  />
+                ) : (
+                  ''
+                ),
+                c.ai.colOrder,
+                c.ai.colCustomer,
+                c.ai.colAmount,
+                c.ai.colWhy,
+                allowed('review') ? c.common.actions : '',
+              ]}
+            >
+              {pageRows.map((s) => (
+                <tr key={s.id} className={selected.has(s.id) ? 'bg-[var(--ng-admin-elevated)]' : ''}>
+                  <Td>
+                    {allowed('review') && (
+                      <input
+                        type="checkbox"
+                        aria-label={s.orderRef}
+                        className="h-4 w-4 accent-[var(--ng-accent)]"
+                        checked={selected.has(s.id)}
+                        onChange={(e) =>
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(s.id);
+                            else next.delete(s.id);
+                            return next;
+                          })
+                        }
                       />
-                    </div>
-                    <Btn
-                      variant="primary"
-                      busy={act.busy === `rel-${s.id}`}
-                      onClick={() =>
-                        act.run(`rel-${s.id}`, async () => {
-                          await api.post(tp(`/sessions/${s.id}/review`), { decision: 'release', note: notes[s.id] || undefined });
-                          refresh();
-                        })
-                      }
-                    >
-                      {c.ai.release}
-                    </Btn>
-                    <Btn
-                      variant="danger"
-                      busy={act.busy === `rej-${s.id}`}
-                      onClick={() =>
-                        act.run(`rej-${s.id}`, async () => {
-                          await api.post(tp(`/sessions/${s.id}/review`), { decision: 'reject', note: notes[s.id] || undefined });
-                          refresh();
-                        })
-                      }
-                    >
-                      {c.ai.rejectOrder}
-                    </Btn>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
+                    )}
+                  </Td>
+                  <Td mono className="whitespace-nowrap text-[var(--ng-admin-text)]">
+                    {s.orderRef}
+                    <span className="block text-[10.5px] text-[var(--ng-admin-text-muted)]">{fmtTime(s.createdAt, locale)}</span>
+                  </Td>
+                  <Td mono className="max-w-[180px] truncate">{s.customerRef}</Td>
+                  <Td mono className="whitespace-nowrap">{fmtMoney(s.amountCents, s.currency, locale)}</Td>
+                  <Td>
+                    <span className="flex flex-wrap gap-1" title={s.reasons.join('\n')}>
+                      {s.reasons.map((r) => (
+                        <Pill key={r} tone={r.startsWith('noosai:') ? 'ai' : r.startsWith('pulse:') ? 'warn' : 'info'}>
+                          {reasonTag(r)}
+                        </Pill>
+                      ))}
+                    </span>
+                  </Td>
+                  <Td>
+                    {allowed('review') && (
+                      <span className="flex gap-1">
+                        <Btn variant="primary" className="!min-h-[28px] !px-2.5" busy={act.busy === `rel-${s.id}`} onClick={() => decideOne(s.id, 'release')}>
+                          {c.ai.release}
+                        </Btn>
+                        <Btn variant="danger" className="!min-h-[28px] !px-2.5" busy={act.busy === `rej-${s.id}`} onClick={() => decideOne(s.id, 'reject')}>
+                          {c.ai.rejectOrder}
+                        </Btn>
+                      </span>
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+            {pages > 1 && (
+              <div className="mt-3 flex items-center justify-end gap-2 text-[11px] text-[var(--ng-admin-text-muted)]">
+                <span className="font-mono-tabular">{fill(c.ai.pageOf, { page: page + 1, pages })}</span>
+                <Btn className="!min-h-[28px] !px-2.5" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>‹</Btn>
+                <Btn className="!min-h-[28px] !px-2.5" disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)}>›</Btn>
+              </div>
+            )}
+          </>
         )}
       </Panel>
 
@@ -211,7 +287,7 @@ export default function AdminAiPage() {
                     {p.active_until ? ` · ${c.ai.activeUntil}: ${fmtTime(p.active_until, locale)}` : ''}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {p.effective_status === 'DRAFT' && can('FRAUD_ANALYST') && (
+                    {p.effective_status === 'DRAFT' && allowed('propose') && (
                       <Btn
                         variant="primary"
                         busy={act.busy === `sub-${p.id}`}
@@ -223,7 +299,7 @@ export default function AdminAiPage() {
                         {c.ai.submit}
                       </Btn>
                     )}
-                    {p.effective_status === 'SUBMITTED' && can('MERCHANT_APPROVER') && (
+                    {p.effective_status === 'SUBMITTED' && allowed('approve') && (
                       <>
                         <Btn
                           variant="primary"
@@ -253,7 +329,7 @@ export default function AdminAiPage() {
             </ul>
           )}
 
-          {can('FRAUD_ANALYST') && (
+          {allowed('propose') && (
             <form
               className="mt-5 grid gap-3 border-t border-[var(--ng-admin-border)] pt-4 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-end"
               onSubmit={(e) => {

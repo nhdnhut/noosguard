@@ -76,6 +76,16 @@ export function describeLive(e: LiveEvent): string {
       return `Policy submitted · ${d.kind}`;
     case 'policy.decided':
       return `Policy ${d.decision} · ${d.kind}`;
+    case 'lab.step':
+      return `Lab · ${d.actor}: ${d.action} → ${d.outcome}`;
+    case 'lab.progress':
+      return `Lab run ${String(d.runId ?? '').slice(0, 6).toUpperCase()} ${String(d.status ?? '').toLowerCase()}`;
+    case 'lab.dataset':
+      return `Lab dataset ${d.status ?? `${d.progress}%`}`;
+    case 'noosid.linked':
+      return `NoosID linked · ${d.customerRef}`;
+    case 'noosid.approval.requested':
+      return `NoosID approval requested · ${d.customerRef}`;
     default:
       return e.type;
   }
@@ -89,6 +99,8 @@ export function liveTone(e: LiveEvent): 'ok' | 'warn' | 'bad' | 'info' | 'ai' | 
   if (e.type === 'shield.alert') return d.severity === 'high' ? 'bad' : 'warn';
   if (e.type === 'webhook.attempt') return d.ok ? 'ok' : 'bad';
   if (e.type.startsWith('ai.') || e.type.startsWith('policy.')) return 'ai';
+  if (e.type === 'lab.step') return d.outcome === 'blocked' || d.outcome === 'denied' ? 'warn' : 'neutral';
+  if (e.type.startsWith('noosid.')) return 'info';
   if (e.type === 'payment.event') return d.outcome === 'approved' ? 'ok' : d.outcome === 'declined' ? 'warn' : 'neutral';
   return 'info';
 }

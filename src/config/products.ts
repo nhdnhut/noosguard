@@ -66,6 +66,18 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
         status: 'AVAILABLE',
       },
       {
+        id: 'passkeys',
+        title: {
+          vi: 'Passkey WebAuthn & app NoosID',
+          en: 'WebAuthn Passkeys & the NoosID App',
+        },
+        detail: {
+          vi: 'Tài khoản chỉ dùng passkey (điện thoại, laptop, khóa USB/NFC); duyệt thanh toán với challenge là băm của nội dung giao dịch; mã khôi phục dùng một lần thay cho SMS OTP.',
+          en: 'Passkey-only accounts (phone, laptop, USB/NFC security key); payment approvals whose challenge is the hash of the transaction text; single-use recovery codes instead of SMS OTP.',
+        },
+        status: 'AVAILABLE',
+      },
+      {
         id: 'native-attestation',
         title: {
           vi: 'Chứng thực phần cứng Android StrongBox / Apple App Attest / FIDO2-SPC',
@@ -139,6 +151,18 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
         detail: {
           vi: 'Chặn đề xuất khi dưới 5 đơn đã ký; máy chủ tự tính lại trước khi lưu snapshot đề xuất chính sách 15 phút để quản trị cửa hàng phê duyệt.',
           en: 'Locks proposals below 5 signed orders; server recomputes window scores before saving 15-minute policy proposals for merchant approval.',
+        },
+        status: 'AVAILABLE',
+      },
+      {
+        id: 'model-registry',
+        title: {
+          vi: 'Huấn luyện từ quyết định con người & kho mô hình',
+          en: 'Learning from Human Decisions & Model Registry',
+        },
+        detail: {
+          vi: 'Mô hình rủi ro giao dịch học từ nhãn rà soát, khách từ chối, ngân hàng báo mất cắp; kiểm định theo thời gian, hiệu chuẩn nhiệt độ, chế độ shadow và phê duyệt hai người trước khi vận hành.',
+          en: 'Transaction-risk model trained on review decisions, customer refusals and issuer lost/stolen answers; time-ordered validation, temperature calibration, shadow mode and two-person approval before promotion.',
         },
         status: 'AVAILABLE',
       },
@@ -366,6 +390,18 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
         detail: {
           vi: 'Chặn khi một thiết bị thử nhiều thẻ khác nhau trong cửa sổ thiết bị; chuyển rà soát khi một BIN 6–8 chữ số tăng đột biến. Ngưỡng cấu hình theo tenant; phân bố mã lỗi nhà phát hành thuộc Lộ trình.',
           en: 'Blocks a device cycling through distinct cards within its window and routes bursts on a 6–8 digit BIN to review. Thresholds are configurable per tenant; issuer decline-code skew is on the Roadmap.',
+        },
+        status: 'AVAILABLE',
+      },
+      {
+        id: 'device-velocity',
+        title: {
+          vi: 'Tốc độ thiết bị, danh sách chặn & Sandbox Lab',
+          en: 'Device Velocity, Block Lists & Sandbox Lab',
+        },
+        detail: {
+          vi: 'Chặn bot đặt hàng theo tốc độ thiết bị, danh sách chặn thẻ/thiết bị, và phòng thử nghiệm tấn công (card checker, skimmer, ATO) chạy qua API thật ở chế độ Test.',
+          en: 'Device-velocity limits for checkout bots, card and device block lists, and an attack lab (card checker, skimmer, ATO) that runs through the real API in Test mode.',
         },
         status: 'AVAILABLE',
       },

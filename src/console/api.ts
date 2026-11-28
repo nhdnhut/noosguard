@@ -122,6 +122,7 @@ export interface TrustSession {
   cardIssuer?: string | null;
   cardLast4?: string | null;
   review: { status: 'PENDING' | 'RELEASED' | 'REJECTED'; at: string | null; note: string | null } | null;
+  approvalMethod?: string | null;
   createdAt: string;
   decidedAt: string | null;
 }
