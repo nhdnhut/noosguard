@@ -4,10 +4,30 @@
    EDGE_SECRET proves the request came through this Worker; the origin refuses
    anything without it, so the tunnel address alone grants nothing and the
    client-IP header cannot be forged. */
+/* With SITE_HOST / DASH_HOST / ID_HOST set, page navigations are sent to the
+   address that owns them (/admin → dash, /id → id, everything else → site);
+   API, SDK and asset requests are served on any of them. */
+function canonical(request, url, env) {
+  if (!env.SITE_HOST || !env.DASH_HOST || !env.ID_HOST) return null;
+  if (request.method !== 'GET' || request.headers.get('sec-fetch-mode') !== 'navigate') return null;
+  const p = url.pathname;
+  if (/^\/(api|v1|sdk|noosid\/api|assets|healthz)(\/|$)/.test(p)) return null;
+  let host = env.SITE_HOST;
+  let path = p;
+  if (/^\/admin(\/|$)/.test(p)) host = env.DASH_HOST;
+  else if (/^\/id(\/|$)/.test(p)) host = env.ID_HOST;
+  else if (p === '/' && url.host === env.DASH_HOST) { host = env.DASH_HOST; path = '/admin'; }
+  else if (p === '/' && url.host === env.ID_HOST) { host = env.ID_HOST; path = '/id'; }
+  if (host === url.host && path === p) return null;
+  return Response.redirect(`https://${host}${path}${url.search}`, 302);
+}
+
 export default {
   async fetch(request, env) {
     if (!env.TUNNEL_URL) return new Response('Origin not configured', { status: 503 });
     const url = new URL(request.url);
+    const moved = canonical(request, url, env);
+    if (moved) return moved;
     const target = new URL(url.pathname + url.search, env.TUNNEL_URL);
     const headers = new Headers(request.headers);
     headers.set('x-ng-edge-secret', env.EDGE_SECRET);

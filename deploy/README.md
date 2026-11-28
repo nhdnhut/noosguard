@@ -103,6 +103,12 @@ browser ─https─> amazoo.<account>.workers.dev    (Worker) ─> *.trycloudfla
   Quick Tunnel URLs change; the public workers.dev addresses do not.
 - Limits: Quick Tunnels have no uptime guarantee and do not carry Server-Sent Events (the console falls
   back to polling); Workers Free allows 100,000 requests/day; the site is down while this machine sleeps.
+- Split addresses (optional): set `NG_HOST_SITE`, `NG_HOST_DASH`, `NG_HOST_ID` (and `NG_DOMAIN` = the
+  site host, `NG_PUBLIC_URL=https://<id host>`, `NG_RP_ID=<account>.workers.dev` so passkeys work on every
+  subdomain, `NG_RP_ORIGINS` = the three https origins). The SPA and the Workers then send `/admin` to
+  dash, `/id` to id and everything else to site; APIs answer on all of them. `NG_HOST_LEGACY` keeps an
+  older address redirecting. A bare `amazoo.workers.dev` is not possible: workers.dev names are always
+  `<worker>.<account>.workers.dev`.
 - Moving an existing database to new hostnames: update `tenants.allowed_origins`, `tenants.website` and
   `sites.domain` for Amazoo (the seed runs only once).
 

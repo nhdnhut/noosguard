@@ -31,6 +31,10 @@ services:
       context: ..
       args:
         VITE_APP_ENV: production
+        # Optional split addresses (public site / console / NoosID); empty = one host.
+        VITE_HOST_SITE: ${NG_HOST_SITE:-}
+        VITE_HOST_DASH: ${NG_HOST_DASH:-}
+        VITE_HOST_ID: ${NG_HOST_ID:-}
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
@@ -38,10 +42,11 @@ services:
       NG_MODE: production
       NG_DATABASE_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/noosguard
       NG_SECRETS_KEY: ${NG_SECRETS_KEY:?set NG_SECRETS_KEY}
-      NG_PUBLIC_URL: https://${NG_DOMAIN:?set NG_DOMAIN}
+      # NoosID links/QR codes point here; split-host setups use the id address.
+      NG_PUBLIC_URL: ${NG_PUBLIC_URL:-https://${NG_DOMAIN:?set NG_DOMAIN}}
       NG_SDK_ORIGINS: https://${SHOP_DOMAIN:?set SHOP_DOMAIN}
-      NG_RP_ID: ${NG_DOMAIN}
-      NG_RP_ORIGINS: https://${NG_DOMAIN}
+      NG_RP_ID: ${NG_RP_ID:-${NG_DOMAIN}}
+      NG_RP_ORIGINS: ${NG_RP_ORIGINS:-https://${NG_DOMAIN}}
       NG_SEED_PASSWORD: ${NG_SEED_PASSWORD:?set NG_SEED_PASSWORD}
       NG_SEED_ADMIN_PASSWORD: ${NG_SEED_ADMIN_PASSWORD:?set NG_SEED_ADMIN_PASSWORD}
       NG_SEED_AMAZOO_ORIGIN: https://${SHOP_DOMAIN}

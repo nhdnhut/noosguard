@@ -7,6 +7,7 @@ import { PublicLayout } from './app/layouts/PublicLayout';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { RouteLoader } from './components/common/RouteLoader';
 import { ROUTES } from './config/brand';
+import { canonicalUrl } from './config/hosts';
 import { PreferencesProvider } from './hooks/usePreferences';
 import { I18nProvider, useI18n } from './i18n/I18nProvider';
 
@@ -53,6 +54,16 @@ function ConsoleShell() {
   );
 }
 
+/** With split hostnames, keep each part of the app on its own address. */
+function HostRouter() {
+  const { pathname, search, hash } = useLocation();
+  useEffect(() => {
+    const to = canonicalUrl(pathname, search, hash, window.location.host);
+    if (to) window.location.replace(to);
+  }, [pathname, search, hash]);
+  return null;
+}
+
 function ScrollManager() {
   const { pathname, hash } = useLocation();
 
@@ -79,6 +90,7 @@ export function AppRoutes() {
       description={t.common.errors.boundaryDescription}
       reloadLabel={t.common.errors.reloadPage}
     >
+      <HostRouter />
       <ScrollManager />
       <Suspense fallback={<RouteLoader />}>
         <Routes>
