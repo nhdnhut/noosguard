@@ -4,6 +4,8 @@ import {
   Buildings,
   Fingerprint,
   Heartbeat,
+  Pulse,
+  TestTube,
   List,
   Moon,
   PlugsConnected,
@@ -78,6 +80,8 @@ export function OpsLayout({ children }: { children: ReactNode }) {
       label: p.nav.platform,
       items: [
         { to: ROUTES.opsAudit, label: p.nav.audit, icon: Scroll },
+        { to: ROUTES.opsStatus, label: p.nav.status, icon: Pulse },
+        { to: ROUTES.opsTests, label: p.nav.tests, icon: TestTube },
         { to: ROUTES.opsSystem, label: p.nav.system, icon: Heartbeat },
       ],
     },

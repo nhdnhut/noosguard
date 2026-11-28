@@ -187,6 +187,7 @@ export const commonEn: CommonMessages = {
       adminConsole: 'Admin Console (Demo)',
       privacy: 'Privacy Policy',
       terms: 'Terms of Service',
+      status: 'System status',
     },
     copyright: '© 2026 Noosforge. NoosGuard — Human Centered. AI Powered.',
     boundaryDisclaimer:

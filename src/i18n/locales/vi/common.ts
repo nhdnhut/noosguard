@@ -187,6 +187,7 @@ export const commonVi: CommonMessages = {
       adminConsole: 'Admin Console (Demo)',
       privacy: 'Chính sách Quyền riêng tư',
       terms: 'Điều khoản Sử dụng',
+      status: 'Trạng thái hệ thống',
     },
     copyright: '© 2026 Noosforge. NoosGuard — Human Centered. AI Powered.',
     boundaryDisclaimer:

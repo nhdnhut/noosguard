@@ -61,6 +61,7 @@ export interface CommonMessages {
       adminConsole: string;
       privacy: string;
       terms: string;
+      status: string;
     };
     copyright: string;
     boundaryDisclaimer: string;

@@ -55,6 +55,10 @@ const OpsNoosidUserPage = lazy(() => import('./app/routes/ops/OpsNoosidPage').th
 const OpsTransactionsPage = lazy(() => import('./app/routes/ops/OpsTransactionsPage').then((m) => ({ default: m.OpsTransactionsPage })));
 const OpsTransactionPage = lazy(() => import('./app/routes/ops/OpsTransactionsPage').then((m) => ({ default: m.OpsTransactionPage })));
 const OpsConnectionsPage = lazy(() => import('./app/routes/ops/OpsConnectionsPage').then((m) => ({ default: m.OpsConnectionsPage })));
+const OpsTestsPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m) => ({ default: m.OpsTestsPage })));
+const OpsTestRunPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m) => ({ default: m.OpsTestRunPage })));
+const OpsStatusPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m) => ({ default: m.OpsStatusPage })));
+const StatusPage = lazy(() => import('./app/routes/public/StatusPage'));
 const OpsAuditPage = lazy(() => import('./app/routes/ops/OpsConnectionsPage').then((m) => ({ default: m.OpsAuditPage })));
 
 function ConsoleShell() {
@@ -171,6 +175,14 @@ export function AppRoutes() {
             }
           />
           <Route
+            path={ROUTES.status}
+            element={
+              <PublicLayout>
+                <StatusPage />
+              </PublicLayout>
+            }
+          />
+          <Route
             path={ROUTES.contact}
             element={
               <PublicLayout>
@@ -250,6 +262,9 @@ export function AppRoutes() {
             <Route path="connections" element={<OpsLayout><OpsConnectionsPage /></OpsLayout>} />
             <Route path="audit" element={<OpsLayout><OpsAuditPage /></OpsLayout>} />
             <Route path="system" element={<OpsLayout><AdminSystemPage /></OpsLayout>} />
+            <Route path="tests" element={<OpsLayout><OpsTestsPage /></OpsLayout>} />
+            <Route path="tests/:id" element={<OpsLayout><OpsTestRunPage /></OpsLayout>} />
+            <Route path="status" element={<OpsLayout><OpsStatusPage /></OpsLayout>} />
           </Route>
           <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
 

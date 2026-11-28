@@ -4,7 +4,10 @@ import type { Db } from '../db';
 import { type ConsoleUser, isPlatform } from '../lib/access';
 import { hashPassword, randomToken, sha256Hex, uuid } from '../lib/crypto';
 import { badRequest, conflict, forbidden, notFound, parse, readJson } from '../lib/http';
+import fs from 'node:fs';
 import { audit } from '../services/audit';
+import { statusReport } from '../services/monitor';
+import { artifactFile, queueRun, runnerConfigured } from './testruns';
 import { sessionDetail } from '../services/insight';
 import { explain } from '../services/copilot';
 
@@ -484,6 +487,51 @@ export function platformRoutes(db: Db) {
     if (!rows.length) throw conflict('Delivery not found or already delivered.');
     await audit(db, actor, 'platform.webhook_redelivered', { tenantId: rows[0].tenant_id, target: c.req.param('id') });
     return c.json({ ok: true });
+  });
+
+  /* ----------------------------------------------- tests and status */
+
+  app.get('/tests', async (c) => {
+    const runs = await db.query(
+      `SELECT id, status, trigger, requested_by, created_at, started_at, finished_at,
+         summary->'totals' AS totals, error FROM test_runs ORDER BY created_at DESC LIMIT 50`,
+    );
+    return c.json({ runs, runnerConfigured: runnerConfigured() });
+  });
+
+  app.post('/tests/run', async (c) => {
+    const actor = admin(c.get('user'));
+    if (!runnerConfigured()) throw badRequest('The e2e runner is not configured on this deployment.');
+    const id = await queueRun(db, 'manual', actor.label);
+    if (!id) throw conflict('A test run is already queued or running.');
+    await audit(db, actor, 'platform.tests_queued', { target: id });
+    return c.json({ id }, 201);
+  });
+
+  app.get('/tests/:id', async (c) => {
+    const [run] = await db.query(`SELECT * FROM test_runs WHERE id=$1`, [c.req.param('id')]);
+    if (!run) throw notFound('Run not found.');
+    return c.json({ run });
+  });
+
+  /** Report files, videos and screenshots of a run (staff only). */
+  app.get('/tests/:id/files/*', async (c) => {
+    const rel = decodeURIComponent(c.req.path.split('/files/')[1] ?? '');
+    const f = artifactFile(c.req.param('id'), rel);
+    if (!f) throw notFound('File not found.');
+    c.header('content-type', f.type);
+    c.header('cache-control', 'private, max-age=3600');
+    c.header('x-content-type-options', 'nosniff');
+    // Reports are static HTML from our runner; still keep them from framing or scripting other origins.
+    c.header('content-security-policy', "default-src 'self' 'unsafe-inline' data: blob:; frame-ancestors 'self'");
+    return c.body(fs.readFileSync(f.file));
+  });
+
+  app.get('/status', async (c) => {
+    const [last] = await db.query(
+      `SELECT id, status, finished_at, summary->'totals' AS totals FROM test_runs WHERE status IN ('PASSED','FAILED','ERROR') ORDER BY finished_at DESC LIMIT 1`,
+    );
+    return c.json({ ...(await statusReport(db)), lastTestRun: last ?? null });
   });
 
   /* ------------------------------------------------------------ audit */

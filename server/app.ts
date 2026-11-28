@@ -13,6 +13,8 @@ import { noosidRoutes } from './routes/noosid';
 import QRCode from 'qrcode';
 import { setLabTransport } from './services/lab/runner';
 import { setApprovalNotifier } from './services/noosid';
+import { statusReport } from './services/monitor';
+import { internalRoutes } from './routes/testruns';
 import { notifyUser } from './services/push';
 
 const SDK_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sdk');
@@ -84,6 +86,14 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   // Sandbox Lab drives the public API in-process, through this same app.
   setLabTransport((req) => Promise.resolve(app.fetch(req)));
   app.route('/v1', v1Routes(db));
+  // Runner-to-server API (shared token), before the console's session check.
+  app.route('/api/internal', internalRoutes(db));
+  // Public status: uptime from stored checks, nothing estimated.
+  app.get('/api/public/status', async (c) => {
+    c.header('cache-control', 'public, max-age=60');
+    const r = await statusReport(db);
+    return c.json({ generatedAt: r.generatedAt, targets: r.targets.map(({ url: _u, ...t }) => t) });
+  });
   app.route('/api', consoleRoutes(db));
 
   if (opts.serveSpa) {

@@ -77,6 +77,18 @@ export const siteEn = {
   modules: {
     title: 'Five modules, honest status',
   },
+  statusPage: {
+    title: 'NoosGuard status',
+    subtitle: 'Live checks of every public address, every 10 minutes from our server. Numbers come only from those checks.',
+    up: 'Operational',
+    down: 'Disruption',
+    noData: 'No data yet',
+    uptime: '{p} uptime · 24 h',
+    uptime7: '{p} · 7 days',
+    latency: '{ms} ms avg',
+    updated: 'Updated {when}',
+    note: 'NoosGuard runs on a single machine during the demo period; outages here are real.',
+  },
   close: {
     title: 'Protect your shop today',
     sub: 'Free Test account. When you are ready, switch to Live with your own keys.',

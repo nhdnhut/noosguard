@@ -64,6 +64,13 @@ services:
       NG_DEMO_MODE: ${NG_DEMO_MODE:-false}
       # Caddy sets X-Forwarded-For; trust it for client IPs (rate limits).
       NG_TRUST_PROXY: 'true'
+      # Phase 5: end-to-end runner (shared token) and uptime monitoring.
+      NG_RUNNER_TOKEN: ${NG_RUNNER_TOKEN:-}
+      NG_E2E_ARTIFACTS: /app/e2e-artifacts
+      NG_MONITOR_TARGETS: >-
+        Website|https://${NG_HOST_SITE:-${NG_DOMAIN}}/,Dashboard|https://${NG_HOST_DASH:-${NG_DOMAIN}}/admin/login,NoosID|https://${NG_HOST_ID:-${NG_DOMAIN}}/id,Platform admin|https://${NG_HOST_ADMIN:-${NG_DOMAIN}}/ops/login,API|https://${NG_HOST_SITE:-${NG_DOMAIN}}/healthz,Amazoo shop|https://${SHOP_DOMAIN}/
+    volumes:
+      - e2e-artifacts:/app/e2e-artifacts:ro
     logging: *logging
 
   amazoo:
@@ -92,6 +99,30 @@ services:
     command: ['sh', '-c', 'npx tsx src/db/migrate.ts && npx tsx src/db/seed.ts && npm run start -- -p 3000']
     logging: *logging
 
+  # Runs the browser journeys (e2e/) on demand and every 6 hours; reports to NoosGuard.
+  e2e-runner:
+    build:
+      context: ../e2e
+    restart: unless-stopped
+    depends_on:
+      noosguard: { condition: service_healthy }
+    environment:
+      NG_INTERNAL_URL: http://noosguard:8787
+      NG_RUNNER_TOKEN: ${NG_RUNNER_TOKEN:?set NG_RUNNER_TOKEN}
+      ARTIFACTS_DIR: /artifacts
+      E2E_SITE: https://${NG_HOST_SITE:-${NG_DOMAIN}}
+      E2E_DASH: https://${NG_HOST_DASH:-${NG_DOMAIN}}
+      E2E_ADMIN: https://${NG_HOST_ADMIN:-${NG_DOMAIN}}
+      E2E_ID: https://${NG_HOST_ID:-${NG_DOMAIN}}
+      E2E_SHOP: https://${SHOP_DOMAIN}
+      E2E_MERCHANT_PASSWORD: ${NG_SEED_PASSWORD}
+      E2E_STAFF_PASSWORD: ${NG_SEED_ADMIN_PASSWORD}
+      NG_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/noosguard
+      AMAZOO_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/amazoo
+    volumes:
+      - e2e-artifacts:/artifacts
+    logging: *logging
+
   caddy:
     image: caddy:2.8-alpine
     restart: unless-stopped
@@ -111,6 +142,7 @@ services:
     logging: *logging
 
 volumes:
+  e2e-artifacts:
   pgdata:
   caddy_data:
   caddy_config:

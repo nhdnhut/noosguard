@@ -79,6 +79,18 @@ export const siteVi: SiteMessages = {
   modules: {
     title: 'Năm mô-đun, trạng thái nói thật',
   },
+  statusPage: {
+    title: 'Trạng thái NoosGuard',
+    subtitle: 'Kiểm tra trực tiếp mọi địa chỉ công khai, mỗi 10 phút từ máy chủ. Số liệu chỉ đến từ các lần kiểm tra đó.',
+    up: 'Hoạt động bình thường',
+    down: 'Gián đoạn',
+    noData: 'Chưa có dữ liệu',
+    uptime: '{p} uptime · 24 giờ',
+    uptime7: '{p} · 7 ngày',
+    latency: 'TB {ms} ms',
+    updated: 'Cập nhật {when}',
+    note: 'Trong giai đoạn demo, NoosGuard chạy trên một máy duy nhất; gián đoạn hiển thị ở đây là thật.',
+  },
   close: {
     title: 'Bảo vệ cửa hàng của bạn ngay hôm nay',
     sub: 'Tài khoản Test miễn phí. Khi sẵn sàng, chuyển sang Live với khóa riêng.',

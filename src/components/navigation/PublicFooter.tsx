@@ -143,6 +143,11 @@ export function PublicFooter() {
                   {footer.links.adminConsole}
                 </Link>
               </li>
+              <li>
+                <Link to={ROUTES.status} className="text-[var(--ng-text-secondary)] hover:text-[var(--ng-accent-text)]">
+                  {footer.links.status}
+                </Link>
+              </li>
             </ul>
           </div>
 
