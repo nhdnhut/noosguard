@@ -11,13 +11,15 @@ function canonical(request, url, env) {
   if (!env.SITE_HOST || !env.DASH_HOST || !env.ID_HOST) return null;
   if (request.method !== 'GET' || request.headers.get('sec-fetch-mode') !== 'navigate') return null;
   const p = url.pathname;
-  if (/^\/(api|v1|sdk|noosid\/api|assets|healthz)(\/|$)/.test(p)) return null;
+  if (/^\/(api|v1|sdk|noosid\/api|assets|healthz|reset-password)(\/|$)/.test(p)) return null;
   let host = env.SITE_HOST;
   let path = p;
   if (/^\/admin(\/|$)/.test(p)) host = env.DASH_HOST;
   else if (/^\/id(\/|$)/.test(p)) host = env.ID_HOST;
+  else if (env.ADMIN_HOST && /^\/ops(\/|$)/.test(p)) host = env.ADMIN_HOST;
   else if (p === '/' && url.host === env.DASH_HOST) { host = env.DASH_HOST; path = '/admin'; }
   else if (p === '/' && url.host === env.ID_HOST) { host = env.ID_HOST; path = '/id'; }
+  else if (p === '/' && env.ADMIN_HOST && url.host === env.ADMIN_HOST) { host = env.ADMIN_HOST; path = '/ops'; }
   if (host === url.host && path === p) return null;
   return Response.redirect(`https://${host}${path}${url.search}`, 302);
 }

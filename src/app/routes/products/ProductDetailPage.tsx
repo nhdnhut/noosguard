@@ -103,7 +103,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
 
               <div className="mt-6 flex flex-wrap gap-2.5">
                 <Button to={`${ROUTES.enterprise}#inquiry`}>{hub.requestImplementation}</Button>
-                <Button to={ROUTES.adminProducts} variant="outline">
+                <Button to={ROUTES.admin} variant="outline">
                   {hub.inspectInAdmin}
                 </Button>
               </div>

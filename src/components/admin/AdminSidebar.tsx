@@ -2,14 +2,11 @@ import { NavLink, Link } from 'react-router-dom';
 import {
   ArrowLeft,
   Brain,
-  Buildings,
   ChartLineUp,
   Code,
   Cpu,
   CreditCard,
-  Cube,
   Flask,
-  Heartbeat,
   IdentificationCard,
   type Icon as PhosphorIcon,
   PlugsConnected,
@@ -19,7 +16,6 @@ import {
   ShieldCheck,
   SignOut,
   SquaresFour,
-  UserGear,
   SlidersHorizontal,
   UsersThree,
   X,
@@ -55,7 +51,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
   const { allowed } = useConsole();
   const n = t.console.nav;
   const onboardingOpen =
-    tenant && tenant.status === 'ONBOARDING' && Object.values(tenant.onboarding ?? {}).filter(Boolean).length < 6;
+    tenant && tenant.status === 'ONBOARDING' && !(tenant.onboarding ?? {}).try;
 
   const groups: SidebarGroup[] = [
     {
@@ -97,19 +93,6 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
         { to: ROUTES.adminSettings, label: n.settings, icon: SlidersHorizontal },
       ],
     },
-    ...(user?.platform
-      ? [
-          {
-            label: n.platform,
-            items: [
-              { to: ROUTES.adminOrganizations, label: n.businesses, icon: Buildings },
-              { to: ROUTES.adminAccess, label: n.users, icon: UserGear },
-              { to: ROUTES.adminSystem, label: n.system, icon: Heartbeat },
-              { to: ROUTES.adminProducts, label: n.products, icon: Cube },
-            ],
-          },
-        ]
-      : []),
   ];
 
   const railContent = (

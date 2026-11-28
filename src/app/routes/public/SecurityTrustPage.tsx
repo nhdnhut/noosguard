@@ -100,7 +100,7 @@ export default function SecurityTrustPage() {
 
           <div className="mt-8 flex flex-wrap gap-3">
             <Button to={ROUTES.enterprise}>{t.common.nav.deployCta}</Button>
-            <Button to={ROUTES.adminAccess} variant="outline">
+            <Button to={ROUTES.admin} variant="outline">
               {t.admin.access.title}
             </Button>
           </div>

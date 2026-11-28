@@ -233,7 +233,7 @@ export default function ProductsHubPage() {
 
               <div className="mt-6 flex flex-wrap gap-3">
                 <Button to={`${ROUTES.enterprise}#inquiry`}>{hub.requestImplementation}</Button>
-                <Button to={ROUTES.adminProducts} variant="outline">
+                <Button to={ROUTES.admin} variant="outline">
                   {hub.inspectInAdmin}
                 </Button>
               </div>

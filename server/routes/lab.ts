@@ -7,7 +7,7 @@ import { uuid } from '../lib/crypto';
 import { badRequest, conflict, notFound, parse, readJson } from '../lib/http';
 import { audit } from '../services/audit';
 import { generateDataset } from '../services/lab/dataset';
-import { SCENARIOS, startRun, stopRun, type Scenario } from '../services/lab/runner';
+import { SCENARIOS, startRun, stopRun, TRY_KINDS, type Scenario } from '../services/lab/runner';
 
 /* Sandbox Lab API (console). Test mode only. Generating data and running
    attacks needs the `lab` permission; blocking cards/devices needs `manage`. */
@@ -85,6 +85,28 @@ export function labRoutes(db: Db) {
     const row = await tenantRow(t.tenant.id);
     void generateDataset(db, row, t.actor, { cards: body.cards, users: body.users, noosidShare: body.noosidShare, seed });
     return c.json({ status: 'GENERATING', seed }, 202);
+  });
+
+  /** "Try it now": makes sure a small Lab world exists, then runs one checkout of the chosen kind. */
+  app.post('/lab/try', async (c) => {
+    const t = await ctx(c, 'lab');
+    testOnly(t);
+    const body = parse(z.object({ kind: z.enum(TRY_KINDS) }), await readJson(c));
+    const row = await tenantRow(t.tenant.id);
+    const [ds] = await db.query<{ status: string }>(`SELECT status FROM lab_datasets WHERE tenant_id=$1`, [t.tenant.id]);
+    if (ds?.status === 'GENERATING') throw conflict('The Lab is preparing test data. Try again in a few seconds.');
+    if (ds?.status !== 'READY') {
+      const seed = Math.floor(Math.random() * 2 ** 31);
+      await db.query(
+        `INSERT INTO lab_datasets (tenant_id, status, seed, card_count, user_count, created_by)
+         VALUES ($1,'GENERATING',$2,400,40,$3)
+         ON CONFLICT (tenant_id) DO UPDATE SET status='GENERATING', seed=$2, card_count=400, user_count=40, noosid_count=0,
+           progress=0, error=NULL, created_by=$3, created_at=NOW(), ready_at=NULL`,
+        [t.tenant.id, seed, t.actor.label],
+      );
+      await generateDataset(db, row, t.actor, { cards: 400, users: 40, noosidShare: 0.25, seed });
+    }
+    return c.json(await startRun(db, row, t.actor, 'try', { kind: body.kind, delayMs: 200 }), 201);
   });
 
   app.get('/lab/cards', async (c) => {

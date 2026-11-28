@@ -91,7 +91,10 @@ export interface TenantRow {
   website: string | null;
   country: string;
   monthly_volume: string | null;
-  onboarding: Partial<Record<'profile' | 'site' | 'keys' | 'install' | 'verify' | 'protect', boolean>>;
+  onboarding: Partial<Record<'shop' | 'connect' | 'try' | 'profile' | 'site' | 'keys' | 'install' | 'verify' | 'protect', boolean>>;
+  account_type?: 'BUSINESS' | 'INDIVIDUAL';
+  suspended_at?: string | null;
+  suspended_reason?: string | null;
   modules: { noosid: boolean; pulse: boolean; shield: boolean; ai: boolean };
   member_role: MemberRole | null;
   sites: string | number;

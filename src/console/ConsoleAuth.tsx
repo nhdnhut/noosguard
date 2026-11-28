@@ -15,7 +15,8 @@ import {
 } from './api';
 
 interface SignupInput {
-  company: string;
+  accountType: 'BUSINESS' | 'INDIVIDUAL';
+  company?: string;
   name: string;
   email: string;
   password: string;
@@ -27,7 +28,7 @@ interface ConsoleAuthValue {
   user: ConsoleUser | null;
   memberships: Membership[];
   ready: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<MePayload>;
   signup: (input: SignupInput) => Promise<string>;
   logout: () => Promise<void>;
   tenants: TenantRow[];
@@ -113,6 +114,7 @@ export function ConsoleAuthProvider({ children }: { children: ReactNode }) {
         const res = await api.post<MePayload>('/auth/login', { email, password });
         setMe(res);
         await refreshTenants();
+        return res;
       },
       signup: async (input) => {
         const res = await api.post<MePayload & { tenantId: string }>('/auth/signup', input);
@@ -148,6 +150,8 @@ export function RequireConsoleAuth({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (!ready) return <RouteLoader />;
   if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
+  // The business dashboard is for businesses; NoosGuard staff use the platform admin.
+  if (user.platform) return <Navigate to="/ops" replace />;
   return <>{children}</>;
 }
 

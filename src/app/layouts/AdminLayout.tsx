@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { AdminTopbar } from '../../components/admin/AdminTopbar';
 import { DemoBanner } from '../../components/admin/DemoBanner';
-import { RequireConsoleAuth } from '../../console/ConsoleAuth';
+import { RequireConsoleAuth, useConsole } from '../../console/ConsoleAuth';
+import { Callout } from '../../console/ui';
 import { AsciiField } from '../../components/ascii/schematic/AsciiField';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -11,6 +12,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const { adminTheme, toggleAdminTheme } = usePreferences();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { tenant } = useConsole();
 
   return (
     <RequireConsoleAuth>
@@ -47,6 +49,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         >
           <div className="mx-auto max-w-7xl">
             <DemoBanner />
+            {tenant?.suspended_at && (
+              <Callout tone="bad" title={t.console.suspended.title} className="mb-4">
+                {t.console.suspended.body.replace('{reason}', tenant.suspended_reason ?? '—')}
+              </Callout>
+            )}
             {children}
           </div>
         </main>

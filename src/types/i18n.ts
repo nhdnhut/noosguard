@@ -633,6 +633,7 @@ export interface AdminMessages {
 
 import type { ConsoleMessages } from '../i18n/locales/en/console';
 import type { NoosidMessages } from '../i18n/locales/en/noosid';
+import type { PlatformMessages } from '../i18n/locales/en/platform';
 
 export interface LocaleMessages {
   common: CommonMessages;
@@ -643,4 +644,5 @@ export interface LocaleMessages {
   admin: AdminMessages;
   console: ConsoleMessages;
   noosid: NoosidMessages;
+  platform: PlatformMessages;
 }

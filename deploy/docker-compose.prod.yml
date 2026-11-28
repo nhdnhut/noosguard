@@ -35,6 +35,7 @@ services:
         VITE_HOST_SITE: ${NG_HOST_SITE:-}
         VITE_HOST_DASH: ${NG_HOST_DASH:-}
         VITE_HOST_ID: ${NG_HOST_ID:-}
+        VITE_HOST_ADMIN: ${NG_HOST_ADMIN:-}
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }

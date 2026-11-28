@@ -34,11 +34,12 @@ first() { echo "${1%%.*}"; }   # worker name = first label of its hostname
 if [ -n "${NG_HOST_SITE:-}" ] && [ -n "${NG_HOST_DASH:-}" ] && [ -n "${NG_HOST_ID:-}" ]; then
   # Split addresses: site / dash / id all front the same NoosGuard tunnel.
   HOSTVARS=(--var "SITE_HOST:$NG_HOST_SITE" --var "DASH_HOST:$NG_HOST_DASH" --var "ID_HOST:$NG_HOST_ID")
-  for h in "$NG_HOST_SITE" "$NG_HOST_DASH" "$NG_HOST_ID" ${NG_HOST_LEGACY:-}; do
+  [ -n "${NG_HOST_ADMIN:-}" ] && HOSTVARS+=(--var "ADMIN_HOST:$NG_HOST_ADMIN")
+  for h in "$NG_HOST_SITE" "$NG_HOST_DASH" "$NG_HOST_ID" ${NG_HOST_ADMIN:-} ${NG_HOST_LEGACY:-}; do
     deploy "$(first "$h")" "$GUARD_TUNNEL" "${HOSTVARS[@]}"
   done
 else
   deploy "$(first "$NG_DOMAIN")" "$GUARD_TUNNEL"
 fi
 deploy "$(first "$SHOP_DOMAIN")" "$SHOP_TUNNEL"
-echo "[edge] site https://${NG_HOST_SITE:-$NG_DOMAIN} · dash https://${NG_HOST_DASH:-$NG_DOMAIN}/admin · id https://${NG_HOST_ID:-$NG_DOMAIN}/id · shop https://${SHOP_DOMAIN}"
+echo "[edge] site https://${NG_HOST_SITE:-$NG_DOMAIN} · dash https://${NG_HOST_DASH:-$NG_DOMAIN}/admin · id https://${NG_HOST_ID:-$NG_DOMAIN}/id · admin https://${NG_HOST_ADMIN:-$NG_DOMAIN}/ops · shop https://${SHOP_DOMAIN}"

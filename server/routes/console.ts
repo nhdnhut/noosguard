@@ -21,6 +21,7 @@ import { insightsRoutes } from './insights';
 import { labRoutes } from './lab';
 import { mlRoutes } from './ml';
 import { opsRoutes } from './ops';
+import { platformRoutes } from './platform';
 
 /* Console API for the NoosGuard dashboard. Sessions are random tokens stored
    as SHA-256 hashes in HttpOnly SameSite=Strict cookies; mutations also need
@@ -142,15 +143,19 @@ export function consoleRoutes(db: Db) {
     }
     const body = parse(
       z.object({
-        company: z.string().trim().min(2).max(120),
+        // Individual sellers need no company name: their shop is named after them.
+        accountType: z.enum(['BUSINESS', 'INDIVIDUAL']).default('BUSINESS'),
+        company: z.string().trim().max(120).optional(),
         name: z.string().trim().min(2).max(120),
         email: z.string().trim().email().max(200),
-        password: z.string().min(12).max(200),
+        password: z.string().min(10).max(200),
         website: z.string().trim().max(200).optional(),
         industry: z.string().trim().max(80).optional(),
       }),
       await readJson(c),
     );
+    const company = body.company && body.company.length >= 2 ? body.company : body.accountType === 'INDIVIDUAL' ? `${body.name} (shop)` : '';
+    if (!company) throw badRequest('Enter your business name.');
     const email = body.email.toLowerCase();
     const [exists] = await db.query(`SELECT 1 FROM users WHERE email=$1`, [email]);
     if (exists) throw conflict('An account with this email already exists. Sign in instead.');
@@ -163,22 +168,42 @@ export function consoleRoutes(db: Db) {
         body.name,
         hashPassword(body.password),
       ]);
-      let slug = slugify(body.company);
+      let slug = slugify(company);
       const [taken] = await q.query(`SELECT 1 FROM tenants WHERE slug=$1`, [slug]);
       if (taken) slug = `${slug}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`;
-      const id = await createTenant(q, { id: userId, label: email }, { slug, name: body.company, allowedOrigins: [] });
+      const id = await createTenant(q, { id: userId, label: email }, { slug, name: company, allowedOrigins: [] });
       await q.query(
-        `UPDATE tenants SET status='ONBOARDING', website=$2, industry=$3, publishable_key_live=$4,
+        `UPDATE tenants SET status='ONBOARDING', website=$2, industry=$3, publishable_key_live=$4, account_type=$5,
            onboarding='{"profile": true}'::jsonb WHERE id=$1`,
-        [id, body.website ?? null, body.industry ?? null, `ngp_live_${randomToken(16)}`],
+        [id, body.website ?? null, body.industry ?? null, `ngp_live_${randomToken(16)}`, body.accountType],
       );
       await q.query(`INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1,$2,'OWNER')`, [id, userId]);
-      await audit(q, { id: userId, label: email }, 'account.signup', { tenantId: id, target: body.company });
+      await audit(q, { id: userId, label: email }, 'account.signup', { tenantId: id, target: company, detail: { accountType: body.accountType } });
       return id;
     });
     signupsByIp.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 60 * 60_000 });
     await startSession(db, c, userId);
     return c.json({ ...(await mePayload(db, { id: userId, email, name: body.name, role: 'MERCHANT' })), tenantId }, 201);
+  });
+
+  /** Completes a one-time password link issued by NoosGuard staff. */
+  app.post('/auth/reset', async (c) => {
+    const body = parse(z.object({ token: z.string().min(10).max(200), password: z.string().min(10).max(200) }), await readJson(c));
+    const userId = await db.tx(async (q) => {
+      const [r] = await q.query<{ user_id: string }>(
+        `UPDATE password_resets SET used_at=NOW() WHERE token_hash=$1 AND used_at IS NULL AND expires_at > NOW() RETURNING user_id`,
+        [sha256Hex(body.token)],
+      );
+      if (!r) throw badRequest('This link is invalid, used or expired. Ask NoosGuard support for a new one.');
+      await q.query(`UPDATE users SET password_hash=$2 WHERE id=$1`, [r.user_id, hashPassword(body.password)]);
+      await q.query(`DELETE FROM console_sessions WHERE user_id=$1`, [r.user_id]);
+      await audit(q, { id: r.user_id, label: 'password reset link' }, 'console.password_reset');
+      return r.user_id;
+    });
+    const [u] = await db.query<ConsoleUser>(`SELECT id, email, name, role FROM users WHERE id=$1 AND NOT disabled`, [userId]);
+    if (!u) throw forbidden('This account is disabled.');
+    await startSession(db, c, u.id);
+    return c.json(await mePayload(db, u));
   });
 
   /* ----------------------------------------------------- authenticated */
@@ -230,7 +255,7 @@ export function consoleRoutes(db: Db) {
   app.get('/tenants', async (c) => {
     const u = c.get('user');
     const rows = await db.query(
-      `SELECT t.id, t.slug, t.name, t.kind, t.status, t.plan, t.industry, t.website, t.country, t.monthly_volume,
+      `SELECT t.id, t.slug, t.name, t.kind, t.account_type, t.suspended_at, t.suspended_reason, t.status, t.plan, t.industry, t.website, t.country, t.monthly_volume,
          t.onboarding, t.modules, t.publishable_key, t.publishable_key_live, t.webhook_url, t.allowed_origins,
          t.pulse_config, t.created_at, m.role AS member_role,
          (t.webhook_secret_enc IS NOT NULL) AS has_webhook_secret,
@@ -750,6 +775,7 @@ export function consoleRoutes(db: Db) {
   app.route('/', labRoutes(db));
   app.route('/', mlRoutes(db));
   app.route('/', opsRoutes(db));
+  app.route('/ops', platformRoutes(db));
 
   return app;
 }

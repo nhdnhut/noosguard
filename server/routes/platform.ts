@@ -1,0 +1,511 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { Db } from '../db';
+import { type ConsoleUser, isPlatform } from '../lib/access';
+import { hashPassword, randomToken, sha256Hex, uuid } from '../lib/crypto';
+import { badRequest, conflict, forbidden, notFound, parse, readJson } from '../lib/http';
+import { audit } from '../services/audit';
+
+/* NoosGuard platform administration (admin.noosguard…/ops → /api/ops/*).
+   Cross-tenant views of accounts, users, NoosID users, transactions and
+   connections. Every route needs a platform staff role; writes need
+   PLATFORM_ADMIN. Merchant users never reach this API. */
+
+type Vars = { Variables: { user: ConsoleUser } };
+
+const PAGE = 50;
+const page = (raw: string | undefined) => Math.max(1, Math.min(10_000, Number(raw) || 1));
+const like = (q: string | undefined) => (q && q.trim() ? `%${q.trim().replace(/[%_\\]/g, (m) => `\\${m}`)}%` : null);
+const isUuid = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
+
+export function platformRoutes(db: Db) {
+  const app = new Hono<Vars>();
+
+  app.use('*', async (c, next) => {
+    const u = c.get('user');
+    if (!u || !isPlatform(u)) throw forbidden('NoosGuard platform staff only.');
+    await next();
+  });
+  const admin = (u: ConsoleUser) => {
+    if (u.role !== 'PLATFORM_ADMIN') throw forbidden('Platform admins only.');
+    return { id: u.id, label: `${u.email} (PLATFORM_ADMIN)` };
+  };
+
+  /* --------------------------------------------------------- overview */
+
+  app.get('/overview', async (c) => {
+    const [counts] = await db.query<Record<string, string>>(
+      `SELECT
+         (SELECT COUNT(*) FROM tenants) AS accounts,
+         (SELECT COUNT(*) FROM tenants WHERE status='LIVE' AND suspended_at IS NULL) AS live_accounts,
+         (SELECT COUNT(*) FROM tenants WHERE suspended_at IS NOT NULL) AS suspended_accounts,
+         (SELECT COUNT(*) FROM tenants WHERE created_at > NOW() - interval '7 days') AS new_accounts_7d,
+         (SELECT COUNT(*) FROM users WHERE role='MERCHANT') AS merchant_users,
+         (SELECT COUNT(*) FROM users WHERE role<>'MERCHANT') AS staff_users,
+         (SELECT COUNT(*) FROM noosid_users) AS noosid_users,
+         (SELECT COUNT(*) FROM tx_sessions WHERE created_at > NOW() - interval '24 hours') AS tx_24h,
+         (SELECT COUNT(*) FROM tx_sessions WHERE created_at > NOW() - interval '24 hours' AND livemode) AS tx_live_24h,
+         (SELECT COUNT(*) FROM tx_sessions WHERE review_status='PENDING') AS pending_review,
+         (SELECT COUNT(*) FROM webhook_deliveries WHERE status='FAILED' AND created_at > NOW() - interval '24 hours') AS webhook_failed_24h,
+         (SELECT COUNT(*) FROM webhook_deliveries WHERE status='DELIVERED' AND created_at > NOW() - interval '24 hours') AS webhook_ok_24h`,
+    );
+    const verdicts = await db.query(
+      `SELECT COALESCE(verdict,'OPEN') AS verdict, COUNT(*) AS n FROM tx_sessions
+       WHERE created_at > NOW() - interval '24 hours' GROUP BY 1 ORDER BY 2 DESC`,
+    );
+    const topAccounts = await db.query(
+      `SELECT t.id, t.name, t.slug, COUNT(s.id) AS tx_24h,
+         COUNT(*) FILTER (WHERE s.verdict='DENY') AS denied, COUNT(*) FILTER (WHERE s.verdict='HOLD') AS held
+       FROM tenants t JOIN tx_sessions s ON s.tenant_id=t.id AND s.created_at > NOW() - interval '24 hours'
+       GROUP BY t.id ORDER BY tx_24h DESC LIMIT 8`,
+    );
+    const signups = await db.query(
+      `SELECT id, name, slug, account_type, status, created_at FROM tenants ORDER BY created_at DESC LIMIT 8`,
+    );
+    return c.json({ counts, verdicts, topAccounts, signups });
+  });
+
+  /* --------------------------------------------------------- accounts */
+
+  app.get('/accounts', async (c) => {
+    const q = like(c.req.query('q'));
+    const status = c.req.query('status');
+    const p = page(c.req.query('page'));
+    const where: string[] = [];
+    const args: unknown[] = [];
+    if (q) {
+      args.push(q);
+      where.push(`(t.name ILIKE $${args.length} OR t.slug ILIKE $${args.length} OR t.website ILIKE $${args.length}
+        OR EXISTS (SELECT 1 FROM tenant_members m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=t.id AND u.email ILIKE $${args.length}))`);
+    }
+    if (status === 'SUSPENDED') where.push('t.suspended_at IS NOT NULL');
+    else if (status) {
+      args.push(status);
+      where.push(`t.status = $${args.length} AND t.suspended_at IS NULL`);
+    }
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const [{ total }] = await db.query<{ total: string }>(`SELECT COUNT(*) AS total FROM tenants t ${w}`, args);
+    const rows = await db.query(
+      `SELECT t.id, t.name, t.slug, t.account_type, t.status, t.plan, t.website, t.created_at, t.suspended_at, t.suspended_reason,
+         (SELECT u.email FROM tenant_members m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=t.id AND m.role='OWNER' ORDER BY m.created_at LIMIT 1) AS owner_email,
+         (SELECT COUNT(*) FROM tenant_members m WHERE m.tenant_id=t.id) AS members,
+         (SELECT COUNT(*) FROM tx_sessions s WHERE s.tenant_id=t.id AND s.created_at > NOW() - interval '24 hours') AS tx_24h,
+         (SELECT MAX(s.created_at) FROM tx_sessions s WHERE s.tenant_id=t.id) AS last_tx_at
+       FROM tenants t ${w} ORDER BY t.created_at DESC LIMIT ${PAGE} OFFSET ${(p - 1) * PAGE}`,
+      args,
+    );
+    return c.json({ accounts: rows, total: Number(total), page: p, pageSize: PAGE });
+  });
+
+  app.get('/accounts/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!isUuid(id)) throw notFound('Account not found.');
+    const [account] = await db.query(
+      `SELECT id, name, slug, account_type, status, plan, industry, website, country, monthly_volume, modules, onboarding,
+         webhook_url, allowed_origins, publishable_key, publishable_key_live, created_at, suspended_at, suspended_reason,
+         (webhook_secret_enc IS NOT NULL) AS has_webhook_secret
+       FROM tenants WHERE id=$1`,
+      [id],
+    );
+    if (!account) throw notFound('Account not found.');
+    const [members, sites, keys, webhooks, volume, recent] = await Promise.all([
+      db.query(
+        `SELECT u.id, u.email, u.name, u.disabled, u.last_login_at, m.role, m.created_at
+         FROM tenant_members m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=$1 ORDER BY m.created_at`,
+        [id],
+      ),
+      db.query(`SELECT id, name, domain, platform, created_at FROM sites WHERE tenant_id=$1 ORDER BY created_at`, [id]),
+      db.query(
+        `SELECT id, label, prefix, livemode, created_at, last_used_at, revoked_at FROM api_keys WHERE tenant_id=$1 ORDER BY created_at DESC`,
+        [id],
+      ),
+      db.query(
+        `SELECT status, COUNT(*) AS n, MAX(created_at) AS last_at FROM webhook_deliveries
+         WHERE tenant_id=$1 AND created_at > NOW() - interval '7 days' GROUP BY status`,
+        [id],
+      ),
+      db.query(
+        `SELECT date_trunc('day', created_at) AS day, livemode,
+           COUNT(*) FILTER (WHERE verdict='ALLOW') AS allow, COUNT(*) FILTER (WHERE verdict='HOLD') AS hold,
+           COUNT(*) FILTER (WHERE verdict='DENY') AS deny, COUNT(*) AS total
+         FROM tx_sessions WHERE tenant_id=$1 AND created_at > NOW() - interval '14 days' GROUP BY 1, 2 ORDER BY 1`,
+        [id],
+      ),
+      db.query(
+        `SELECT id, order_ref, amount_cents, currency, verdict, review_status, livemode, created_at
+         FROM tx_sessions WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 10`,
+        [id],
+      ),
+    ]);
+    return c.json({ account, members, sites, keys, webhooks, volume, recent });
+  });
+
+  app.post('/accounts/:id/suspend', async (c) => {
+    const actor = admin(c.get('user'));
+    const body = parse(z.object({ reason: z.string().trim().min(3).max(300) }), await readJson(c));
+    const rows = await db.query(
+      `UPDATE tenants SET suspended_at=NOW(), suspended_reason=$2 WHERE id=$1 AND suspended_at IS NULL RETURNING id`,
+      [c.req.param('id'), body.reason],
+    );
+    if (!rows.length) throw conflict('Account not found or already suspended.');
+    await audit(db, actor, 'platform.account_suspended', { tenantId: c.req.param('id'), detail: { reason: body.reason } });
+    return c.json({ ok: true });
+  });
+
+  app.post('/accounts/:id/reactivate', async (c) => {
+    const actor = admin(c.get('user'));
+    const rows = await db.query(
+      `UPDATE tenants SET suspended_at=NULL, suspended_reason=NULL WHERE id=$1 AND suspended_at IS NOT NULL RETURNING id`,
+      [c.req.param('id')],
+    );
+    if (!rows.length) throw conflict('Account not found or not suspended.');
+    await audit(db, actor, 'platform.account_reactivated', { tenantId: c.req.param('id') });
+    return c.json({ ok: true });
+  });
+
+  app.patch('/accounts/:id', async (c) => {
+    const actor = admin(c.get('user'));
+    const body = parse(
+      z.object({
+        plan: z.enum(['starter', 'business', 'enterprise']).optional(),
+        status: z.enum(['ONBOARDING', 'SANDBOX', 'LIVE']).optional(),
+      }),
+      await readJson(c),
+    );
+    const id = c.req.param('id');
+    if (body.plan) await db.query(`UPDATE tenants SET plan=$2 WHERE id=$1`, [id, body.plan]);
+    if (body.status) await db.query(`UPDATE tenants SET status=$2 WHERE id=$1`, [id, body.status]);
+    await audit(db, actor, 'platform.account_updated', { tenantId: id, detail: body });
+    return c.json({ ok: true });
+  });
+
+  /* ------------------------------------------------------------ users */
+
+  app.get('/users', async (c) => {
+    const q = like(c.req.query('q'));
+    const kind = c.req.query('kind'); // 'staff' | 'merchant' | undefined
+    const p = page(c.req.query('page'));
+    const where: string[] = [];
+    const args: unknown[] = [];
+    if (q) {
+      args.push(q);
+      where.push(`(u.email ILIKE $${args.length} OR u.name ILIKE $${args.length})`);
+    }
+    if (kind === 'staff') where.push(`u.role <> 'MERCHANT'`);
+    if (kind === 'merchant') where.push(`u.role = 'MERCHANT'`);
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const [{ total }] = await db.query<{ total: string }>(`SELECT COUNT(*) AS total FROM users u ${w}`, args);
+    const rows = await db.query(
+      `SELECT u.id, u.email, u.name, u.role, u.disabled, u.created_at, u.last_login_at,
+         COALESCE((SELECT json_agg(json_build_object('tenantId', t.id, 'tenant', t.name, 'role', m.role))
+           FROM tenant_members m JOIN tenants t ON t.id=m.tenant_id WHERE m.user_id=u.id), '[]') AS memberships
+       FROM users u ${w} ORDER BY u.created_at DESC LIMIT ${PAGE} OFFSET ${(p - 1) * PAGE}`,
+      args,
+    );
+    return c.json({ users: rows, total: Number(total), page: p, pageSize: PAGE });
+  });
+
+  app.get('/users/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!isUuid(id)) throw notFound('User not found.');
+    const [user] = await db.query(
+      `SELECT id, email, name, role, disabled, created_at, last_login_at FROM users WHERE id=$1`,
+      [id],
+    );
+    if (!user) throw notFound('User not found.');
+    const [memberships, sessions, activity] = await Promise.all([
+      db.query(
+        `SELECT t.id AS tenant_id, t.name, t.slug, m.role, m.created_at FROM tenant_members m JOIN tenants t ON t.id=m.tenant_id
+         WHERE m.user_id=$1 ORDER BY m.created_at`,
+        [id],
+      ),
+      db.query(`SELECT COUNT(*) AS n FROM console_sessions WHERE user_id=$1 AND expires_at > NOW()`, [id]),
+      db.query(`SELECT action, target, tenant_id, created_at FROM audit_events WHERE actor_id=$1 ORDER BY created_at DESC LIMIT 20`, [id]),
+    ]);
+    return c.json({ user, memberships, activeSessions: Number((sessions[0] as { n: string }).n), activity });
+  });
+
+  app.post('/users', async (c) => {
+    const actor = admin(c.get('user'));
+    const body = parse(
+      z.object({
+        email: z.string().trim().email(),
+        name: z.string().trim().min(2).max(120),
+        role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR']),
+      }),
+      await readJson(c),
+    );
+    const email = body.email.toLowerCase();
+    const [exists] = await db.query(`SELECT 1 FROM users WHERE email=$1`, [email]);
+    if (exists) throw conflict('A user with this email already exists.');
+    const id = uuid();
+    // No password is chosen by the admin: the new staff member sets one via a one-time link.
+    await db.query(`INSERT INTO users (id, email, name, password_hash, role) VALUES ($1,$2,$3,$4,$5)`, [
+      id,
+      email,
+      body.name,
+      hashPassword(randomToken(32)),
+      body.role,
+    ]);
+    const reset = await issueReset(db, id, actor.id);
+    await audit(db, actor, 'platform.staff_created', { target: email, detail: { role: body.role } });
+    return c.json({ id, ...reset }, 201);
+  });
+
+  app.post('/users/:id/disable', async (c) => {
+    const actor = admin(c.get('user'));
+    const id = c.req.param('id');
+    if (id === actor.id) throw badRequest('You cannot disable your own account.');
+    await db.query(`UPDATE users SET disabled=TRUE WHERE id=$1`, [id]);
+    await db.query(`DELETE FROM console_sessions WHERE user_id=$1`, [id]);
+    await audit(db, actor, 'platform.user_disabled', { target: id });
+    return c.json({ ok: true });
+  });
+
+  app.post('/users/:id/enable', async (c) => {
+    const actor = admin(c.get('user'));
+    await db.query(`UPDATE users SET disabled=FALSE WHERE id=$1`, [c.req.param('id')]);
+    await audit(db, actor, 'platform.user_enabled', { target: c.req.param('id') });
+    return c.json({ ok: true });
+  });
+
+  /** One-time password link (valid 24 h). Shown to the admin once; no email provider is configured. */
+  app.post('/users/:id/reset-password', async (c) => {
+    const actor = admin(c.get('user'));
+    const id = c.req.param('id');
+    const [u] = await db.query(`SELECT 1 FROM users WHERE id=$1`, [id]);
+    if (!u) throw notFound('User not found.');
+    const reset = await issueReset(db, id, actor.id);
+    await audit(db, actor, 'platform.password_reset_issued', { target: id });
+    return c.json(reset);
+  });
+
+  app.post('/users/:id/role', async (c) => {
+    const actor = admin(c.get('user'));
+    const id = c.req.param('id');
+    if (id === actor.id) throw badRequest('You cannot change your own role.');
+    const body = parse(z.object({ role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR', 'MERCHANT']) }), await readJson(c));
+    await db.query(`UPDATE users SET role=$2 WHERE id=$1`, [id, body.role]);
+    await db.query(`DELETE FROM console_sessions WHERE user_id=$1`, [id]);
+    await audit(db, actor, 'platform.user_role_changed', { target: id, detail: body });
+    return c.json({ ok: true });
+  });
+
+  app.post('/users/:id/memberships/:tid/remove', async (c) => {
+    const actor = admin(c.get('user'));
+    const { id, tid } = c.req.param();
+    const [m] = await db.query<{ role: string }>(`SELECT role FROM tenant_members WHERE tenant_id=$1 AND user_id=$2`, [tid, id]);
+    if (!m) throw notFound('Membership not found.');
+    if (m.role === 'OWNER') {
+      const [{ n }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM tenant_members WHERE tenant_id=$1 AND role='OWNER'`, [tid]);
+      if (Number(n) <= 1) throw badRequest('This is the only owner of the business. Add another owner first.');
+    }
+    await db.query(`DELETE FROM tenant_members WHERE tenant_id=$1 AND user_id=$2`, [tid, id]);
+    await audit(db, actor, 'platform.membership_removed', { tenantId: tid, target: id });
+    return c.json({ ok: true });
+  });
+
+  /* ---------------------------------------------------- NoosID users */
+
+  app.get('/noosid-users', async (c) => {
+    const q = like(c.req.query('q'));
+    const p = page(c.req.query('page'));
+    const args: unknown[] = q ? [q] : [];
+    const w = q ? `WHERE (u.email ILIKE $1 OR u.display_name ILIKE $1)` : '';
+    const [{ total }] = await db.query<{ total: string }>(`SELECT COUNT(*) AS total FROM noosid_users u ${w}`, args);
+    const rows = await db.query(
+      `SELECT u.id, u.email, u.display_name, u.status, u.created_at, u.last_seen_at,
+         (SELECT COUNT(*) FROM noosid_credentials k WHERE k.user_id=u.id AND k.status='ACTIVE') AS passkeys,
+         (SELECT COUNT(*) FROM noosid_links l WHERE l.user_id=u.id AND l.status='ACTIVE') AS links,
+         (SELECT COUNT(*) FROM noosid_approvals a WHERE a.user_id=u.id) AS approvals
+       FROM noosid_users u ${w} ORDER BY u.created_at DESC LIMIT ${PAGE} OFFSET ${(p - 1) * PAGE}`,
+      args,
+    );
+    return c.json({ users: rows, total: Number(total), page: p, pageSize: PAGE });
+  });
+
+  app.get('/noosid-users/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!isUuid(id)) throw notFound('NoosID user not found.');
+    const [user] = await db.query(
+      `SELECT id, email, display_name, status, created_at, last_seen_at FROM noosid_users WHERE id=$1`,
+      [id],
+    );
+    if (!user) throw notFound('NoosID user not found.');
+    const [passkeys, links, approvals] = await Promise.all([
+      db.query(
+        `SELECT id, label, kind, device_type, backed_up, status, created_at, last_used_at FROM noosid_credentials WHERE user_id=$1 ORDER BY created_at`,
+        [id],
+      ),
+      db.query(
+        `SELECT l.id, t.name AS tenant, l.livemode, l.status, l.created_at FROM noosid_links l JOIN tenants t ON t.id=l.tenant_id
+         WHERE l.user_id=$1 ORDER BY l.created_at DESC`,
+        [id],
+      ),
+      db.query(
+        `SELECT a.id, a.status, a.created_at, a.decided_at, t.name AS tenant, s.amount_cents, s.currency, s.order_ref
+         FROM noosid_approvals a JOIN tenants t ON t.id=a.tenant_id JOIN tx_sessions s ON s.id=a.session_id
+         WHERE a.user_id=$1 ORDER BY a.created_at DESC LIMIT 20`,
+        [id],
+      ),
+    ]);
+    return c.json({ user, passkeys, links, approvals });
+  });
+
+  for (const [path, status, action] of [
+    ['lock', 'LOCKED', 'platform.noosid_locked'],
+    ['unlock', 'ACTIVE', 'platform.noosid_unlocked'],
+  ] as const) {
+    app.post(`/noosid-users/:id/${path}`, async (c) => {
+      const actor = admin(c.get('user'));
+      const id = c.req.param('id');
+      await db.query(`UPDATE noosid_users SET status=$2 WHERE id=$1`, [id, status]);
+      if (status === 'LOCKED') {
+        await db.query(`DELETE FROM noosid_sessions WHERE user_id=$1`, [id]);
+        await db.query(`UPDATE noosid_approvals SET status='EXPIRED' WHERE user_id=$1 AND status='PENDING'`, [id]);
+      }
+      await audit(db, actor, action, { target: id });
+      return c.json({ ok: true });
+    });
+  }
+
+  /* ----------------------------------------------------- transactions */
+
+  app.get('/transactions', async (c) => {
+    const p = page(c.req.query('page'));
+    const where: string[] = [];
+    const args: unknown[] = [];
+    const add = (sql: string, v: unknown) => {
+      args.push(v);
+      where.push(sql.replace('?', `$${args.length}`));
+    };
+    const q = c.req.query('q')?.trim();
+    if (q) {
+      if (isUuid(q)) add('s.id = ?', q);
+      else {
+        args.push(like(q), q);
+        where.push(`(s.order_ref ILIKE $${args.length - 1} OR s.customer_ref ILIKE $${args.length - 1} OR s.card_last4 = $${args.length})`);
+      }
+    }
+    if (c.req.query('tenant')) add('s.tenant_id = ?', c.req.query('tenant'));
+    if (c.req.query('verdict')) add('s.verdict = ?', c.req.query('verdict'));
+    if (c.req.query('review')) add('s.review_status = ?', c.req.query('review'));
+    const mode = c.req.query('mode');
+    if (mode === 'live' || mode === 'test') add('s.livemode = ?', mode === 'live');
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const [{ total }] = await db.query<{ total: string }>(`SELECT COUNT(*) AS total FROM tx_sessions s ${w}`, args);
+    const rows = await db.query(
+      `SELECT s.id, s.tenant_id, t.name AS tenant, s.order_ref, s.amount_cents, s.currency, s.customer_ref, s.verdict,
+         s.review_status, s.approval_method, s.livemode, s.card_brand, s.card_last4, s.reasons, s.created_at, s.decided_at
+       FROM tx_sessions s JOIN tenants t ON t.id=s.tenant_id ${w}
+       ORDER BY s.created_at DESC LIMIT ${PAGE} OFFSET ${(p - 1) * PAGE}`,
+      args,
+    );
+    return c.json({ transactions: rows, total: Number(total), page: p, pageSize: PAGE });
+  });
+
+  app.get('/transactions/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!isUuid(id)) throw notFound('Transaction not found.');
+    const [tx] = await db.query(
+      `SELECT s.*, t.name AS tenant, t.slug AS tenant_slug FROM tx_sessions s JOIN tenants t ON t.id=s.tenant_id WHERE s.id=$1`,
+      [id],
+    );
+    if (!tx) throw notFound('Transaction not found.');
+    const t = tx as { tenant_id: string; order_ref: string };
+    const [[features], events, webhooks] = await Promise.all([
+      db.query(`SELECT features, scores FROM tx_features WHERE session_id=$1`, [id]),
+      db.query(
+        `SELECT outcome, checkout_endpoint, signed, card_bin, created_at FROM payment_events
+         WHERE tenant_id=$1 AND order_ref=$2 ORDER BY created_at`,
+        [t.tenant_id, t.order_ref],
+      ),
+      db.query(
+        `SELECT id, event, status, attempts, last_status_code, created_at, delivered_at FROM webhook_deliveries
+         WHERE tenant_id=$2 AND payload->'data'->>'sessionId' = $1 ORDER BY created_at`,
+        [id, t.tenant_id],
+      ),
+    ]);
+    return c.json({ transaction: tx, features: features ?? null, events, webhooks });
+  });
+
+  /* ------------------------------------------------------ connections */
+
+  app.get('/connections', async (c) => {
+    const [keys, sites, failing, totals] = await Promise.all([
+      db.query(
+        `SELECT k.id, k.label, k.prefix, k.livemode, k.created_at, k.last_used_at, k.revoked_at, t.id AS tenant_id, t.name AS tenant
+         FROM api_keys k JOIN tenants t ON t.id=k.tenant_id ORDER BY k.last_used_at DESC NULLS LAST, k.created_at DESC LIMIT 200`,
+      ),
+      db.query(
+        `SELECT s.id, s.name, s.domain, s.platform, s.created_at, t.id AS tenant_id, t.name AS tenant
+         FROM sites s JOIN tenants t ON t.id=s.tenant_id ORDER BY s.created_at DESC LIMIT 200`,
+      ),
+      db.query(
+        `SELECT d.id, d.event, d.status, d.attempts, d.last_status_code, d.last_error, d.created_at, d.livemode,
+           t.id AS tenant_id, t.name AS tenant, t.webhook_url
+         FROM webhook_deliveries d JOIN tenants t ON t.id=d.tenant_id
+         WHERE d.status IN ('FAILED','RETRYING') OR (d.status='PENDING' AND d.attempts > 0)
+         ORDER BY d.created_at DESC LIMIT 100`,
+      ),
+      db.query(
+        `SELECT t.id AS tenant_id, t.name AS tenant, t.webhook_url,
+           COUNT(d.id) FILTER (WHERE d.status='DELIVERED') AS delivered,
+           COUNT(d.id) FILTER (WHERE d.status='FAILED') AS failed,
+           ROUND(AVG(d.duration_ms) FILTER (WHERE d.status='DELIVERED')) AS avg_ms
+         FROM tenants t LEFT JOIN webhook_deliveries d ON d.tenant_id=t.id AND d.created_at > NOW() - interval '24 hours'
+         GROUP BY t.id ORDER BY failed DESC, delivered DESC`,
+      ),
+    ]);
+    return c.json({ keys, sites, failing, webhooks: totals });
+  });
+
+  app.post('/keys/:id/revoke', async (c) => {
+    const actor = admin(c.get('user'));
+    const rows = await db.query<{ tenant_id: string }>(
+      `UPDATE api_keys SET revoked_at=NOW() WHERE id=$1 AND revoked_at IS NULL RETURNING tenant_id`,
+      [c.req.param('id')],
+    );
+    if (!rows.length) throw conflict('Key not found or already revoked.');
+    await audit(db, actor, 'platform.key_revoked', { tenantId: rows[0].tenant_id, target: c.req.param('id') });
+    return c.json({ ok: true });
+  });
+
+  app.post('/webhooks/:id/redeliver', async (c) => {
+    const actor = admin(c.get('user'));
+    const rows = await db.query<{ tenant_id: string }>(
+      `UPDATE webhook_deliveries SET status='PENDING', next_attempt_at=NOW() WHERE id=$1 AND status IN ('FAILED','RETRYING','PENDING') RETURNING tenant_id`,
+      [c.req.param('id')],
+    );
+    if (!rows.length) throw conflict('Delivery not found or already delivered.');
+    await audit(db, actor, 'platform.webhook_redelivered', { tenantId: rows[0].tenant_id, target: c.req.param('id') });
+    return c.json({ ok: true });
+  });
+
+  /* ------------------------------------------------------------ audit */
+
+  app.get('/audit', async (c) => {
+    const p = page(c.req.query('page'));
+    const q = like(c.req.query('q'));
+    const args: unknown[] = q ? [q] : [];
+    const w = q ? `WHERE (e.action ILIKE $1 OR e.actor_label ILIKE $1 OR e.target ILIKE $1)` : '';
+    const rows = await db.query(
+      `SELECT e.id, e.action, e.actor_label, e.target, e.detail, e.created_at, e.tenant_id, t.name AS tenant
+       FROM audit_events e LEFT JOIN tenants t ON t.id=e.tenant_id ${w}
+       ORDER BY e.created_at DESC LIMIT ${PAGE} OFFSET ${(p - 1) * PAGE}`,
+      args,
+    );
+    return c.json({ events: rows, page: p, pageSize: PAGE });
+  });
+
+  return app;
+}
+
+async function issueReset(db: Db, userId: string, createdBy: string) {
+  const token = randomToken(24);
+  await db.query(
+    `INSERT INTO password_resets (token_hash, user_id, created_by, expires_at) VALUES ($1,$2,$3, NOW() + interval '24 hours')`,
+    [sha256Hex(token), userId, createdBy],
+  );
+  return { resetToken: token, resetPath: `/reset-password?token=${encodeURIComponent(token)}`, expiresInHours: 24 };
+}

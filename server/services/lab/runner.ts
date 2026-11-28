@@ -23,7 +23,9 @@ export function setLabTransport(t: Transport) {
   transport = t;
 }
 
-export const SCENARIOS = ['baseline', 'card_testing', 'skimmer', 'cashout', 'auto_order', 'ato'] as const;
+export const SCENARIOS = ['baseline', 'card_testing', 'skimmer', 'cashout', 'auto_order', 'ato', 'try'] as const;
+/** One-click checks for new merchants ("Try it now"). */
+export const TRY_KINDS = ['legit', 'stolen_card', 'takeover', 'bot'] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
 export type Layer = 'pulse' | 'noosid' | 'binding' | 'policy' | 'model' | 'review' | 'shield' | 'issuer' | 'customer' | 'none';
@@ -80,6 +82,8 @@ export function normaliseParams(scenario: Scenario, p: Record<string, unknown>) 
       return { orders: clamp(p.orders, 5, 200, 30), devices: clamp(p.devices, 1, 5, 1), delayMs };
     case 'ato':
       return { victims: clamp(p.victims, 2, 60, 12), delayMs };
+    case 'try':
+      return { kind: (TRY_KINDS as readonly string[]).includes(String(p.kind)) ? String(p.kind) : 'legit', delayMs };
   }
 }
 
@@ -240,7 +244,7 @@ async function checkout(run: Run, buyer: Buyer, card: LabCard, amount: number, k
   run.inc('attempts');
   // Ground truth for NoosAI training: the Lab knows who the attacker is.
   await addLabel(run.db, { id: run.tenant.id, livemode: false }, session.id, 'lab', buyer.attacker ? 'fraud' : 'legit', `lab:${run.short}`);
-  const detail = { orderRef, card: `${card.bin}••${card.last4}`, issuer: card.issuer, amount, kind };
+  const detail = { orderRef, sessionId: session.id, card: `${card.bin}••${card.last4}`, issuer: card.issuer, amount, kind };
 
   if (session.verdict === 'DENY') {
     await run.step(buyer.label, `checkout ${card.bin}••${card.last4}`, 'blocked', 'pulse', { ...detail, reasons: session.reasons });
@@ -529,6 +533,31 @@ async function ato(run: Run, p: { victims: number; delayMs: number }) {
   }
 }
 
+/** A single, explainable checkout of one kind (onboarding "Try it now"). */
+async function tryOne(run: Run, p: { kind: string; delayMs: number }) {
+  if (p.kind === 'legit') return legitOrder(run);
+  if (p.kind === 'takeover') return ato(run, { victims: 1, delayMs: 0 });
+  if (p.kind === 'bot') return cardTesting(run, { attempts: 12, botDevices: 1, legitShare: 0, delayMs: Math.min(p.delayMs, 150) });
+  // stolen_card: a fraudster pays with a card reported stolen, from a fresh device.
+  const [card] = await run.db.query<LabCard>(
+    `SELECT * FROM lab_cards WHERE tenant_id=$1 AND condition='stolen' ORDER BY random() LIMIT 1`,
+    [run.tenant.id],
+  );
+  if (!card) throw new Error('The Lab dataset has no stolen cards; regenerate it.');
+  // 1st try: the bank recognises the stolen card and declines it; NoosGuard
+  // learns from that answer (stolen_card_block playbook). 2nd try, same card
+  // from another device: now NoosGuard stops it before it reaches the bank.
+  for (const [i, label] of ['fraudster with a stolen card', 'same fraudster, another phone'].entries()) {
+    if (run.stopped) break;
+    const bot = botBuyer(label, `guest:lab-thief-${run.short}-${i}`, `lab-thief-${run.short}-${i}`);
+    run.artifacts.attackerDevices.push(bot.deviceRef);
+    const o = await checkout(run, bot, card, amountBetween(run, 4_000_000, 9_000_000), 'stolen_card');
+    if (o.result === 'approved') run.inc('fraudLossVnd');
+    else run.inc('attackStopped');
+    await sleep(p.delayMs);
+  }
+}
+
 /* ------------------------------------------------------------------ API */
 
 export async function startRun(db: Db, tenant: TenantRow, actor: Actor, scenario: Scenario, rawParams: Record<string, unknown>) {
@@ -562,6 +591,7 @@ export async function startRun(db: Db, tenant: TenantRow, actor: Actor, scenario
       else if (scenario === 'cashout') await cashout(run, params as never);
       else if (scenario === 'auto_order') await autoOrder(run, params as never);
       else if (scenario === 'ato') await ato(run, params as never);
+      else if (scenario === 'try') await tryOne(run, params as never);
       await run.flush(flag.stop ? 'STOPPED' : 'DONE');
     } catch (err) {
       await run.flush('FAILED', err instanceof Error ? err.message.slice(0, 500) : String(err));

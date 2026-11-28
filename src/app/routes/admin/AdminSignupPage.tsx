@@ -15,6 +15,7 @@ export default function AdminSignupPage() {
   const s = t.console.signup;
   const { adminTheme } = usePreferences();
   const { user, ready, signup, tenant } = useConsole();
+  const [kind, setKind] = useState<'INDIVIDUAL' | 'BUSINESS'>('INDIVIDUAL');
   const [form, setForm] = useState({ company: '', name: '', email: '', password: '', website: '', industry: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +29,8 @@ export default function AdminSignupPage() {
     setError(null);
     try {
       await signup({
-        company: form.company.trim(),
+        accountType: kind,
+        company: form.company.trim() || undefined,
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
@@ -61,16 +63,36 @@ export default function AdminSignupPage() {
           </ul>
         </div>
         <form onSubmit={submit} className="cf-admin-panel grid gap-3.5 rounded-2xl p-6 sm:grid-cols-2" noValidate>
-          <div className="sm:col-span-2">
-            <Field label={s.company} required value={form.company} onChange={set('company')} autoComplete="organization" />
-          </div>
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-1.5 text-xs font-medium text-[var(--ng-admin-text-secondary)]">{s.kindLabel}</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(['INDIVIDUAL', 'BUSINESS'] as const).map((k) => (
+                <label
+                  key={k}
+                  className={`cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+                    kind === k ? 'border-[var(--ng-accent)] bg-[var(--ng-accent)]/10' : 'border-[var(--ng-admin-border)] hover:bg-[var(--ng-admin-hover)]'
+                  }`}
+                >
+                  <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
+                  <span className="block text-sm font-semibold">{s.kinds[k].title}</span>
+                  <span className="mt-0.5 block text-[11px] text-[var(--ng-admin-text-muted)]">{s.kinds[k].hint}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {kind === 'BUSINESS' && (
+            <div className="sm:col-span-2">
+              <Field label={s.company} required value={form.company} onChange={set('company')} autoComplete="organization" />
+            </div>
+          )}
           <Field label={s.name} required value={form.name} onChange={set('name')} autoComplete="name" />
           <Field label={s.email} type="email" required value={form.email} onChange={set('email')} autoComplete="email" />
           <div className="sm:col-span-2">
-            <Field label={s.password} type="password" required minLength={12} value={form.password} onChange={set('password')} autoComplete="new-password" />
+            <Field label={s.password} type="password" required minLength={10} value={form.password} onChange={set('password')} autoComplete="new-password" />
           </div>
-          <Field label={s.website} value={form.website} onChange={set('website')} placeholder="shop.example.vn" />
-          <Field label={s.industry} value={form.industry} onChange={set('industry')} />
+          <div className="sm:col-span-2">
+            <Field label={s.website} value={form.website} onChange={set('website')} placeholder="shop.example.vn" />
+          </div>
           <div className="sm:col-span-2">
             <ErrorNote error={error} />
             <Btn
@@ -78,7 +100,7 @@ export default function AdminSignupPage() {
               variant="primary"
               busy={busy}
               className="mt-1 w-full"
-              disabled={form.company.trim().length < 2 || form.name.trim().length < 2 || !form.email.includes('@') || form.password.length < 12}
+              disabled={(kind === 'BUSINESS' && form.company.trim().length < 2) || form.name.trim().length < 2 || !form.email.includes('@') || form.password.length < 10}
             >
               <RocketLaunch size={15} aria-hidden="true" />
               {busy ? s.submitting : s.submit}
