@@ -22,15 +22,22 @@ interface Overview {
 function Trend({ rows, summary, empty }: { rows: Overview['trend']; summary: string; empty: string }) {
   if (rows.length === 0) return <p className="text-xs text-[var(--ng-admin-text-muted)]">{empty}</p>;
   const max = Math.max(1, ...rows.map((r) => Number(r.allow) + Number(r.hold) + Number(r.deny)));
+  // A fixed 60 one-minute slots ending now, so sparse data keeps its place in time.
+  const byMinute = new Map(rows.map((r) => [Math.floor(new Date(r.minute).getTime() / 60_000), r]));
+  const nowMin = Math.floor(Date.now() / 60_000);
+  const slots = Array.from({ length: 60 }, (_, i) => {
+    const m = nowMin - 59 + i;
+    return byMinute.get(m) ?? { minute: new Date(m * 60_000).toISOString(), allow: '0', hold: '0', deny: '0' };
+  });
   return (
     <figure>
-      <div className="flex h-28 items-end gap-[3px]" aria-hidden="true">
-        {rows.map((r) => {
+      <div className="flex h-28 items-end gap-[2px]" aria-hidden="true">
+        {slots.map((r) => {
           const a = Number(r.allow);
           const h = Number(r.hold);
           const d = Number(r.deny);
           return (
-            <div key={r.minute} className="flex min-w-[6px] flex-1 flex-col-reverse" title={`${new Date(r.minute).toLocaleTimeString()} · ${a}/${h}/${d}`}>
+            <div key={r.minute} className="flex h-full min-w-0 flex-1 flex-col-reverse" title={`${new Date(r.minute).toLocaleTimeString()} · ${a}/${h}/${d}`}>
               <span className="bg-emerald-500/80" style={{ height: `${(a / max) * 100}%` }} />
               <span className="bg-amber-500/85" style={{ height: `${(h / max) * 100}%` }} />
               <span className="bg-rose-500/85" style={{ height: `${(d / max) * 100}%` }} />

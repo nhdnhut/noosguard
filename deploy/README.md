@@ -47,7 +47,7 @@ Server layout after a deploy (default `REMOTE_DIR=noosguard-stack`):
 From your machine, with both repositories checked out side by side (`../amazoo`):
 
 ```bash
-NG_DOMAIN=guard.example.com SHOP_DOMAIN=shop.example.com ACME_EMAIL=you@example.com \
+NG_DOMAIN=guard.example.com SHOP_DOMAIN=shop.example.com \
   deploy/remote-deploy.sh user@server --demo-data
 ```
 
@@ -64,6 +64,24 @@ curl -sI https://guard.example.com | grep -i strict-transport-security
 
 Then sign in to `/admin` and open the dashboard. Live events (`/api/stream`, SSE) must arrive within a
 second of a Lab step. If they arrive in bursts, something is buffering the stream.
+
+### 1b. Same stack on one local machine (no domain, behind NAT)
+
+Let's Encrypt cannot reach a laptop or office machine, so the local overlay serves
+`https://guard.localhost` and `https://shop.localhost` with certificates from Caddy's own local CA:
+
+```bash
+cd deploy
+NG_DOMAIN=guard.localhost SHOP_DOMAIN=shop.localhost NG_DEMO_MODE=true ./bootstrap.sh --local --demo-data
+# trust the local CA once (browsers on this machine):
+docker compose -f docker-compose.prod.yml -f docker-compose.local.yml --env-file .env \
+  cp caddy:/data/caddy/pki/authorities/local/root.crt ./local-root.crt
+certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n "NoosGuard local CA" -i local-root.crt   # Chrome/Chromium
+sudo cp local-root.crt /usr/local/share/ca-certificates/noosguard-local.crt && sudo update-ca-certificates
+```
+
+Every later `docker compose` command needs both `-f` files. Passkeys work on this machine only
+(`guard.localhost` is the WebAuthn RP ID); phones need the VPS deployment with a real domain.
 
 ## 2. Update
 

@@ -4,3 +4,4 @@ backups/
 certs/
 RELEASE
 *.partial
+local-root.crt
