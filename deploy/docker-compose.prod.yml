@@ -116,7 +116,8 @@ services:
       E2E_ID: https://${NG_HOST_ID:-${NG_DOMAIN}}
       E2E_SHOP: https://${SHOP_DOMAIN}
       E2E_MERCHANT_PASSWORD: ${NG_SEED_PASSWORD}
-      E2E_STAFF_PASSWORD: ${NG_SEED_ADMIN_PASSWORD}
+      E2E_STAFF_EMAIL: ${NG_STAFF_EMAIL:-admin@noosguard.local}
+      E2E_STAFF_PASSWORD: ${NG_STAFF_PASSWORD:-${NG_SEED_ADMIN_PASSWORD}}
       NG_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/noosguard
       AMAZOO_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/amazoo
     volumes:
