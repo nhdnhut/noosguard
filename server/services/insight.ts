@@ -1,6 +1,6 @@
 import type { Queryable } from '../db';
-import { featureVector, TXN_FEATURES } from './ml/features';
-import { contributions, predict, type SoftmaxModel } from './ml/trainer';
+import { TXN_FEATURES } from './ml/features';
+import { explainModel, riskOf, type ModelParams } from './ml/models';
 
 /* One payment decision, explained: what each layer saw and did, what the
    model weighed (recomputed from the exact model version that scored it),
@@ -137,17 +137,17 @@ export async function sessionDetail(
   let model: SessionDetail['model'] = null;
   if (fx?.scores?.champion) {
     const c = fx.scores.champion;
-    const [m] = await q.query<{ params: SoftmaxModel }>(`SELECT params FROM ai_models WHERE id=$1`, [c.modelId]);
+    const [m] = await q.query<{ params: ModelParams }>(`SELECT params FROM ai_models WHERE id=$1`, [c.modelId]);
     const [pb] = await q.query<{ params: { threshold?: number } }>(
       `SELECT params FROM ai_playbooks WHERE tenant_id=$1 AND livemode=$2 AND key='hold_high_risk'`,
       [tenant, live],
     );
-    const x = featureVector(fx.features as never);
-    const contrib = m ? contributions(m.params, x, 1).map((r) => ({ ...r, contribution: Math.round(r.contribution * 1000) / 1000 })) : [];
+    const feats = fx.features as Record<string, number>;
+    const contrib = m ? explainModel(m.params, feats).map((r) => ({ ...r, contribution: Math.round(r.contribution * 1000) / 1000 })) : [];
     model = {
       modelId: c.modelId,
       version: c.version,
-      p: m ? predict(m.params, x)[1] : c.p,
+      p: m ? riskOf(m.params, feats) : c.p,
       threshold: pb?.params?.threshold ?? 0.8,
       contributions: contrib,
       shadow: Object.entries(fx.scores.shadow ?? {}).map(([modelId, v]) => ({ modelId, version: v.version, p: v.p })),

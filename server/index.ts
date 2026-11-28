@@ -9,6 +9,7 @@ import { recoverInterruptedRuns } from './services/lab/runner';
 import { autoTrain } from './services/ml/autotrain';
 import { monitorTargets, runChecks } from './services/monitor';
 import { autoDecideHeld } from './services/autodecide';
+import { detectAnomalies } from './services/anomaly';
 import { expireStaleRuns, queueRun } from './routes/testruns';
 import { purgeExpired } from './services/retention';
 import { track } from './lib/heartbeat';
@@ -34,6 +35,8 @@ if (role !== 'web') {
   timers.push(setTimeout(purge, 60_000));
   const learn = track('noosai-autotrain', 3_600_000, () => autoTrain(db));
   timers.push(setInterval(learn, 3_600_000));
+  const anomalies = track('anomaly-watch', 900_000, () => detectAnomalies(db));
+  timers.push(setInterval(anomalies, 900_000));
   const auto = track('auto-decide', 300_000, () => autoDecideHeld(db));
   timers.push(setInterval(auto, 300_000));
   if (monitorTargets().length) {

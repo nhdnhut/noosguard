@@ -7,6 +7,7 @@ import { badRequest, conflict, forbidden, notFound, parse, readJson } from '../l
 import fs from 'node:fs';
 import { audit } from '../services/audit';
 import { statusReport } from '../services/monitor';
+import { mapData, mapSessions } from '../services/map';
 import { issueReset } from '../services/passwords';
 import { artifactFile, queueRun, runnerConfigured } from './testruns';
 import { sessionDetail } from '../services/insight';
@@ -488,6 +489,26 @@ export function platformRoutes(db: Db) {
     if (!rows.length) throw conflict('Delivery not found or already delivered.');
     await audit(db, actor, 'platform.webhook_redelivered', { tenantId: rows[0].tenant_id, target: c.req.param('id') });
     return c.json({ ok: true });
+  });
+
+  /* -------------------------------------------------------------- map */
+
+  const opsMapScope = (c: { req: { query: (k: string) => string | undefined } }) => {
+    const tenant = c.req.query('tenant');
+    const mode = c.req.query('mode');
+    const verdict = c.req.query('verdict') ?? '';
+    return {
+      tenantId: tenant && /^[0-9a-f-]{36}$/i.test(tenant) ? tenant : null,
+      livemode: mode === 'live' ? true : mode === 'test' ? false : null,
+      range: c.req.query('range') ?? '7d',
+      verdict: ['ALLOW', 'HOLD', 'DENY', 'REVIEW'].includes(verdict) ? verdict : null,
+    };
+  };
+  app.get('/map', async (c) => c.json(await mapData(db, opsMapScope(c))));
+  app.get('/map/sessions', async (c) => {
+    const country = c.req.query('country') ?? '';
+    if (!/^[A-Za-z]{2}$/.test(country)) return c.json({ sessions: [] });
+    return c.json({ sessions: await mapSessions(db, opsMapScope(c), country, c.req.query('city') || null) });
   });
 
   /* ----------------------------------------------- tests and status */

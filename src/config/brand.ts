@@ -37,6 +37,7 @@ export const ROUTES = {
   adminSignup: '/admin/signup',
   adminForgot: '/admin/forgot-password',
   adminIntegrate: '/admin/integrate',
+  adminMap: '/admin/map',
   adminOnboarding: '/admin/onboarding',
   adminAnalytics: '/admin/analytics',
   adminEvents: '/admin/events',
@@ -59,6 +60,7 @@ export const ROUTES = {
   opsAudit: '/ops/audit',
   opsSystem: '/ops/system',
   opsTests: '/ops/tests',
+  opsMap: '/ops/map',
   opsStatus: '/ops/status',
   status: '/status',
 } as const;

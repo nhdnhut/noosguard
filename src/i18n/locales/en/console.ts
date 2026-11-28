@@ -96,6 +96,21 @@ export const consoleEn = {
     APPROVER: 'Approver (checker)',
     VIEWER: 'Viewer',
   },
+  map: {
+    title: 'Transaction map',
+    subtitle: 'Where shoppers paid from (seen at the Cloudflare edge), where their cards were issued, and what NoosGuard decided.',
+    nav: 'Transaction map',
+    range: 'Range', d7: '7 days', d30: '30 days', verdict: 'Decision', all: 'All', allow: 'Allowed', review: 'Reviewed', deny: 'Denied',
+    view: 'View', mapView: 'Map', tableView: 'Table',
+    sessions: 'Sessions', located: 'With location', mismatch: 'Shopper ≠ card country',
+    noGeo: 'No located sessions yet. Location comes from noosguard.js on your checkout page (devices seen in the last 6 hours).',
+    aria: 'World map of {n} located sessions',
+    tip: '{n} sessions · {a} allowed · {h} held · {d} denied',
+    hint: 'Hover a country or a circle for numbers; click to list its sessions.',
+    arcLegend: 'Shopper → card country (different)',
+    country: 'Country', denyRate: 'Deny rate', empty: 'No sessions here in this range.',
+    top: 'Top countries', denied: '{n} denied', noDeny: 'no denials', cardFrom: 'card from {c}',
+  },
   prefs: {
     tabs: { general: 'General', protection: 'Protection', lists: 'Allow & block', notifications: 'Notifications', connectors: 'Payment providers' },
     modeNote: 'Settings on this tab apply to {mode} mode only.',
@@ -661,6 +676,19 @@ export const consoleEn = {
     reason: 'Reason',
   },
   ml: {
+    drift: {
+      title: 'Drift since training',
+      subtitle: 'Population Stability Index per feature: last {days} days ({n} sessions) against this model\'s training data.',
+      legend: 'Below 0.10 stable · 0.10–0.25 shifting · above 0.25 the model sees traffic unlike what it learned from: consider retraining.',
+      alert: 'Large shift in: {list}. Retrain before trusting this model\'s scores.',
+      unavailable: 'Drift reference not stored for this model (trained before drift tracking). Train a new model to track it.',
+    },
+    anomalies: {
+      title: 'Unusual activity',
+      subtitle: 'Checked every 15 minutes against your own hourly average of the past 7 days. Sent to your notification channels once.',
+      none: 'Nothing unusual in the last 7 days.',
+      kinds: { deny_spike: 'Denials spike', volume_spike: 'Traffic spike', new_country: 'New country' },
+    },
     trend: {
       title: 'Model quality over time',
       auc: 'AUC (validation)',
@@ -679,6 +707,7 @@ export const consoleEn = {
       need: 'Training needs {examples} labelled sessions with at least {perClass} of each class.',
       howTo: 'Labels arrive automatically: released/rejected reviews, customers tapping “This wasn’t me”, issuer lost/stolen answers, and Lab runs. Analysts can label any session from Customers.',
       train: 'Train new model',
+      trainGbdt: 'Train boosted-tree challenger',
       training: 'Training…',
     },
     champion: {
@@ -704,6 +733,9 @@ export const consoleEn = {
       details: 'Details',
     },
     detail: {
+      algorithm: 'Algorithm',
+      logistic: 'logistic regression (calibrated)',
+      gbdt: 'gradient-boosted trees (depth 2)',
       validation: 'Validation (newest {n} sessions, {pos} fraud)',
       vsChampion: 'Current champion on the same sessions',
       auc: 'AUC',
@@ -745,6 +777,12 @@ export const consoleEn = {
       noosidLinked: 'NoosID linked',
       pulseChallenge: 'NoosPulse challenge',
       deviceSeenForCustomer: 'Device known for customer',
+      geoKnown: 'Shopper location known',
+      geoCardMismatch: 'Shopper country ≠ card country',
+      travelKmh: 'Travel speed since last payment',
+      nightHour: 'Night-time (shopper local)',
+      amountZ: 'Amount vs customer history',
+      deviceDeclineRate: 'Device decline rate',
     },
     playbooks: {
       title: 'Automation playbooks',

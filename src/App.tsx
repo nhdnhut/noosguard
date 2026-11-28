@@ -27,6 +27,8 @@ const NotFoundPage = lazy(() => import('./app/routes/public/NotFoundPage'));
 const AdminDashboardPage = lazy(() => import('./app/routes/admin/AdminDashboardPage'));
 const AdminIntegrationsPage = lazy(() => import('./app/routes/admin/AdminIntegrationsPage'));
 const AdminIntegratePage = lazy(() => import('./app/routes/admin/AdminIntegratePage'));
+const AdminMapPage = lazy(() => import('./app/routes/admin/AdminMapPage'));
+const OpsMapPage = lazy(() => import('./app/routes/ops/OpsMapPage').then((m) => ({ default: m.OpsMapPage })));
 const AdminSecurityPage = lazy(() => import('./app/routes/admin/AdminSecurityPage'));
 const AdminAiPage = lazy(() => import('./app/routes/admin/AdminAiPage'));
 const AdminSettingsPage = lazy(() => import('./app/routes/admin/AdminSettingsPage'));
@@ -244,6 +246,7 @@ export function AppRoutes() {
             <Route index element={<AdminLayout><AdminDashboardPage /></AdminLayout>} />
             <Route path="integrations" element={<AdminLayout><AdminIntegrationsPage /></AdminLayout>} />
             <Route path="integrate" element={<AdminLayout><AdminIntegratePage /></AdminLayout>} />
+            <Route path="map" element={<AdminLayout><AdminMapPage /></AdminLayout>} />
             <Route path="security" element={<AdminLayout><AdminSecurityPage /></AdminLayout>} />
             <Route path="ai" element={<AdminLayout><AdminAiPage /></AdminLayout>} />
             <Route path="sessions/:id" element={<AdminLayout><AdminSessionPage /></AdminLayout>} />
@@ -266,6 +269,7 @@ export function AppRoutes() {
             <Route path="audit" element={<OpsLayout><OpsAuditPage /></OpsLayout>} />
             <Route path="system" element={<OpsLayout><AdminSystemPage /></OpsLayout>} />
             <Route path="tests" element={<OpsLayout><OpsTestsPage /></OpsLayout>} />
+            <Route path="map" element={<OpsLayout><OpsMapPage /></OpsLayout>} />
             <Route path="tests/:id" element={<OpsLayout><OpsTestRunPage /></OpsLayout>} />
             <Route path="status" element={<OpsLayout><OpsStatusPage /></OpsLayout>} />
           </Route>

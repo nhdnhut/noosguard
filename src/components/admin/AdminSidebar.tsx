@@ -9,6 +9,7 @@ import {
   Flask,
   IdentificationCard,
   type Icon as PhosphorIcon,
+  GlobeHemisphereEast,
   Plug,
   PlugsConnected,
   Plus,
@@ -61,6 +62,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
         { to: ROUTES.admin, label: n.overview, icon: SquaresFour, end: true },
         { to: ROUTES.adminAnalytics, label: n.analytics, icon: ChartLineUp },
         { to: ROUTES.adminEvents, label: n.events, icon: Pulse },
+        { to: ROUTES.adminMap, label: t.console.map.nav, icon: GlobeHemisphereEast },
       ],
     },
     {

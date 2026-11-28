@@ -123,6 +123,7 @@ export const platformEn = {
     anyVerdict: 'Any decision',
     anyReview: 'Any review state',
     anyMode: 'Test and Live',
+    anyAccount: 'All businesses',
     reasons: 'Reasons',
     features: 'Model features',
     scores: 'Model scores',

@@ -125,6 +125,7 @@ export const platformVi: PlatformMessages = {
     anyVerdict: 'Mọi quyết định',
     anyReview: 'Mọi trạng thái rà soát',
     anyMode: 'Test và Live',
+    anyAccount: 'Mọi doanh nghiệp',
     reasons: 'Lý do',
     features: 'Đặc trưng của mô hình',
     scores: 'Điểm của mô hình',

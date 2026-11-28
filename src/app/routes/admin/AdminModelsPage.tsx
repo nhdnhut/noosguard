@@ -37,10 +37,10 @@ interface ModelRow {
   metrics: {
     validation: Metrics;
     champion: (Metrics & { version: string }) | null;
-    calibration: { temperature: number; nllBefore: number | null; nllAfter: number | null };
+    calibration: { temperature: number; nllBefore: number | null; nllAfter: number | null } | null;
     weights: Array<{ feature: string; weight: number }>;
   };
-  training: { examples: number; fraud: number; legit: number; sources?: Record<string, number>; split: { train: number; validation: number } };
+  training: { examples: number; fraud: number; legit: number; sources?: Record<string, number>; split: { train: number; validation: number }; algorithm?: string };
   trained_by: string;
   trained_at: string;
   promotion_requested: boolean;
@@ -174,6 +174,81 @@ function Weights({ weights }: { weights: Array<{ feature: string; weight: number
   );
 }
 
+interface DriftReport {
+  version: string;
+  available: boolean;
+  sessions?: number;
+  days?: number;
+  features: Array<{ feature: string; psi: number; level: 'stable' | 'moderate' | 'high' }>;
+}
+
+/** Feature drift (PSI) between the model's training data and the last 7 days of traffic. */
+function Drift({ model }: { model: ModelRow }) {
+  const { t } = useI18n();
+  const d = t.console.ml.drift;
+  const tp = useTenantPath();
+  const r = usePoll<DriftReport>(tp(`/ml/models/${model.id}/drift`), 60_000);
+  if (!r.data) return null;
+  if (!r.data.available) return <p className="mt-6 text-xs text-[var(--ng-admin-text-muted)]">{d.unavailable}</p>;
+  const max = Math.max(0.3, ...r.data.features.map((f) => f.psi));
+  const high = r.data.features.filter((f) => f.level === 'high');
+  const color = { stable: 'var(--ng-admin-text-muted)', moderate: 'var(--ng-review)', high: 'var(--ng-deny)' } as const;
+  return (
+    <div className="mt-6">
+      <p className="mb-1 text-sm font-semibold text-[var(--ng-admin-text)]">{d.title}</p>
+      <p className="mb-3 text-[11px] text-[var(--ng-admin-text-muted)]">{fill(d.subtitle, { n: r.data.sessions ?? 0, days: r.data.days ?? 7 })}</p>
+      {high.length > 0 && <Callout tone="warn" className="mb-3">{fill(d.alert, { list: high.map((f) => (t.console.ml.features as Record<string, string>)[f.feature] ?? f.feature).join(', ') })}</Callout>}
+      <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+        {r.data.features.map((f) => (
+          <li key={f.feature} className="grid grid-cols-[minmax(0,1fr)_90px_44px] items-center gap-2 text-xs">
+            <span className="truncate">{(t.console.ml.features as Record<string, string>)[f.feature] ?? f.feature}</span>
+            <span className="block h-1.5 bg-[var(--ng-admin-elevated)]" aria-hidden="true">
+              <span className="block h-full" style={{ width: `${Math.min(100, (f.psi / max) * 100)}%`, background: color[f.level] }} />
+            </span>
+            <span className="text-right font-mono-tabular" style={{ color: color[f.level] }}>{f.psi.toFixed(2)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[11px] text-[var(--ng-admin-text-muted)]">{d.legend}</p>
+    </div>
+  );
+}
+
+interface AnomalyRow {
+  id: string;
+  kind: string;
+  detail: { text?: string };
+  created_at: string;
+}
+
+function Anomalies() {
+  const { t, locale } = useI18n();
+  const a = t.console.ml.anomalies;
+  const tp = useTenantPath();
+  const r = usePoll<{ alerts: AnomalyRow[] }>(tp('/anomalies'), 60_000);
+  const recent = (r.data?.alerts ?? []).filter((x) => Date.now() - new Date(x.created_at).getTime() < 7 * 86_400_000);
+  return (
+    <Panel title={a.title}>
+      <p className="mb-3 text-xs text-[var(--ng-admin-text-muted)]">{a.subtitle}</p>
+      {recent.length === 0 ? (
+        <p className="text-xs text-[var(--ng-admin-text-muted)]">{a.none}</p>
+      ) : (
+        <ul className="-my-2 divide-y divide-[var(--ng-admin-border)]">
+          {recent.map((x) => (
+            <li key={x.id} className="flex flex-wrap items-start justify-between gap-2 py-2 text-xs">
+              <span>
+                <Pill tone={x.kind === 'deny_spike' ? 'bad' : 'warn'}>{(a.kinds as Record<string, string>)[x.kind] ?? x.kind}</Pill>
+                <span className="ml-2 text-[var(--ng-admin-text-secondary)]">{x.detail.text}</span>
+              </span>
+              <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">{fmtTime(x.created_at, locale)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
 function ModelDetail({ model }: { model: ModelRow }) {
   const { t } = useI18n();
   const d = t.console.ml.detail;
@@ -197,7 +272,8 @@ function ModelDetail({ model }: { model: ModelRow }) {
         <Stat label={d.ece} value={pct(v.ece)} tone={v.ece < 0.08 ? 'ok' : 'warn'} />
       </div>
       <p className="mt-2 font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">
-        {fill(d.temperature, { t: cal.temperature, before: num(cal.nllBefore), after: num(cal.nllAfter) })}
+        {d.algorithm}: {model.training.algorithm?.startsWith('gbdt') ? d.gbdt : d.logistic}
+        {cal && ` · ${fill(d.temperature, { t: cal.temperature, before: num(cal.nllBefore), after: num(cal.nllAfter) })}`}
       </p>
       {c && (
         <p className="mt-1 text-[11px] text-[var(--ng-admin-text-secondary)]">
@@ -209,6 +285,7 @@ function ModelDetail({ model }: { model: ModelRow }) {
         <Reliability m={v} />
         <Weights weights={model.metrics.weights} />
       </div>
+      <Drift model={model} />
       {(model.status === 'SHADOW' || model.status === 'CHAMPION') && (
         <div className="mt-6">
           <p className="mb-2 text-sm font-semibold text-[var(--ng-admin-text)]">{d.shadow}</p>
@@ -357,15 +434,21 @@ export default function AdminModelsPage() {
     <div className="space-y-6">
       <PageHeader title={ml.title} subtitle={ml.subtitle} />
       <ErrorNote error={act.error} />
+      <Anomalies />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Panel
           title={ml.labels.title}
           aside={
             data.can.propose && (
-              <Btn variant="primary" busy={act.busy === 'train'} disabled={!enough} onClick={() => doAct('train', '/ml/train')}>
-                <Brain size={14} aria-hidden="true" />
-                {act.busy === 'train' ? ml.labels.training : ml.labels.train}
-              </Btn>
+              <span className="flex flex-wrap gap-2">
+                <Btn variant="primary" busy={act.busy === 'train'} disabled={!enough || act.busy !== null} onClick={() => doAct('train', '/ml/train')}>
+                  <Brain size={14} aria-hidden="true" />
+                  {act.busy === 'train' ? ml.labels.training : ml.labels.train}
+                </Btn>
+                <Btn busy={act.busy === 'train-gbdt'} disabled={!enough || act.busy !== null} onClick={() => doAct('train-gbdt', '/ml/train', { algorithm: 'gbdt' })}>
+                  {act.busy === 'train-gbdt' ? ml.labels.training : ml.labels.trainGbdt}
+                </Btn>
+              </span>
             )
           }
         >

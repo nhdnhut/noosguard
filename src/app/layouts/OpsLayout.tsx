@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, useLocation } from 'react-router-dom';
 import {
   Buildings,
   Fingerprint,
+  GlobeHemisphereEast,
   Heartbeat,
   Pulse,
   TestTube,
@@ -80,6 +81,7 @@ export function OpsLayout({ children }: { children: ReactNode }) {
       label: p.nav.platform,
       items: [
         { to: ROUTES.opsAudit, label: p.nav.audit, icon: Scroll },
+        { to: ROUTES.opsMap, label: t.console.map.nav, icon: GlobeHemisphereEast },
         { to: ROUTES.opsStatus, label: p.nav.status, icon: Pulse },
         { to: ROUTES.opsTests, label: p.nav.tests, icon: TestTube },
         { to: ROUTES.opsSystem, label: p.nav.system, icon: Heartbeat },

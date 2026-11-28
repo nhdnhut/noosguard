@@ -5,6 +5,7 @@ import { type ConsoleUser, tenantContext } from '../lib/access';
 import { recentEvents, subscribe } from '../lib/bus';
 import { notFound } from '../lib/http';
 import { publicSession } from '../services/trust';
+import { mapData, mapSessions } from '../services/map';
 
 /* Read-side of the dashboard: overview, analytics, the unified security-event
    feed, live stream, connection health and entity registries. Every query is
@@ -30,6 +31,34 @@ function freshness(last: string | Date | null | undefined) {
 export function insightsRoutes(db: Db) {
   const app = new Hono<Vars>();
   const ctx = (c: Parameters<typeof tenantContext>[1]) => tenantContext(db, c, c.get('user'));
+
+  /* ----------------------------------------------------------------- map */
+
+  const mapScope = (c: Parameters<typeof tenantContext>[1], t: { tenant: { id: string }; livemode: boolean }) => ({
+    tenantId: t.tenant.id,
+    livemode: t.livemode,
+    range: c.req.query('range') ?? '7d',
+    verdict: ['ALLOW', 'HOLD', 'DENY', 'REVIEW'].includes(c.req.query('verdict') ?? '') ? (c.req.query('verdict') as string) : null,
+  });
+  app.get('/anomalies', async (c) => {
+    const t = await ctx(c);
+    const rows = await db.query(
+      `SELECT id, kind, detail, created_at FROM anomaly_alerts WHERE tenant_id=$1 AND livemode=$2 ORDER BY created_at DESC LIMIT 50`,
+      [t.tenant.id, t.livemode],
+    );
+    return c.json({ alerts: rows });
+  });
+
+  app.get('/map', async (c) => {
+    const t = await ctx(c);
+    return c.json(await mapData(db, mapScope(c, t)));
+  });
+  app.get('/map/sessions', async (c) => {
+    const t = await ctx(c);
+    const country = c.req.query('country') ?? '';
+    if (!/^[A-Za-z]{2}$/.test(country)) return c.json({ sessions: [] });
+    return c.json({ sessions: await mapSessions(db, mapScope(c, t), country, c.req.query('city') || null) });
+  });
 
   /* ------------------------------------------------------------ overview */
 

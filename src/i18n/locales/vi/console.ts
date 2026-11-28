@@ -98,6 +98,21 @@ export const consoleVi: ConsoleMessages = {
     APPROVER: 'Người duyệt',
     VIEWER: 'Chỉ xem',
   },
+  map: {
+    title: 'Bản đồ giao dịch',
+    subtitle: 'Khách thanh toán từ đâu (theo Cloudflare edge), thẻ phát hành ở đâu, và NoosGuard đã quyết định gì.',
+    nav: 'Bản đồ giao dịch',
+    range: 'Khoảng thời gian', d7: '7 ngày', d30: '30 ngày', verdict: 'Quyết định', all: 'Tất cả', allow: 'Cho qua', review: 'Đã xét duyệt', deny: 'Từ chối',
+    view: 'Chế độ xem', mapView: 'Bản đồ', tableView: 'Bảng',
+    sessions: 'Phiên', located: 'Có vị trí', mismatch: 'Quốc gia khách ≠ quốc gia thẻ',
+    noGeo: 'Chưa có phiên nào có vị trí. Vị trí đến từ noosguard.js trên trang thanh toán (thiết bị thấy trong 6 giờ gần nhất).',
+    aria: 'Bản đồ thế giới với {n} phiên có vị trí',
+    tip: '{n} phiên · {a} cho qua · {h} tạm giữ · {d} từ chối',
+    hint: 'Rê chuột lên quốc gia hoặc vòng tròn để xem số liệu; bấm để xem danh sách phiên.',
+    arcLegend: 'Vị trí khách → quốc gia thẻ (khác nhau)',
+    country: 'Quốc gia', denyRate: 'Tỷ lệ từ chối', empty: 'Không có phiên nào ở đây trong khoảng này.',
+    top: 'Quốc gia nhiều giao dịch nhất', denied: '{n} từ chối', noDeny: 'không từ chối', cardFrom: 'thẻ từ {c}',
+  },
   prefs: {
     tabs: { general: 'Chung', protection: 'Mức bảo vệ', lists: 'Cho phép & chặn', notifications: 'Thông báo', connectors: 'Cổng thanh toán' },
     modeNote: 'Cài đặt ở tab này chỉ áp dụng cho chế độ {mode}.',
@@ -663,6 +678,19 @@ export const consoleVi: ConsoleMessages = {
     reason: 'Lý do',
   },
   ml: {
+    drift: {
+      title: 'Độ lệch dữ liệu kể từ khi huấn luyện',
+      subtitle: 'Chỉ số PSI theo từng đặc trưng: {days} ngày gần nhất ({n} phiên) so với dữ liệu huấn luyện của mô hình này.',
+      legend: 'Dưới 0,10 ổn định · 0,10–0,25 đang thay đổi · trên 0,25 mô hình đang gặp lưu lượng khác hẳn lúc học: nên huấn luyện lại.',
+      alert: 'Lệch mạnh ở: {list}. Hãy huấn luyện lại trước khi tin điểm của mô hình này.',
+      unavailable: 'Mô hình này chưa lưu dữ liệu tham chiếu (huấn luyện trước khi có theo dõi độ lệch). Huấn luyện mô hình mới để theo dõi.',
+    },
+    anomalies: {
+      title: 'Hoạt động bất thường',
+      subtitle: 'Kiểm tra mỗi 15 phút so với mức trung bình theo giờ của chính bạn trong 7 ngày qua. Gửi tới kênh thông báo một lần.',
+      none: 'Không có gì bất thường trong 7 ngày qua.',
+      kinds: { deny_spike: 'Từ chối tăng đột biến', volume_spike: 'Lưu lượng tăng đột biến', new_country: 'Quốc gia mới' },
+    },
     trend: {
       title: 'Chất lượng mô hình theo thời gian',
       auc: 'AUC (tập kiểm định)',
@@ -681,6 +709,7 @@ export const consoleVi: ConsoleMessages = {
       need: 'Cần {examples} phiên có nhãn, mỗi lớp ít nhất {perClass}.',
       howTo: 'Nhãn tự động đến từ: rà soát cho qua/từ chối, khách bấm “Không phải tôi”, ngân hàng báo mất/cắp, và các lượt chạy Lab. Analyst có thể gán nhãn bất kỳ phiên nào trong mục Khách hàng.',
       train: 'Huấn luyện mô hình mới',
+      trainGbdt: 'Huấn luyện mô hình cây (challenger)',
       training: 'Đang huấn luyện…',
     },
     champion: {
@@ -706,6 +735,9 @@ export const consoleVi: ConsoleMessages = {
       details: 'Chi tiết',
     },
     detail: {
+      algorithm: 'Thuật toán',
+      logistic: 'hồi quy logistic (đã hiệu chỉnh)',
+      gbdt: 'cây tăng cường gradient (độ sâu 2)',
       validation: 'Kiểm định ({n} phiên mới nhất, {pos} gian lận)',
       vsChampion: 'Mô hình đang vận hành trên cùng các phiên',
       auc: 'AUC',
@@ -747,6 +779,12 @@ export const consoleVi: ConsoleMessages = {
       noosidLinked: 'Đã liên kết NoosID',
       pulseChallenge: 'NoosPulse thử thách',
       deviceSeenForCustomer: 'Thiết bị quen của khách',
+      geoKnown: 'Biết vị trí của khách',
+      geoCardMismatch: 'Quốc gia khách ≠ quốc gia thẻ',
+      travelKmh: 'Tốc độ di chuyển từ lần trả trước',
+      nightHour: 'Giờ đêm (giờ địa phương của khách)',
+      amountZ: 'Số tiền so với lịch sử của khách',
+      deviceDeclineRate: 'Tỷ lệ thẻ bị từ chối trên thiết bị',
     },
     playbooks: {
       title: 'Playbook tự động',
