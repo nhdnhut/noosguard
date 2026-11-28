@@ -1,6 +1,9 @@
 import { sessionDetail } from '../services/insight';
 import { explain } from '../services/copilot';
 import { getProtection } from '../services/protection';
+import { edgeGeo } from '../lib/geo';
+import { applyPendingOutcomes } from '../services/connectors';
+import { clientIp, limiter } from '../lib/clientIp';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { Db, Queryable } from '../db';
@@ -83,6 +86,8 @@ const createSchema = z.object({
   merchantLabel: z.string().max(120).optional(),
   deviceRef: ref.optional(),
   customerEmail: z.string().trim().email().max(200).optional(),
+  /** Optional, when the merchant knows it (e.g. from its own edge): ISO country of the shopper. */
+  shopperCountry: z.string().trim().regex(/^[A-Za-z]{2}$/).optional(),
   card: z
     .object({
       bin: z.string().regex(/^\d{6,8}$/),
@@ -99,6 +104,8 @@ export function routeShape(p: string) {
     .replace(/\/(customers)\/[^/]+/, '/$1/:ref')
     .slice(0, 120);
 }
+
+const deviceLimit = limiter(120, 60_000);
 
 export function v1Routes(db: Db) {
   const app = new Hono<Vars>();
@@ -146,6 +153,27 @@ export function v1Routes(db: Db) {
       JSON.parse(raw || '{}'),
     );
     await db.tx((q) => ingestBeacon(q, tenant, body));
+    return c.body(null, 204);
+  });
+
+  /** noosguard.js reports the device once per page: its location (from the edge) for this deviceRef. */
+  app.post('/shield/device', async (c) => {
+    const tenant = await corsFor(c, c.req.query('pk'));
+    if (!telemetryAllowed(c, tenant)) return c.body(null, 403);
+    const ip = clientIp(c);
+    if (deviceLimit.blocked(ip)) return c.body(null, 429);
+    deviceLimit.hit(ip);
+    const raw = await c.req.text();
+    if (raw.length > 2000) return c.body(null, 413);
+    const body = parse(z.object({ deviceRef: ref }), JSON.parse(raw || '{}'));
+    const geo = edgeGeo(c);
+    if (geo) {
+      await db.query(
+        `INSERT INTO device_geo (tenant_id, livemode, device_ref, country, city, lat, lon) VALUES ($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT (tenant_id, livemode, device_ref) DO UPDATE SET country=$4, city=$5, lat=$6, lon=$7, seen_at=NOW()`,
+        [tenant.id, tenant.livemode, body.deviceRef, geo.country, geo.city, geo.lat, geo.lon],
+      );
+    }
     return c.body(null, 204);
   });
 
@@ -431,7 +459,8 @@ export function v1Routes(db: Db) {
       [id, tenant.id, tenant.livemode, body.paymentRef],
     );
     if (!rows.length) throw conflict('Session not found or it already has a different payment reference.');
-    return c.json({ ok: true, paymentRef: body.paymentRef });
+    const labels = await applyPendingOutcomes(db, tenant, id, body.paymentRef);
+    return c.json({ ok: true, paymentRef: body.paymentRef, labelsApplied: labels });
   });
 
   app.get('/policy', async (c) => {

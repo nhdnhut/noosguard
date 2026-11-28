@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { TXN_FEATURES } from './services/ml/features';
 import { buildApp } from './app';
 import { migrate, openDb, type Db } from './db';
 import { seed } from './seed';
@@ -115,7 +116,7 @@ describe('NoosAI training loop', () => {
     const m = ml.data.models.find((x: { id: string }) => x.id === candidate);
     expect(m.status).toBe('CANDIDATE');
     expect(m.metrics.calibration.temperature).toBeGreaterThan(0);
-    expect(m.metrics.weights.length).toBe(11);
+    expect(m.metrics.weights.length).toBe(TXN_FEATURES.length);
   });
 
   it('shadow mode scores live sessions without acting', async () => {

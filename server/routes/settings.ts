@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '../db';
 import { type ConsoleUser, tenantContext } from '../lib/access';
-import { encryptSecret, randomToken, uuid } from '../lib/crypto';
+import { decryptSecret, encryptSecret, randomToken, uuid } from '../lib/crypto';
 import { ApiError, badRequest, notFound, parse, readJson } from '../lib/http';
 import { audit } from '../services/audit';
 import { paypalToken } from '../services/connectors';
@@ -157,10 +157,15 @@ export function settingsRoutes(db: Db) {
   app.get('/connectors', async (c) => {
     const t = await ctx(c);
     const rows = await db.query(
-      `SELECT id, provider, token, events_received, labels_applied, last_event_at, last_error, created_at FROM payment_connectors WHERE tenant_id=$1 AND livemode=$2`,
+      `SELECT id, provider, token, config_enc, events_received, labels_applied, last_event_at, last_error, created_at FROM payment_connectors WHERE tenant_id=$1 AND livemode=$2`,
       [t.tenant.id, t.livemode],
     );
-    return c.json({ connectors: rows });
+    return c.json({
+      connectors: rows.map(({ config_enc, ...r }) => {
+        const cfg = JSON.parse(decryptSecret(String(config_enc))) as { signingSecret?: string };
+        return { ...r, secretSet: r.provider !== 'stripe' || Boolean(cfg.signingSecret) };
+      }),
+    });
   });
 
   app.post('/connectors', async (c) => {
@@ -168,7 +173,7 @@ export function settingsRoutes(db: Db) {
     t.require('manage');
     const body = parse(
       z.discriminatedUnion('provider', [
-        z.object({ provider: z.literal('stripe'), signingSecret: z.string().trim().regex(/^whsec_[A-Za-z0-9]{20,}$/, 'Paste the Stripe webhook signing secret (whsec_…).') }),
+        z.object({ provider: z.literal('stripe'), signingSecret: z.string().trim().regex(/^whsec_[A-Za-z0-9]{20,}$/, 'Paste the Stripe webhook signing secret (whsec_…).').optional() }),
         z.object({
           provider: z.literal('paypal'),
           env: z.enum(['sandbox', 'live']),
@@ -191,11 +196,13 @@ export function settingsRoutes(db: Db) {
     const token = randomToken(24).replace(/[^A-Za-z0-9_-]/g, 'x');
     await db.query(
       `INSERT INTO payment_connectors (id, tenant_id, livemode, provider, token, config_enc, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)
-       ON CONFLICT (tenant_id, livemode, provider) DO UPDATE SET token=$5, config_enc=$6, created_by=$7, last_error=NULL`,
+       ON CONFLICT (tenant_id, livemode, provider) DO UPDATE SET config_enc=$6, created_by=$7, last_error=NULL`,
       [uuid(), t.tenant.id, t.livemode, provider, token, encryptSecret(JSON.stringify(config)), t.actor.label],
     );
+    // Updating the secret keeps the URL already configured at the provider.
+    const [{ token: kept }] = await db.query<{ token: string }>(`SELECT token FROM payment_connectors WHERE tenant_id=$1 AND livemode=$2 AND provider=$3`, [t.tenant.id, t.livemode, provider]);
     await audit(db, t.actor, 'settings.connector_saved', { tenantId: t.tenant.id, target: provider, detail: { livemode: t.livemode } });
-    return c.json({ provider, path: `/connectors/${provider}/${token}` }, 201);
+    return c.json({ provider, path: `/connectors/${provider}/${kept}`, secretSet: provider !== 'stripe' || Boolean((config as { signingSecret?: string }).signingSecret) }, 201);
   });
 
   app.delete('/connectors/:provider', async (c) => {

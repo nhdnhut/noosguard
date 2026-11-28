@@ -1,4 +1,5 @@
 import type { Queryable } from '../../db';
+import { haversineKm } from '../../lib/geo';
 
 /* ng-txn features, computed once when a trust session is created. Nothing
    here may depend on what happens after creation (outcome, review, labels),
@@ -21,6 +22,13 @@ export const TXN_FEATURES = [
   'customerSessions1h',
   'noosidLinked',
   'deviceSeenForCustomer',
+  // Phase 8: location and behaviour.
+  'geoKnown',
+  'geoCardMismatch',
+  'travelKmh',
+  'nightHour',
+  'amountZ',
+  'deviceDeclineRate',
 ] as const;
 export type TxnFeature = (typeof TXN_FEATURES)[number];
 export type TxnFeatures = Record<TxnFeature, number>;
@@ -39,6 +47,8 @@ export async function computeFeatures(
     card?: { bin: string; fingerprint: string };
     cardFirstSeen?: boolean;
     pulseVerdict?: string | null;
+    geo?: { country: string | null; lat: number | null; lon: number | null } | null;
+    cardCountry?: string | null;
   },
 ): Promise<TxnFeatures> {
   const t = tenant.id;
@@ -86,8 +96,46 @@ export async function computeFeatures(
     `SELECT 1 FROM noosid_links WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 AND status='ACTIVE'`,
     [t, m, input.customerRef],
   );
+  const logAmount = Math.log10(1 + Math.max(0, input.amountCents));
+
+  // Speed needed to get here from this customer's previous located payment (7 days).
+  let travelKmh = 0;
+  const g = input.geo;
+  if (g?.lat != null && g?.lon != null) {
+    const [prev] = await q.query<{ geo_lat: number; geo_lon: number; created_at: Date }>(
+      `SELECT geo_lat, geo_lon, created_at FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3
+         AND geo_lat IS NOT NULL AND created_at > NOW() - interval '7 days' ORDER BY created_at DESC LIMIT 1`,
+      [t, m, input.customerRef],
+    );
+    if (prev) {
+      const km = haversineKm({ lat: g.lat, lon: g.lon }, { lat: Number(prev.geo_lat), lon: Number(prev.geo_lon) });
+      const hours = Math.max(0.25, (Date.now() - new Date(prev.created_at).getTime()) / 3_600_000);
+      if (km > 50) travelKmh = Math.log1p(Math.min(20_000, km / hours));
+    }
+  }
+  // Local hour from longitude (no time-zone database needed for a coarse night signal).
+  const localHour = g?.lon != null ? (new Date().getUTCHours() + Math.round(g.lon / 15) + 24) % 24 : null;
+
+  // How unusual is this amount for this customer (log scale, needs 3+ earlier payments)?
+  const [hist] = await q.query<{ n: string; mean: number | null; sd: number | null }>(
+    `SELECT COUNT(*) AS n, AVG(LOG(1 + amount_cents)) AS mean, STDDEV_POP(LOG(1 + amount_cents)) AS sd FROM (
+       SELECT amount_cents FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 ORDER BY created_at DESC LIMIT 50) x`,
+    [t, m, input.customerRef],
+  );
+  const amountZ = Number(hist?.n ?? 0) >= 3 && hist.mean != null ? Math.max(-5, Math.min(5, (logAmount - Number(hist.mean)) / Math.max(0.15, Number(hist.sd ?? 0)))) : 0;
+
+  let deviceDeclineRate = 0;
+  if (input.deviceRef) {
+    const [d] = await q.query<{ total: string; declined: string }>(
+      `SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE outcome='declined') AS declined FROM payment_events
+       WHERE tenant_id=$1 AND livemode=$2 AND device_ref=$3 AND created_at > NOW() - interval '30 days'`,
+      [t, m, input.deviceRef],
+    );
+    if (Number(d?.total ?? 0) > 0) deviceDeclineRate = Number(d.declined) / Number(d.total);
+  }
+
   return {
-    logAmount: Math.log10(1 + Math.max(0, input.amountCents)),
+    logAmount,
     noDevice: device ? 0 : 1,
     deviceAgeDays: device ? Math.min(30, (Date.now() - new Date(device.enrolled_at).getTime()) / 86_400_000) : 0,
     deviceCards10m: Math.min(20, deviceCards),
@@ -98,5 +146,11 @@ export async function computeFeatures(
     customerSessions1h: Math.min(30, Number(cust?.recent ?? 0)),
     noosidLinked: linked ? 1 : 0,
     deviceSeenForCustomer: seenDevice ? 1 : 0,
+    geoKnown: g?.country ? 1 : 0,
+    geoCardMismatch: g?.country && input.cardCountry && g.country !== input.cardCountry.toUpperCase() ? 1 : 0,
+    travelKmh,
+    nightHour: localHour != null && localHour < 6 ? 1 : 0,
+    amountZ,
+    deviceDeclineRate,
   };
 }

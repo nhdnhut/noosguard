@@ -3,6 +3,10 @@
 #   docker compose -f docker-compose.prod.yml -f docker-compose.edge.yml --env-file .env up -d --build
 #   ./edge/deploy-workers.sh      (after every tunnel restart: points the Workers at the new tunnel URLs)
 services:
+  noosguard:
+    environment:
+      # Location headers come only from our Worker (edge secret enforced by Caddy).
+      NG_TRUST_GEO: 'true'
   caddy:
     ports: !reset []
     environment:

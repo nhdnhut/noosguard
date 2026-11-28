@@ -11,6 +11,10 @@ export function connectorRoutes(db: Db) {
     const conn = await loadConnector(db, 'stripe', c.req.param('token'));
     if (!conn) return c.json({ error: 'unknown connector' }, 404);
     const raw = await c.req.text();
+    if (!conn.config.signingSecret) {
+      await db.query(`UPDATE payment_connectors SET last_error='Add the Stripe signing secret in Settings → Payment providers' WHERE id=$1`, [conn.id]);
+      return c.json({ error: 'signing secret not set' }, 400);
+    }
     if (!verifyStripe(raw, c.req.header('stripe-signature'), conn.config.signingSecret)) {
       await db.query(`UPDATE payment_connectors SET last_error='Invalid Stripe signature' WHERE id=$1`, [conn.id]);
       return c.json({ error: 'invalid signature' }, 400);

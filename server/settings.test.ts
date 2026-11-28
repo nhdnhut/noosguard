@@ -118,6 +118,18 @@ describe('payment connectors', () => {
     expect(label).toEqual({ label: 'fraud', source: 'issuer' });
   });
 
+  it('a dispute that arrives before the payment is linked is applied when attachPayment comes in', async () => {
+    const [{ token }] = await db.query<{ token: string }>(`SELECT token FROM payment_connectors WHERE provider='stripe'`);
+    const event = JSON.stringify({ type: 'charge.dispute.created', data: { object: { reason: 'fraudulent', payment_intent: 'pi_early', charge: 'ch_early' } } });
+    const t = Math.floor(Date.now() / 1000);
+    const sig = `t=${t},v1=${crypto.createHmac('sha256', `whsec_${'a'.repeat(32)}`).update(`${t}.${event}`).digest('hex')}`;
+    expect(await (await app.request(`/connectors/stripe/${token}`, { method: 'POST', headers: { 'stripe-signature': sig }, body: event })).json()).toEqual({ received: true, labels: 0 });
+    const paid = await pay(`c:${crypto.randomUUID()}`, 1500);
+    expect(await ng.sessions.attachPayment(paid.sessionId, 'pi_early')).toMatchObject({ labelsApplied: 1 });
+    const [label] = await db.query<{ label: string }>(`SELECT label FROM ai_labels WHERE session_id=$1`, [paid.sessionId]);
+    expect(label.label).toBe('fraud');
+  });
+
   it('attachPayment refuses to overwrite a different payment id', async () => {
     const paid = await pay(`c:${crypto.randomUUID()}`, 900);
     await ng.sessions.attachPayment(paid.sessionId, 'cap_1');

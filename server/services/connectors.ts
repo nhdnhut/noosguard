@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { Db } from '../db';
+import type { Db, Queryable } from '../db';
 import { decryptSecret } from '../lib/crypto';
 import { addLabel } from './ml/registry';
 
@@ -12,7 +12,7 @@ import { addLabel } from './ml/registry';
    Everything else is acknowledged and ignored (refunds are not fraud). */
 
 export interface StripeConfig {
-  signingSecret: string;
+  signingSecret?: string;
 }
 export interface PayPalConfig {
   env: 'sandbox' | 'live';
@@ -100,6 +100,16 @@ export async function applyOutcome(db: Db, connector: { id: string; tenant_id: s
     );
     for (const r of rows) await addLabel(db, { id: connector.tenant_id, livemode: connector.livemode }, r.id, 'issuer', out.label, out.why);
     applied = rows.length;
+    if (!applied) {
+      // Not linked yet: keep it until the merchant calls attachPayment (30 days).
+      await db.query(`INSERT INTO pending_outcomes (tenant_id, livemode, refs, label, why) VALUES ($1,$2,$3,$4,$5)`, [
+        connector.tenant_id,
+        connector.livemode,
+        out.refs,
+        out.label,
+        out.why,
+      ]);
+    }
   }
   await db.query(
     `UPDATE payment_connectors SET events_received=events_received+1, labels_applied=labels_applied+$2, last_event_at=NOW(), last_error=NULL WHERE id=$1`,
@@ -115,4 +125,15 @@ export async function loadConnector(db: Db, provider: 'stripe' | 'paypal', token
     [provider, token],
   );
   return c ? { ...c, config: JSON.parse(decryptSecret(c.config_enc)) as StripeConfig & PayPalConfig } : null;
+}
+
+/** Applies outcomes that arrived before this payment ref was linked to the session. */
+export async function applyPendingOutcomes(q: Queryable, s: { id: string; livemode: boolean }, sessionId: string, paymentRef: string) {
+  const rows = await q.query<{ id: string; label: 'fraud' | 'legit'; why: string }>(
+    `DELETE FROM pending_outcomes WHERE tenant_id=$1 AND livemode=$2 AND $3 = ANY(refs) AND created_at > NOW() - interval '30 days' RETURNING id, label, why`,
+    [s.id, s.livemode, paymentRef],
+  );
+  for (const r of rows) await addLabel(q, s, sessionId, 'issuer', r.label, r.why);
+  if (rows.length) await q.query(`UPDATE payment_connectors SET labels_applied = labels_applied + $3 WHERE tenant_id=$1 AND livemode=$2`, [s.id, s.livemode, rows.length]);
+  return rows.length;
 }

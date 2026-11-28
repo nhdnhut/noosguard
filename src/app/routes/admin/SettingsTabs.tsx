@@ -352,6 +352,7 @@ interface Connector {
   labels_applied: number;
   last_event_at: string | null;
   last_error: string | null;
+  secretSet: boolean;
 }
 
 export function ConnectorsTab() {
@@ -369,7 +370,7 @@ export function ConnectorsTab() {
   const card = (provider: 'stripe' | 'paypal', title: string, hint: string, form: React.ReactNode, onSave: () => Promise<unknown>) => {
     const c = data?.connectors.find((k) => k.provider === provider);
     return (
-      <Panel title={title} aside={c ? <Pill tone={c.last_error ? 'warn' : c.events_received ? 'ok' : 'neutral'}>{c.last_error ?? (c.events_received ? 'OK' : x.waiting)}</Pill> : undefined}>
+      <Panel title={title} aside={c ? <Pill tone={c.last_error || !c.secretSet ? 'warn' : c.events_received ? 'ok' : 'neutral'}>{!c.secretSet ? x.noSecret : (c.last_error ?? (c.events_received ? 'OK' : x.waiting))}</Pill> : undefined}>
         <p className="mb-3 text-xs leading-relaxed text-[var(--ng-admin-text-secondary)]">{hint}</p>
         {c ? (
           <div className="space-y-2">
@@ -378,6 +379,23 @@ export function ConnectorsTab() {
             <p className="font-mono-tabular text-[11.5px] text-[var(--ng-admin-text-muted)]">
               {fill(x.stats, { events: c.events_received, labels: c.labels_applied, when: c.last_event_at ? fmtTime(c.last_event_at, locale) : '—' })}
             </p>
+            {provider === 'stripe' && !c.secretSet && can && (
+              <form
+                className="space-y-2 border-t border-[var(--ng-admin-border)] pt-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void act.run('stripe-secret', async () => {
+                    await api.post(tp('/settings/connectors'), { provider: 'stripe', signingSecret: stripe });
+                    setStripe('');
+                    await reload();
+                  });
+                }}
+              >
+                <p className="text-[11.5px] text-[var(--ng-admin-text-secondary)]">{x.pasteSecret}</p>
+                <Field label={x.signingSecret} required type="password" autoComplete="off" value={stripe} onChange={(e) => setStripe(e.target.value)} />
+                <Btn type="submit" variant="primary" busy={act.busy === 'stripe-secret'}>{x.saveSecret}</Btn>
+              </form>
+            )}
             {can && (
               <Btn variant="danger" busy={act.busy === `rm-${provider}`} onClick={() => act.run(`rm-${provider}`, async () => { await api.del(tp(`/settings/connectors/${provider}`)); await reload(); })}>
                 {x.remove}
@@ -427,8 +445,8 @@ export function ConnectorsTab() {
         'stripe',
         'Stripe',
         x.stripeHint,
-        <Field label={x.signingSecret} required type="password" autoComplete="off" value={stripe} onChange={(e) => setStripe(e.target.value)} />,
-        () => api.post(tp('/settings/connectors'), { provider: 'stripe', signingSecret: stripe }),
+        <Field label={`${x.signingSecret} — ${x.later}`} type="password" autoComplete="off" value={stripe} onChange={(e) => setStripe(e.target.value)} />,
+        () => api.post(tp('/settings/connectors'), { provider: 'stripe', ...(stripe.trim() ? { signingSecret: stripe.trim() } : {}) }),
       )}
       <p className="font-mono-tabular text-[11.5px] text-[var(--ng-admin-text-muted)]">{x.attach}</p>
     </div>

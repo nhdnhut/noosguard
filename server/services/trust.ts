@@ -125,6 +125,7 @@ export interface CreateInput {
   card?: { bin: string; last4: string; fingerprint: string };
   /** Optional: only the domain is kept (for allow/block lists). */
   customerEmail?: string;
+  shopperCountry?: string;
 }
 
 export async function createSession(q: Queryable, tenant: Tenant, input: CreateInput) {
@@ -148,6 +149,16 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
   }
 
   const emailDomain = input.customerEmail?.split('@')[1]?.toLowerCase() ?? null;
+  // Where the shopper is: the device's last location seen by noosguard.js (6 h), else what the merchant sent.
+  let geo: { country: string | null; city: string | null; lat: number | null; lon: number | null } | null = null;
+  if (input.deviceRef) {
+    const [g] = await q.query<{ country: string | null; city: string | null; lat: number | null; lon: number | null }>(
+      `SELECT country, city, lat, lon FROM device_geo WHERE tenant_id=$1 AND livemode=$2 AND device_ref=$3 AND seen_at > NOW() - interval '6 hours'`,
+      [tenant.id, tenant.livemode, input.deviceRef],
+    );
+    if (g) geo = g;
+  }
+  if (!geo && input.shopperCountry) geo = { country: input.shopperCountry.toUpperCase(), city: null, lat: null, lon: null };
   const lists = await listMatch(q, tenant, { customerRef: input.customerRef, emailDomain, bin: input.card?.bin, cardCountry: card?.country });
   const listBlock = lists.block ? `list:blocked ${lists.block.kind} ${lists.block.value}` : null;
   const blocked = pulse?.verdict === 'BLOCK' || Boolean(listBlock);
@@ -159,6 +170,8 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
     card: input.card ? { bin: input.card.bin, fingerprint: input.card.fingerprint } : undefined,
     cardFirstSeen: card?.firstSeen,
     pulseVerdict: pulse?.verdict ?? null,
+    geo,
+    cardCountry: card?.country ?? null,
   });
   const id = uuid();
   const [row] = await q.query<SessionRow>(
@@ -192,8 +205,11 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
       JSON.stringify(pulse?.reasons ?? []),
     ],
   );
-  if (emailDomain || card?.country) {
-    await q.query(`UPDATE tx_sessions SET customer_email_domain=$2, card_country=$3 WHERE id=$1`, [id, emailDomain, card?.country ?? null]);
+  if (emailDomain || card?.country || geo) {
+    await q.query(
+      `UPDATE tx_sessions SET customer_email_domain=$2, card_country=$3, geo_country=$4, geo_city=$5, geo_lat=$6, geo_lon=$7 WHERE id=$1`,
+      [id, emailDomain, card?.country ?? null, geo?.country ?? null, geo?.city ?? null, geo?.lat ?? null, geo?.lon ?? null],
+    );
   }
   const scores = await recordFeatures(q, tenant, id, features);
   publish(tenant, blocked ? 'session.blocked' : 'session.created', {

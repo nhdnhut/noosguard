@@ -209,6 +209,19 @@
     return { verdict: d.verdict, reasons: d.reasons || [], sessionId: s.sessionId };
   }
 
-  window.NoosGuard = { version: '1.0.0', deviceRef: deviceRef, checkout: checkout };
+  // Tell NoosGuard where this device is (country/city from the edge, never the
+  // page contents). text/plain keeps it a CORS-simple request.
+  if (pk && base) {
+    try {
+      fetch(base + '/v1/shield/device?pk=' + encodeURIComponent(pk), {
+        method: 'POST',
+        headers: { 'content-type': 'text/plain' },
+        body: JSON.stringify({ deviceRef: deviceRef() }),
+        keepalive: true,
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  window.NoosGuard = { version: '1.1.0', deviceRef: deviceRef, checkout: checkout };
   window.dispatchEvent(new Event('noosguard:ready'));
 })();
