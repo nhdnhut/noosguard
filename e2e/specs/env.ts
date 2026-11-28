@@ -6,6 +6,7 @@ export const E = {
   admin: process.env.E2E_ADMIN || 'https://admin.noosguard.workers.dev',
   id: process.env.E2E_ID || 'https://id.noosguard.workers.dev',
   shop: process.env.E2E_SHOP || 'https://amazoo.noosguard.workers.dev',
+  merch: process.env.E2E_MERCH || 'https://merch.noosguard.workers.dev',
   merchantEmail: process.env.E2E_MERCHANT_EMAIL || 'owner@amazoo.local',
   merchantPassword: process.env.E2E_MERCHANT_PASSWORD || '',
   staffEmail: process.env.E2E_STAFF_EMAIL || 'admin@noosguard.local',

@@ -48,6 +48,21 @@ http://{$SHOP_DOMAIN} {
 	}
 }
 
+http://{$MERCH_DOMAIN} {
+	import security_headers
+	@edge header X-Ng-Edge-Secret {$NG_EDGE_SECRET}
+	handle @edge {
+		reverse_proxy merch:8080 {
+			header_up X-Forwarded-For {http.request.header.X-Ng-Client-Ip}
+			header_up X-Forwarded-Proto https
+			header_up -X-Ng-Edge-Secret
+		}
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}
+
 :80 {
 	respond 404
 }

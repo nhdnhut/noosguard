@@ -7,6 +7,7 @@ services:
     ports: !reset []
     environment:
       NG_EDGE_SECRET: ${NG_EDGE_SECRET:?set NG_EDGE_SECRET}
+      MERCH_DOMAIN: ${MERCH_DOMAIN:-merch.localhost}
     volumes:
       - ./Caddyfile.edge:/etc/caddy/Caddyfile:ro
   tunnel-guard:
@@ -22,4 +23,10 @@ services:
     restart: unless-stopped
     depends_on: [caddy]
     command: ['tunnel', '--no-autoupdate', '--url', 'http://caddy:80', '--http-host-header', '${SHOP_DOMAIN}']
+    logging: *cflog
+  tunnel-merch:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    depends_on: [caddy]
+    command: ['tunnel', '--no-autoupdate', '--url', 'http://caddy:80', '--http-host-header', '${MERCH_DOMAIN:-merch.localhost}']
     logging: *cflog

@@ -42,4 +42,8 @@ else
   deploy "$(first "$NG_DOMAIN")" "$GUARD_TUNNEL"
 fi
 deploy "$(first "$SHOP_DOMAIN")" "$SHOP_TUNNEL"
+if [ -n "${MERCH_DOMAIN:-}" ]; then
+  deploy "$(first "$MERCH_DOMAIN")" "$(tunnel_url tunnel-merch)"
+  echo "[edge] merch https://${MERCH_DOMAIN}"
+fi
 echo "[edge] site https://${NG_HOST_SITE:-$NG_DOMAIN} · dash https://${NG_HOST_DASH:-$NG_DOMAIN}/admin · id https://${NG_HOST_ID:-$NG_DOMAIN}/id · admin https://${NG_HOST_ADMIN:-$NG_DOMAIN}/ops · shop https://${SHOP_DOMAIN}"

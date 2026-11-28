@@ -162,3 +162,28 @@ test('4 · a shopper signs up on Amazoo, links NoosID with a passkey and approve
     await expect(page.getByText(/PAID|held for review|under review/i).first()).toBeVisible({ timeout: 60_000 });
   });
 });
+
+test('5 · a shopper buys merch at NoosForge Store: NoosGuard approves on the device; a blocked email domain never reaches PayPal', async ({ page }) => {
+  const buy = async (email: string) => {
+    await page.goto(`${E.merch}/p/grid-hoodie`);
+    await page.getByRole('button', { name: 'L', exact: true }).click();
+    await page.getByRole('button', { name: /Thêm vào giỏ/ }).click();
+    await page.goto(`${E.merch}/checkout`);
+    await page.getByLabel(/^Email/).fill(email);
+    await page.getByLabel('Họ tên').fill(`E2E Merch ${E.run}`);
+    await page.getByLabel('Địa chỉ').fill('1 E2E Street');
+    await page.getByLabel(/Thành phố/).fill('HCMC');
+    await page.getByRole('button', { name: /Kiểm tra an toàn/ }).click();
+    await expect(page).toHaveURL(/\/orders\//);
+  };
+  await step('Order a hoodie; the browser signs with its device key; NoosGuard allows it', async () => {
+    await buy(marker('merch'));
+    await expect(page.getByText(/Chờ thanh toán|Đã duyệt/i).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/Đã qua kiểm tra an toàn|chưa bật thanh toán thẻ/).first()).toBeVisible();
+  });
+  await step('An order from a blocked email domain is stopped before any payment button', async () => {
+    await buy(`e2e-${E.run}-blocked@blocked.e2e.test`);
+    await expect(page.getByText('Bị chặn', { exact: false }).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('iframe[title*="PayPal"]')).toHaveCount(0);
+  });
+});
