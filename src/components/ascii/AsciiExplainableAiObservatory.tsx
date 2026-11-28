@@ -343,7 +343,7 @@ export const AsciiExplainableAiObservatory = memo(function AsciiExplainableAiObs
         <span className="font-mono-tabular text-[10px] font-bold tracking-[0.08em] text-[var(--ng-accent-text)]">
           NG-WINDOW-V1 · T=1.25 · 87.17% SYNTHETIC
         </span>
-        <span className="rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-elevated)] px-2.5 py-0.5 font-mono-tabular text-[9.5px] font-semibold text-[var(--ng-text-muted)]">
+        <span className=" border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-elevated)] px-2.5 py-0.5 font-mono-tabular text-[9.5px] font-semibold text-[var(--ng-text-muted)]">
           [ILLUSTRATIVE DEMO]
         </span>
       </div>
@@ -364,7 +364,7 @@ export const AsciiExplainableAiObservatory = memo(function AsciiExplainableAiObs
                 setPinned(true);
                 setPresetId(id);
               }}
-              className={`cursor-pointer rounded-full px-2.5 py-1 text-[10.5px] font-semibold ${
+              className={`cursor-pointer px-2.5 py-1 text-[10.5px] font-semibold ${
                 active ? 'cf-keycap-active text-[#061826]' : 'cf-keycap'
               }`}
             >

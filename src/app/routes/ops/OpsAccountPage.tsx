@@ -179,7 +179,7 @@ export default function OpsAccountPage() {
                   {k.label}
                   <div className="font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">{k.prefix}…</div>
                 </Td>
-                <Td><Pill tone={k.livemode ? 'ok' : 'warn'}>{k.livemode ? p.common.live : p.common.test}</Pill></Td>
+                <Td><Pill tone={k.livemode ? 'neutral' : 'info'}>{k.livemode ? p.common.live : p.common.test}</Pill></Td>
                 <Td mono className="text-[11px]">{k.revoked_at ? a.revoked : fill(a.lastUsed, { when: ago(k.last_used_at, p.common.never) })}</Td>
               </tr>
             ))}

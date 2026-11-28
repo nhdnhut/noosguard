@@ -27,7 +27,7 @@ export default function OpsOverviewPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={o.title} subtitle={o.subtitle} />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Link to={ROUTES.opsAccounts}><Stat label={o.accounts} value={n('accounts')} /></Link>
         <Link to={`${ROUTES.opsAccounts}?status=LIVE`}><Stat label={o.live} value={n('live_accounts')} tone="ok" /></Link>
         <Link to={`${ROUTES.opsAccounts}?status=SUSPENDED`}><Stat label={o.suspended} value={n('suspended_accounts')} tone={Number(c.suspended_accounts) ? 'bad' : 'neutral'} /></Link>
@@ -66,7 +66,7 @@ export default function OpsOverviewPage() {
                 <div className="font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">{s.slug}</div>
               </Td>
               <Td>{p.accounts.types[s.account_type] ?? s.account_type}</Td>
-              <Td><Pill tone={s.status === 'LIVE' ? 'ok' : s.status === 'SANDBOX' ? 'warn' : 'neutral'}>{p.accounts.statuses[s.status as 'LIVE'] ?? s.status}</Pill></Td>
+              <Td><Pill tone={s.status === 'LIVE' ? 'neutral' : s.status === 'SANDBOX' ? 'info' : 'neutral'}>{p.accounts.statuses[s.status as 'LIVE'] ?? s.status}</Pill></Td>
               <Td mono className="whitespace-nowrap">{fmtTime(s.created_at, locale)}</Td>
             </tr>
           ))}

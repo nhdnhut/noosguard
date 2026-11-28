@@ -64,9 +64,9 @@ function Btn({
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost'; busy?: boolean }) {
   const styles = {
-    primary: 'bg-[var(--ng-accent-deep)] text-white hover:brightness-110 border-transparent',
-    secondary: 'border-[var(--ng-border-strong)] bg-[var(--ng-bg-surface)] text-[var(--ng-text-primary)] hover:bg-[var(--ng-bg-elevated)]',
-    danger: 'border-rose-400/60 bg-transparent text-rose-600 hover:bg-rose-500/10 [[data-theme=dark]_&]:text-rose-300',
+    primary: 'g-diag border-[var(--ng-accent)] bg-[var(--ng-accent)] pr-12 text-[var(--ng-accent-ink)] hover:bg-[var(--ng-accent-deep)]',
+    secondary: 'border-[var(--ng-text-primary)] bg-[var(--ng-bg-surface)] text-[var(--ng-text-primary)] hover:border-[var(--ng-accent)] hover:text-[var(--ng-accent-text)]',
+    danger: 'border-[var(--ng-deny)] bg-transparent text-[var(--ng-deny)] hover:bg-[var(--ng-deny-tint)]',
     ghost: 'border-transparent bg-transparent text-[var(--ng-accent-text)] hover:underline',
   }[variant];
   return (
@@ -74,7 +74,7 @@ function Btn({
       type="button"
       {...rest}
       disabled={busy || rest.disabled}
-      className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-4 text-[15px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-55 ${styles} ${className}`}
+      className={`relative inline-flex min-h-[52px] items-center justify-center gap-2 border px-4 font-display text-[15px] font-semibold uppercase tracking-[0.03em] transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${styles} ${className}`}
     >
       {children}
     </button>
@@ -87,20 +87,20 @@ function Input({ label, ...rest }: React.InputHTMLAttributes<HTMLInputElement> &
       <span className="mb-1.5 block text-[13px] font-medium text-[var(--ng-text-secondary)]">{label}</span>
       <input
         {...rest}
-        className="h-12 w-full rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] px-3.5 text-[16px] text-[var(--ng-text-primary)] outline-none placeholder:text-[var(--ng-text-muted)] focus:border-[var(--ng-accent)] focus:ring-2 focus:ring-[var(--ng-accent-tint)]"
+        className="h-12 w-full border border-[var(--ng-text-primary)] bg-[var(--ng-bg-surface)] px-3.5 text-[16px] text-[var(--ng-text-primary)] outline-none placeholder:text-[var(--ng-text-muted)] focus:border-[var(--ng-accent)] focus:ring-2 focus:ring-[var(--ng-accent-tint)]"
       />
     </label>
   );
 }
 
 function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)] p-4 ${className}`}>{children}</section>;
+  return <section className={`border border-[var(--ng-accent)] bg-[var(--ng-bg-surface)] p-4 ${className}`}>{children}</section>;
 }
 
 function ErrorLine({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-xl border border-rose-400/40 bg-rose-500/10 p-3 text-[13px] text-rose-700 [[data-theme=dark]_&]:text-rose-200">
+    <p role="alert" className="flex items-start gap-2 border border-[var(--ng-deny)] bg-[var(--ng-deny-tint)] p-3 text-[13px] text-[var(--ng-deny)]">
       <WarningCircle size={18} className="mt-px shrink-0" aria-hidden="true" />
       {error}
     </p>
@@ -109,8 +109,8 @@ function ErrorLine({ error }: { error: string | null }) {
 
 function Mark() {
   return (
-    <span className="inline-flex items-center gap-2 font-display text-[17px] font-bold tracking-[-0.01em] text-[var(--ng-text-primary)]">
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--ng-accent-deep)] text-white">
+    <span className="inline-flex items-center gap-2 font-display text-[17px] font-bold uppercase text-[var(--ng-text-primary)]">
+      <span className="grid h-8 w-8 place-items-center bg-[var(--ng-accent)] text-[var(--ng-accent-ink)]">
         <Fingerprint size={19} weight="bold" aria-hidden="true" />
       </span>
       NoosID
@@ -120,8 +120,8 @@ function Mark() {
 
 function Shell({ children, nav }: { children: ReactNode; nav?: ReactNode }) {
   return (
-    <div className="min-h-[100dvh] bg-[var(--ng-bg-page)] text-[var(--ng-text-primary)]">
-      <header className="sticky top-0 z-10 border-b border-[var(--ng-border-subtle)] bg-[var(--ng-bg-page)]/90 backdrop-blur">
+    <div className="g-sheet min-h-[100dvh] text-[var(--ng-text-primary)]">
+      <header className="sticky top-0 z-10 border-b-2 border-[var(--ng-accent)] bg-[var(--ng-bg-page)]">
         <div className="mx-auto flex h-14 max-w-md items-center justify-between px-4">
           <Link to="/id" aria-label="NoosID">
             <Mark />
@@ -182,9 +182,9 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   const text = codes.join('\n');
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-2xl font-bold">{c.title}</h1>
+      <h1 className="g-display text-[28px]">{c.title}</h1>
       <p className="text-[14px] leading-relaxed text-[var(--ng-text-secondary)]">{c.body}</p>
-      <ol className="grid grid-cols-2 gap-2 rounded-2xl border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 font-mono-tabular text-[15px]">
+      <ol className="grid grid-cols-2 gap-2 border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4 font-mono-tabular text-[15px]">
         {codes.map((code, i) => (
           <li key={code} className="flex gap-2">
             <span className="text-[var(--ng-text-muted)]">{i + 1}.</span>
@@ -236,7 +236,7 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         <button type="button" onClick={() => setView('welcome')} className="inline-flex items-center gap-1 text-[13px] text-[var(--ng-text-muted)]">
           <ArrowLeft size={14} aria-hidden="true" /> {n.common.back}
         </button>
-        <h1 className="font-display text-2xl font-bold">{n.register.title}</h1>
+        <h1 className="g-display text-[28px]">{n.register.title}</h1>
         <Input label={n.register.name} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" required />
         <Input label={n.register.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email webauthn" required />
         <Input
@@ -268,7 +268,7 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         <button type="button" onClick={() => setView('welcome')} className="inline-flex items-center gap-1 text-[13px] text-[var(--ng-text-muted)]">
           <ArrowLeft size={14} aria-hidden="true" /> {n.common.back}
         </button>
-        <h1 className="font-display text-2xl font-bold">{n.recover.title}</h1>
+        <h1 className="g-display text-[28px]">{n.recover.title}</h1>
         <p className="text-[14px] text-[var(--ng-text-secondary)]">{n.recover.body}</p>
         <Input label={n.recover.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
         <Input
@@ -293,18 +293,16 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         <p className="rounded-xl border border-[var(--ng-accent-border)] bg-[var(--ng-accent-tint)] p-3 text-[14px] text-[var(--ng-text-primary)]">{notice}</p>
       )}
       <div>
-        <h1 className="font-display text-[28px] font-bold leading-tight tracking-[-0.02em]">{n.welcome.title}</h1>
+        <h1 className="g-display text-[34px]">{n.welcome.title}</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-[var(--ng-text-secondary)]">{n.welcome.body}</p>
       </div>
-      <ul className="space-y-3">
+      <ul className="border-t border-[var(--ng-accent)]">
         {n.welcome.points.map((p, i) => {
           const Icon = [Fingerprint, ShieldCheck, Snowflake][i];
           return (
-            <li key={p} className="flex items-start gap-3 text-[14px] text-[var(--ng-text-secondary)]">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--ng-accent-tint)] text-[var(--ng-accent-text)]">
-                <Icon size={17} aria-hidden="true" />
-              </span>
-              <span className="pt-1">{p}</span>
+            <li key={p} className="flex items-start gap-3 border-b border-[var(--ng-accent)] py-3 text-[14px] text-[var(--ng-text-secondary)]">
+              <Icon size={20} className="mt-0.5 shrink-0 text-[var(--ng-accent)]" aria-hidden="true" />
+              <span>{p}</span>
             </li>
           );
         })}
@@ -344,7 +342,7 @@ function RecoveryFinish({ onDone }: { onDone: () => Promise<void> }) {
   const [label, setLabel] = useState('');
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-2xl font-bold">{t.noosid.recover.addPasskey}</h1>
+      <h1 className="g-display text-[28px]">{t.noosid.recover.addPasskey}</h1>
       <p className="text-[14px] text-[var(--ng-text-secondary)]">{t.noosid.recover.addHint}</p>
       <Input label={t.noosid.devices.label} placeholder={t.noosid.register.devicePlaceholder} value={label} onChange={(e) => setLabel(e.target.value)} />
       <ErrorLine error={a.error} />
@@ -424,7 +422,7 @@ function ApprovalsTab() {
   );
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-2xl font-bold">{n.approvals.title}</h1>
+      <h1 className="g-display text-[28px]">{n.approvals.title}</h1>
       {list.length === 0 && <p className="text-[14px] leading-relaxed text-[var(--ng-text-muted)]">{n.approvals.empty}</p>}
       {pending.length > 0 && (
         <Card className="border-amber-400/60">
@@ -464,7 +462,7 @@ function DevicesTab({ profile, reload }: { profile: Profile; reload: () => Promi
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">{d.title}</h1>
+        <h1 className="g-display text-[28px]">{d.title}</h1>
         <p className="mt-2 text-[14px] leading-relaxed text-[var(--ng-text-secondary)]">{d.body}</p>
       </div>
       <ErrorLine error={a.error} />
@@ -497,7 +495,7 @@ function DevicesTab({ profile, reload }: { profile: Profile; reload: () => Promi
                       await reload();
                     })
                   }
-                  className="min-h-[40px] rounded-lg px-3 text-[13px] font-semibold text-rose-600 disabled:opacity-35 [[data-theme=dark]_&]:text-rose-300"
+                  className="min-h-[40px] rounded-lg px-3 text-[13px] font-semibold text-[var(--ng-deny)] disabled:opacity-35"
                 >
                   {d.remove}
                 </button>
@@ -536,7 +534,7 @@ function CardsTab({ profile, reload }: { profile: Profile; reload: () => Promise
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">{c.title}</h1>
+        <h1 className="g-display text-[28px]">{c.title}</h1>
         <p className="mt-2 text-[14px] leading-relaxed text-[var(--ng-text-secondary)]">{c.body}</p>
       </div>
       <ErrorLine error={a.error} />
@@ -549,7 +547,7 @@ function CardsTab({ profile, reload }: { profile: Profile; reload: () => Promise
             <li key={card.id}>
               <Card className="flex items-center gap-3">
                 <span
-                  className={`grid h-11 w-14 shrink-0 place-items-center rounded-lg ${frozen ? 'bg-sky-500/15 text-sky-700 [[data-theme=dark]_&]:text-sky-200' : 'bg-[var(--ng-bg-elevated)]'}`}
+                  className={`grid h-11 w-14 shrink-0 place-items-center rounded-lg ${frozen ? 'bg-[var(--ng-accent-tint)] text-[var(--ng-accent-text)]' : 'bg-[var(--ng-bg-elevated)]'}`}
                 >
                   {frozen ? <Snowflake size={22} aria-hidden="true" /> : <CreditCard size={22} aria-hidden="true" />}
                 </span>
@@ -597,7 +595,7 @@ function ShopsTab({ profile, reload }: { profile: Profile; reload: () => Promise
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">{s.title}</h1>
+        <h1 className="g-display text-[28px]">{s.title}</h1>
         <p className="mt-2 text-[14px] text-[var(--ng-text-secondary)]">{s.body}</p>
       </div>
       <ErrorLine error={a.error} />
@@ -620,7 +618,7 @@ function ShopsTab({ profile, reload }: { profile: Profile; reload: () => Promise
               </div>
               <button
                 type="button"
-                className="min-h-[40px] rounded-lg px-3 text-[13px] font-semibold text-rose-600 [[data-theme=dark]_&]:text-rose-300"
+                className="min-h-[40px] rounded-lg px-3 text-[13px] font-semibold text-[var(--ng-deny)]"
                 onClick={() =>
                   a.run(async () => {
                     await noosid.unlink(l.id);
@@ -673,7 +671,7 @@ function AccountTab({ profile, reload, onSignOut }: { profile: Profile; reload: 
   }
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-2xl font-bold">{ac.title}</h1>
+      <h1 className="g-display text-[28px]">{ac.title}</h1>
       <Card className="space-y-1">
         <p className="text-[17px] font-semibold">{profile.user.displayName}</p>
         <p className="text-[14px] text-[var(--ng-text-secondary)]">{profile.user.email}</p>
@@ -880,7 +878,7 @@ function LinkPage() {
   return (
     <div className="space-y-5">
       <Card className="text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[var(--ng-bg-elevated)]">
+        <span className="mx-auto grid h-14 w-14 place-items-center border border-[var(--ng-accent)] text-[var(--ng-accent)]">
           <Storefront size={28} aria-hidden="true" />
         </span>
         <h1 className="mt-4 font-display text-[22px] font-bold">{fill(l.title, { merchant: preview.merchant })}</h1>

@@ -4,6 +4,7 @@ import { commonEn } from './common';
 import { consoleEn } from './console';
 import { noosidEn } from './noosid';
 import { platformEn } from './platform';
+import { siteEn } from './site';
 import { enterpriseEn } from './enterprise';
 import { homeEn } from './home';
 import { pagesEn } from './pages';
@@ -19,4 +20,5 @@ export const enMessages: LocaleMessages = {
   console: consoleEn,
   noosid: noosidEn,
   platform: platformEn,
+  site: siteEn,
 };

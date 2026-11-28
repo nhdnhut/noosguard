@@ -28,3 +28,11 @@ export function canonicalUrl(pathname: string, search: string, hash: string, cur
   if (host === currentHost && path === pathname) return null;
   return `https://${path === pathname ? host : currentHost}${path}${search}${hash}`;
 }
+
+/** The reference shop (Amazoo) for the public demo link; empty when not deployed. */
+export function demoShopUrl(): string {
+  const fromBuild = (import.meta.env.VITE_DEMO_SHOP_URL as string | undefined) || '';
+  if (fromBuild) return fromBuild;
+  if (typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) return 'http://localhost:3000';
+  return '';
+}

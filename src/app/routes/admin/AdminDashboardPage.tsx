@@ -31,19 +31,25 @@ function Trend({ rows, summary, empty }: { rows: Overview['trend']; summary: str
   });
   return (
     <figure>
-      <div className="flex h-28 items-end gap-[2px]" aria-hidden="true">
+      <div className="relative flex h-32 items-end gap-[2px] border-b border-[var(--ng-admin-text)] bg-[linear-gradient(to_right,var(--viz-grid)_1px,transparent_1px)] bg-[length:calc(100%/12)_100%]" aria-hidden="true">
         {slots.map((r) => {
           const a = Number(r.allow);
           const h = Number(r.hold);
           const d = Number(r.deny);
           return (
             <div key={r.minute} className="flex h-full min-w-0 flex-1 flex-col-reverse" title={`${new Date(r.minute).toLocaleTimeString()} · ${a}/${h}/${d}`}>
-              <span className="bg-emerald-500/80" style={{ height: `${(a / max) * 100}%` }} />
-              <span className="bg-amber-500/85" style={{ height: `${(h / max) * 100}%` }} />
-              <span className="bg-rose-500/85" style={{ height: `${(d / max) * 100}%` }} />
+              <span className="bg-[var(--viz-good)]" style={{ height: `${(a / max) * 100}%` }} />
+              <span className="bg-[var(--viz-warning)]" style={{ height: `${(h / max) * 100}%` }} />
+              <span className="bg-[var(--viz-critical)]" style={{ height: `${(d / max) * 100}%` }} />
+              {a + h + d === 0 && <span className="h-[3px] bg-[var(--viz-track)]" />}
             </div>
           );
         })}
+      </div>
+      <div className="mt-1 flex justify-between font-mono-tabular text-[10.5px] text-[var(--ng-admin-text-muted)]" aria-hidden="true">
+        {[-60, -45, -30, -15, 0].map((m) => (
+          <span key={m}>{`${m}′`}</span>
+        ))}
       </div>
       <figcaption className="mt-2 text-xs text-[var(--ng-admin-text-muted)]">{summary}</figcaption>
     </figure>
@@ -69,7 +75,7 @@ export default function AdminDashboardPage() {
       {!data && <LoadState loading={loading} error={error} onRetry={reload} />}
       {data && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1">
             <Stat label={c.dashboard.kpis.sessions} value={data.sessions.sessions_24h} />
             <Stat label={c.dashboard.kpis.allow} value={data.sessions.allow_24h} tone="ok" />
             <Stat label={c.dashboard.kpis.hold} value={data.sessions.hold_24h} tone="warn" />
@@ -102,7 +108,7 @@ export default function AdminDashboardPage() {
                     return (
                       <div key={k} className="flex items-center gap-3">
                         <span className="w-24 shrink-0 text-[var(--ng-admin-text-secondary)]">{c.windowClass[k]}</span>
-                        <span className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--ng-admin-elevated)]">
+                        <span className="h-2 flex-1 overflow-hidden bg-[var(--ng-admin-elevated)]">
                           <span
                             className={`block h-full ${k === 'normal' ? 'bg-emerald-500' : k === 'review' ? 'bg-amber-500' : 'bg-rose-500'}`}
                             style={{ width: `${(p * 100).toFixed(1)}%` }}

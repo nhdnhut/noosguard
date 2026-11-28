@@ -1,758 +1,313 @@
-import { useState } from 'react';
-import {
-  ArrowRight,
-  Buildings,
-  CheckCircle,
-  Cpu,
-  Cube,
-  LockKey,
-  PlugsConnected,
-  Shield,
-  ShieldCheck,
-  UsersThree,
-} from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AiWindowInspector } from '../../../components/architecture/AiWindowInspector';
-import { AsciiExplainableAiObservatory } from '../../../components/ascii/AsciiExplainableAiObservatory';
-import {
-  AsciiProcessFlow,
-  AsciiTriageSignature,
-} from '../../../components/ascii/AsciiIllustrations';
-import {
-  AsciiBentoLiveTerminal,
-  AsciiLivePipelineBus,
-  type AsciiModuleId,
-  AsciiModuleBlueprint,
-} from '../../../components/architecture/AsciiArtPrimitives';
-import { AsciiStage } from '../../../components/ascii/schematic/AsciiStage';
-import { FragmentedVsUnifiedDiagram } from '../../../components/architecture/FragmentedVsUnifiedDiagram';
-import { TrustNetworkHeroDiagram } from '../../../components/architecture/TrustNetworkHeroDiagram';
-import { Button } from '../../../components/common/Button';
-import { CornerFrame } from '../../../components/common/CornerFrame';
-import { AnimatedTabPill, RevealSection } from '../../../components/common/MotionPrimitives';
-import { SectionHeader } from '../../../components/common/SectionHeader';
+import { ArrowUpRight, Check, Copy } from '@phosphor-icons/react';
+import { CellFigure } from '../../../components/grid/CellFigure';
 import { StatusBadge } from '../../../components/common/StatusBadge';
-import { ROUTES } from '../../../config/brand';
 import { PRODUCT_CATALOG } from '../../../config/products';
+import { ROUTES } from '../../../config/brand';
+import { demoShopUrl } from '../../../config/hosts';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
-import { usePreferences } from '../../../hooks/usePreferences';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { ProductId } from '../../../types/product';
 
-const PRODUCT_ICONS: Record<ProductId, typeof Cpu> = {
-  noosid: LockKey,
-  noosai: Cpu,
-  api: PlugsConnected,
-  noosshield: Shield,
-  noospulse: ShieldCheck,
+/* The public specimen sheet. One idea per band, all on one 12-column ruled
+   grid; the only gesture is the blue diagonal; decisions are figures built
+   from cells. Content stays dominant and every number on the page is a
+   product fact or clearly labelled simulation. */
+
+type Verdict = 'ALLOW' | 'HOLD' | 'DENY';
+const VERDICT_TEXT: Record<Verdict, string> = {
+  ALLOW: 'text-[var(--ng-allow)]',
+  HOLD: 'text-[var(--ng-review)]',
+  DENY: 'text-[var(--ng-deny)]',
 };
 
-export default function HomePage() {
-  const { t, pick } = useI18n();
-  const { adminTheme } = usePreferences();
-  const { home } = t;
-  const [activeApproachId, setActiveApproachId] = useState<string>(
-    home.approach.cards[0]?.id ?? 'noosid',
-  );
-
-  const isLight = adminTheme === 'light';
-
-  useDocumentMeta({
-    title: home.meta.title,
-    description: home.meta.description,
-    canonicalPath: ROUTES.home,
-  });
-
-  const activeApproach =
-    home.approach.cards.find((c) => c.id === activeApproachId) ?? home.approach.cards[0];
+function LiveSpecimen() {
+  const { t } = useI18n();
+  const s = t.site.specimen;
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (paused) return;
+    const id = window.setInterval(() => setI((n) => (n + 1) % s.cases.length), 3600);
+    return () => window.clearInterval(id);
+  }, [paused, s.cases.length]);
+  const c = s.cases[i];
+  const v = c.verdict as Verdict;
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
 
   return (
-    <div className="pb-14">
-      {/* SECTION 1 — CLOUDFLARE-STYLE LIGHT-BLUE PIXEL-GRID HERO STAGE */}
-      <section data-ascii-scene="stage" className="px-4 pt-4 pb-14 sm:px-6 lg:px-8 lg:pb-20">
-        <CornerFrame
-          surfaceClassName="cf-sky-stage"
-          borderClassName={isLight ? 'border-[#93C5FD]' : 'border-sky-300/40'}
-          className="mx-auto max-w-[1320px]"
+    <section
+      aria-label={s.title}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      className="g-frame-blue flex h-full flex-col"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-[var(--ng-accent)] px-5 py-3">
+        <h2 className="g-label">{s.title}</h2>
+        <span className="text-[11px] text-[var(--ng-text-muted)]">{s.synthetic}</span>
+      </header>
+      <div className="g-dots flex flex-col gap-6 px-5 py-6" aria-live="polite">
+        <div>
+          <p className="text-sm font-semibold text-[var(--ng-text-primary)]">{c.who}</p>
+          <p className="mt-1 font-mono-tabular text-xs text-[var(--ng-text-secondary)]">
+            {c.card} · {c.amount}
+          </p>
+        </div>
+        <div className={VERDICT_TEXT[v]}>
+          <CellFigure text={v} cell={wide ? 14 : 9} label={s.verdicts[v]} />
+          <p className="mt-2 font-display text-sm font-semibold uppercase tracking-[0.04em]">{s.verdicts[v]}</p>
+        </div>
+        <dl className="grid grid-cols-[72px_1fr] gap-x-3 gap-y-1.5 border-t border-[var(--ng-border-subtle)] pt-4 text-xs">
+          <dt className="g-label !text-[11px] !text-[var(--ng-text-muted)]">{s.layer}</dt>
+          <dd className="font-semibold text-[var(--ng-text-primary)]">{c.layer}</dd>
+          <dt className="g-label !text-[11px] !text-[var(--ng-text-muted)]">{s.reason}</dt>
+          <dd className="text-[var(--ng-text-secondary)]">{c.reason}</dd>
+        </dl>
+      </div>
+      <nav aria-label={s.title} className="flex flex-1 flex-col border-t border-[var(--ng-accent)]">
+        {s.cases.map((x, n) => (
+          <button
+            key={x.card}
+            type="button"
+            onClick={() => {
+              setI(n);
+              setPaused(true);
+            }}
+            aria-pressed={n === i}
+            className={`grid min-h-10 flex-1 grid-cols-[2.5rem_1fr_auto] items-center gap-3 border-b border-[var(--ng-border-subtle)] px-5 text-left text-xs transition-colors last:border-b-0 ${
+              n === i ? 'bg-[var(--ng-accent)] text-[var(--ng-accent-ink)]' : 'text-[var(--ng-text-secondary)] hover:bg-[var(--ng-accent-tint)]'
+            }`}
+          >
+            <span className="font-mono-tabular">{String(n + 1).padStart(2, '0')}</span>
+            <span className="truncate">{x.who}</span>
+            <span className={`font-display font-semibold uppercase ${n === i ? '' : VERDICT_TEXT[x.verdict as Verdict]}`}>{s.verdicts[x.verdict as Verdict]}</span>
+          </button>
+        ))}
+      </nav>
+    </section>
+  );
+}
+
+const curl = (origin: string) => `curl ${origin}/v1/sessions \\
+  -H "Authorization: Bearer ngk_test_…" \\
+  -H "Idempotency-Key: order-1042" \\
+  -d '{"orderRef":"1042","amountCents":125000000,
+       "currency":"VND","customerRef":"user:88",
+       "card":{"bin":"970436","last4":"4412"}}'
+
+→ 201 { "session": { "verdict": null, "canonical": {…} },
+        "noosid": { "linked": true, "approveUrl": "…/id/approve/…" } }`;
+
+function CodeBlock() {
+  const { t } = useI18n();
+  const d = t.site.developers;
+  const [done, setDone] = useState(false);
+  const CURL = curl(typeof window === 'undefined' ? '' : window.location.origin);
+  return (
+    <div className="g-frame flex flex-col bg-[#0b0e14] text-[#e7ebf2] [border-color:#0b0e14]">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
+        <span className="font-mono-tabular text-[11px] text-white/60">POST /v1/sessions</span>
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard?.writeText(CURL);
+            setDone(true);
+            window.setTimeout(() => setDone(false), 1500);
+          }}
+          className="inline-flex items-center gap-1.5 border border-white/25 px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.04em] text-white hover:border-[#4d8bff] hover:text-[#8fb4ff]"
         >
-          <div className="relative overflow-hidden px-6 pt-14 pb-28 text-center sm:pt-24 sm:pb-32 lg:pt-28 lg:pb-36">
-            <AsciiStage variant="hero" />
-            <div className="relative z-10 mx-auto max-w-3xl">
-              <span className="cf-stage-badge inline-flex items-center gap-2 rounded-full px-3.5 py-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.12em] backdrop-blur-xs">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${isLight ? 'bg-[#0284C7]' : 'bg-[#E0F2FE]'}`}
-                  aria-hidden="true"
-                />
-                {home.hero.eyebrow}
-              </span>
+          {done ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+          {done ? d.copied : d.copy}
+        </button>
+      </div>
+      <pre className="overflow-x-auto p-4 text-[12.5px] leading-relaxed">
+        <code>{CURL}</code>
+      </pre>
+    </div>
+  );
+}
 
-              <h1 className="cf-stage-heading mt-6 font-display text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl lg:text-[3.75rem] lg:leading-[1.06]">
-                {home.hero.headline}
-              </h1>
+export default function HomePage() {
+  const { t, locale } = useI18n();
+  const s = t.site;
+  useDocumentMeta({ title: s.meta.title, description: s.meta.description, canonicalPath: ROUTES.home });
+  const shop = demoShopUrl();
 
-              <p className="cf-stage-body mx-auto mt-6 max-w-2xl text-base leading-relaxed sm:text-lg">
-                {home.hero.subheadline}
-              </p>
-
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-                <Button variant="white" to={`${ROUTES.enterprise}#inquiry`}>
-                  <span>{home.hero.primaryCta}</span>
-                  <ArrowRight size={16} weight="bold" aria-hidden="true" />
-                </Button>
-                <Button variant="outlineLight" to={ROUTES.platform}>
-                  {home.hero.secondaryCta}
-                </Button>
-              </div>
-
-              <div className="cf-stage-badge mt-7 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium">
-                <ShieldCheck
-                  size={15}
-                  weight="fill"
-                  className={`shrink-0 ${isLight ? 'text-[#0284C7]' : 'text-[#E0F2FE]'}`}
-                  aria-hidden="true"
-                />
-                <span>{home.hero.boundaryPill}</span>
-              </div>
-            </div>
-          </div>
-        </CornerFrame>
-      </section>
-
-      {/* SECTION 2 — ASCII EARTH TRUST SPHERE + 3-COLUMN CORNER-PINNED MATRIX */}
-      <section data-ascii-scene="crypto" data-ascii-side="left" className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
-        <div className="mx-auto max-w-[1200px]">
-          <RevealSection>
-            <SectionHeader
-              align="center"
-              eyebrow={home.hero.diagram.title}
-              title={home.hero.diagram.subtitle}
-            />
-          </RevealSection>
-
-          <RevealSection delay={0.05} className="mt-10">
-            <TrustNetworkHeroDiagram />
-          </RevealSection>
-
-          {/* 3-Column Architectural Grid with Corner Nodes */}
-          <CornerFrame className="mt-8">
-            <dl className="grid divide-y divide-[var(--ng-border-subtle)] md:grid-cols-3 md:divide-x md:divide-y-0">
-              {home.hero.trustPoints.map((pt, idx) => (
-                <div key={pt.label} className="flex min-w-0 flex-col justify-between p-6">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
-                        {pt.label}
-                      </dt>
-                      <span className="font-mono-tabular text-[11px] text-[var(--ng-text-muted)]">
-                        0{idx + 1}
-                      </span>
-                    </div>
-                    <dd className="mt-2 font-display text-base font-bold text-[var(--ng-text-primary)]">
-                      {pt.value}
-                    </dd>
-                    <dd className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
-                      {pt.detail}
-                    </dd>
-                  </div>
-                </div>
-              ))}
-            </dl>
-          </CornerFrame>
-        </div>
-      </section>
-
-      {/* SECTION 3 — 50/50 OPERATIONAL SILOS VS LIGHT-BLUE UNIFIED SPLIT + 3 TRIAGE SITUATIONS */}
-      <section data-ascii-scene="radar" data-ascii-side="right" className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
-        <div className="mx-auto max-w-[1200px]">
-          <RevealSection>
-            <SectionHeader
-              align="center"
-              eyebrow={home.problem.eyebrow}
-              title={home.problem.title}
-              description={home.problem.description}
-            />
-          </RevealSection>
-
-          <RevealSection delay={0.05} className="mt-10">
-            <FragmentedVsUnifiedDiagram />
-          </RevealSection>
-
-          <div className="mt-10">
-            <h3 className="mb-4 font-display text-lg font-bold text-[var(--ng-text-primary)]">
-              {home.problem.situationsTitle}
-            </h3>
-            <CornerFrame>
-              <div className="grid divide-y divide-[var(--ng-border-subtle)] lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-                {home.problem.situations.map((item) => (
-                  <article key={item.key} className="flex min-w-0 flex-col justify-between p-6">
-                    <div>
-                      <StatusBadge variant={item.key} />
-                      <h4 className="mt-4 font-display text-lg font-bold text-[var(--ng-text-primary)]">
-                        {item.title}
-                      </h4>
-                      <p className="mt-2.5 text-sm leading-relaxed text-[var(--ng-text-secondary)]">
-                        {item.description}
-                      </p>
-                    </div>
-                    <div className="mt-4">
-                      <AsciiTriageSignature variant={item.key} />
-                      <p className="mt-3.5 border-t border-[var(--ng-border-subtle)] pt-3 text-xs leading-relaxed text-[var(--ng-text-muted)]">
-                        {item.riskIfConfused}
-                      </p>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </CornerFrame>
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 4 — TABBED PLATFORM, INLINE PIPELINE & 5-STAGE DEPLOYMENT MATRIX */}
-      <section data-ascii-scene="system" data-ascii-side="left" className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
-        <div className="mx-auto max-w-[1200px]">
-          <RevealSection>
-            <SectionHeader
-              align="center"
-              eyebrow={home.approach.eyebrow}
-              title={home.approach.title}
-              description={home.approach.description}
-            />
-          </RevealSection>
-
-          {/* Centered Tablist Bar */}
-          <div className="mt-8 flex justify-center">
-            <div
-              role="tablist"
-              aria-label={home.approach.eyebrow}
-              className="inline-flex flex-wrap justify-center gap-1.5 rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-surface)] p-1.5"
-            >
-              {home.approach.cards.map((card, idx) => {
-                const isSelected = card.id === activeApproach?.id;
-                return (
-                  <button
-                    key={card.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setActiveApproachId(card.id)}
-                    className={`min-h-[40px] cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold ${
-                      isSelected ? 'cf-keycap-active text-[#061826]' : 'cf-keycap'
-                    }`}
-                  >
-                    {isSelected && (
-                      <AnimatedTabPill
-                        layoutId="ng-approach-tab"
-                        className="rounded-full bg-transparent"
-                      />
-                    )}
-                    <span className="relative z-10 inline-flex items-center gap-2">
-                      <span className="font-mono-tabular opacity-75">0{idx + 1}</span>
-                      <span>{card.name}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Framed Architectural Showcase + 5-Stage Grid */}
-          <CornerFrame className="mt-6">
-            {activeApproach && (
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-6 border-b border-[var(--ng-border-subtle)] p-6 sm:p-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.2fr)] lg:items-center">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h3 className="font-display text-xl font-bold text-[var(--ng-text-primary)]">
-                      {activeApproach.name}
-                    </h3>
-                    <StatusBadge variant={activeApproach.status} />
-                  </div>
-                  <p className="mt-3 text-sm leading-relaxed text-[var(--ng-text-secondary)]">
-                    {activeApproach.valueProp}
-                  </p>
-                  <ul className="mt-4 space-y-2 text-xs text-[var(--ng-text-secondary)]">
-                    {activeApproach.capabilities.map((cap) => (
-                      <li key={cap} className="flex items-start gap-2">
-                        <CheckCircle
-                          size={14}
-                          weight="fill"
-                          className="mt-0.5 shrink-0 text-[var(--ng-accent-text)]"
-                          aria-hidden="true"
-                        />
-                        <span>{cap}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-6 flex flex-wrap gap-3">
-                    <Button to={activeApproach.to}>{activeApproach.ctaLabel}</Button>
-                    <Button variant="outline" to={`${ROUTES.enterprise}#inquiry`}>
-                      {home.deployment.cta}
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Living Process Topology + Dynamic ASCII Module Blueprint */}
-                <div className="min-w-0 space-y-4">
-                  <div className="ng-ascii-console p-4 sm:p-5">
-                    <div className="mb-3 flex items-center justify-between font-mono-tabular text-[11px]">
-                      <span className="text-[var(--ng-text-muted)]">Customer App & Devices</span>
-                      <span className="font-semibold text-[var(--ng-accent-text)]">
-                        Core Banking / PSP
-                      </span>
-                    </div>
-                    <AsciiProcessFlow
-                      mode="platform"
-                      activeStage={Math.max(
-                        0,
-                        home.approach.cards.findIndex((c) => c.id === activeApproach.id),
-                      )}
-                      status={
-                        activeApproach.status === 'ROADMAP'
-                          ? 'warning'
-                          : activeApproach.status === 'AVAILABLE'
-                            ? 'ok'
-                            : 'active'
-                      }
-                      caption="T R U S T   ·   O R C H E S T R A T I O N"
-                    />
-                    <div className="mt-3">
-                      <AsciiLivePipelineBus
-                        mode="six-step"
-                        activeStepIndex={Math.max(
-                          1,
-                          home.approach.cards.findIndex((c) => c.id === activeApproach.id) + 1,
-                        )}
-                      />
-                    </div>
-                    <p className="mt-3 text-center font-mono-tabular text-[11px] text-[var(--ng-text-muted)]">
-                      {home.deployment.nonReplacementNote}
-                    </p>
-                  </div>
-
-                  <AsciiModuleBlueprint moduleId={activeApproach.id as AsciiModuleId} />
-                </div>
-              </div>
-            )}
-
-            {/* 5-Column Stage Matrix */}
-            <div className="grid divide-y divide-[var(--ng-border-subtle)] md:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
-              {home.deployment.stages.map((stage) => (
-                <div key={stage.step} className="flex min-w-0 flex-col justify-between p-5">
-                  <div>
-                    <span className="font-mono-tabular text-xs font-bold text-[var(--ng-accent-text)]">
-                      STAGE {stage.step}
-                    </span>
-                    <h4 className="mt-1.5 font-display text-sm font-bold text-[var(--ng-text-primary)]">
-                      {stage.title}
-                    </h4>
-                    <p className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
-                      {stage.description}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 pt-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      {stage.modules.map((mod) => (
-                        <span
-                          key={mod}
-                          className="rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-elevated)] px-2.5 py-0.5 font-mono-tabular text-[10px] text-[var(--ng-text-secondary)]"
-                        >
-                          {mod}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CornerFrame>
-        </div>
-      </section>
-
-      {/* SECTION 5 — CLOUDFLARE ASYMMETRIC BENTO GRID + LIVE AI MATCHING WORKBENCH + PRODUCTS */}
-      <section data-ascii-scene="pipeline" data-ascii-side="right" className="px-4 py-12 sm:px-6 lg:px-8 lg:py-18">
-        <div className="mx-auto max-w-[1200px]">
-          <RevealSection>
-            <SectionHeader
-              align="center"
-              eyebrow={home.productsSection.eyebrow}
-              title={home.productsSection.title}
-              description={home.productsSection.description}
-            />
-          </RevealSection>
-
-          {/* Bento Row 1: Wide Deployment Pipeline Card (Left) + Sky-Blue Ecosystem Card (Right) */}
-          <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-            <CornerFrame className="flex min-w-0 flex-col justify-between p-6 sm:p-8">
-              <div>
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)]">
-                    <img
-                      src={isLight ? '/noos-mark-sky-deep.png' : '/noos-mark-sky.png'}
-                      alt=""
-                      aria-hidden="true"
-                      className="h-5 w-auto"
-                    />
-                  </div>
-                  <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
-                    01–04 · ENTERPRISE INTEGRATION
-                  </span>
-                </div>
-
-                <h3 className="mt-3 font-display text-lg font-bold text-[var(--ng-text-primary)]">
-                  {home.deployment.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--ng-text-muted)]">
-                  {home.deployment.description}
-                </p>
-
-                <div className="mt-5 border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] divide-y divide-[var(--ng-border-subtle)]">
-                  {home.deployment.stages.slice(0, 4).map((st, idx) => (
-                    <div
-                      key={st.step}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2 font-mono-tabular text-xs"
-                    >
-                      <span className="font-semibold text-[var(--ng-accent-text)]">
-                        {st.step} · {st.modules[0] ?? 'NoosGuard'}
-                      </span>
-                      <span className="hidden text-[var(--ng-text-muted)] sm:inline">{st.title}</span>
-                      <span
-                        className={`inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold ${
-                          isLight ? 'text-emerald-700' : 'text-emerald-400'
-                        }`}
-                      >
-                        {idx === 0 ? 'Active' : 'Ready'}
-                        <CheckCircle size={13} weight="fill" aria-hidden="true" />
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-4">
-                  <AsciiBentoLiveTerminal mode="deploy-relay" />
-                </div>
-              </div>
-
-              <div className="mt-5 flex flex-wrap gap-2 border-t border-[var(--ng-border-subtle)] pt-4">
-                {home.deployment.integrationTargets.map((target) => (
-                  <span
-                    key={target}
-                    className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-elevated)] px-2.5 py-1 font-mono-tabular text-[11px] text-[var(--ng-text-secondary)]"
-                  >
-                    {target}
-                  </span>
-                ))}
-              </div>
-            </CornerFrame>
-
-            {/* Square Corner-Pinned Sky-Blue Ecosystem Panel */}
-            <CornerFrame
-              surfaceClassName="cf-stage-feature"
-              borderClassName={isLight ? 'border-[#38BDF8]' : 'border-sky-300/45'}
-              className="flex min-w-0 flex-col justify-between p-6 sm:p-8"
-            >
-              <div>
-                <div>
-                  <span
-                    className={`inline-flex items-center gap-1.5 font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] ${
-                      isLight ? 'text-[#075985]' : 'text-sky-100'
-                    }`}
-                  >
-                    <UsersThree size={16} weight="bold" aria-hidden="true" />
-                    <span>{home.ecosystem.amazooCard.role}</span>
-                  </span>
-                  <div className="mt-2">
-                    <StatusBadge
-                      variant="DEMO"
-                      surface={isLight ? 'light' : 'dark'}
-                      customLabel={home.ecosystem.amazooCard.badge}
-                    />
-                  </div>
-                </div>
-                <h3 className="cf-stage-heading mt-4 font-display text-2xl font-bold">
-                  {home.ecosystem.amazooCard.name}
-                </h3>
-                <p className="cf-stage-body mt-2.5 text-sm leading-relaxed">
-                  {home.ecosystem.amazooCard.description}
-                </p>
-              </div>
-
-              <div className="mt-6 space-y-4">
-                <AsciiBentoLiveTerminal mode="amazoo-sandbox" />
-                <div
-                  className={`border border-l-2 p-3.5 text-xs leading-relaxed ${
-                    isLight
-                      ? 'border-[#0284C7]/30 border-l-[#0284C7] bg-white/85 text-[#082F49]'
-                      : 'border-sky-200/30 border-l-sky-200 bg-[#062840]/58 text-sky-50'
-                  }`}
-                >
-                  {home.ecosystem.amazooCard.scopeBoundary}
-                </div>
-                <Button variant="white" to={ROUTES.ecosystem} className="w-full">
-                  <span>{home.ecosystem.title}</span>
-                  <ArrowRight size={15} weight="bold" aria-hidden="true" />
-                </Button>
-              </div>
-            </CornerFrame>
-          </div>
-
-          {/* Bento Row 2: Narrow Security Governance Card (Left) + Wide AI Telemetry Card (Right) */}
-          <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]">
-            <CornerFrame className="flex min-w-0 flex-col justify-between p-6 sm:p-8">
-              <div>
-                <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
-                  {home.securityPrinciples.eyebrow}
+  return (
+    <div className="mx-auto w-full max-w-[1320px]">
+      {/* ---------------- first viewport: the specimen ---------------- */}
+      <section className="grid border-b border-[var(--ng-accent)] lg:grid-cols-12">
+        <div className="flex flex-col gap-8 px-5 pb-10 pt-10 sm:px-8 lg:col-span-7 lg:border-r lg:border-[var(--ng-accent)] lg:pb-12 lg:pt-12">
+          <div className="relative">
+            <h1 className="g-display relative z-10 pb-5 pr-[16%] text-[clamp(2.4rem,5.6vw,5.25rem)] text-[var(--ng-text-primary)]">
+              {s.hero.lines.map((l) => (
+                <span key={l} className="block">
+                  {l}{' '}
                 </span>
-                <h3 className="mt-2 font-display text-lg font-bold text-[var(--ng-text-primary)]">
-                  {home.securityPrinciples.title}
-                </h3>
-                <ul className="mt-4 space-y-2.5 text-xs text-[var(--ng-text-secondary)]">
-                  {home.securityPrinciples.principles.map((pr, idx) => (
-                    <li key={pr.title} className="flex items-start gap-2">
-                      <span className="font-mono-tabular font-bold text-[var(--ng-accent-text)]">
-                        0{idx + 1}
-                      </span>
-                      <span>
-                        <strong className="text-[var(--ng-text-primary)]">{pr.title}:</strong>{' '}
-                        {pr.detail}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-5">
-                  <AsciiBentoLiveTerminal mode="zero-trust-radar" />
-                </div>
-              </div>
-
-              <div className="mt-6 space-y-3 border-t border-[var(--ng-border-subtle)] pt-4">
-                <p className="text-[11px] leading-relaxed text-[var(--ng-text-muted)]">
-                  {home.securityPrinciples.regulatoryNote}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" to={ROUTES.architecture} className="text-xs">
-                    {home.securityPrinciples.architectureLink}
-                  </Button>
-                  <Button variant="primary" to={ROUTES.security} className="text-xs">
-                    {home.securityPrinciples.securityLink}
-                  </Button>
-                </div>
-              </div>
-            </CornerFrame>
-
-            <CornerFrame className="flex min-w-0 flex-col justify-between p-6 sm:p-8">
-              <div>
-                <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
-                  {home.aiSection.eyebrow}
-                </span>
-                <h3 className="mt-2 font-display text-lg font-bold text-[var(--ng-text-primary)]">
-                  {home.aiSection.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--ng-text-muted)]">
-                  {home.aiSection.description}
-                </p>
-
-                {/* Interactive Explainable AI & HITL Observatory + Guardrail Matrix */}
-                <div className="mt-5 space-y-3">
-                  <AsciiExplainableAiObservatory />
-
-                  <div className="grid border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] divide-y divide-[var(--ng-border-subtle)] font-mono-tabular text-[10.5px] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                    <div className="p-3">
-                      <div className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
-                        CALIBRATION
-                      </div>
-                      <div className="mt-1 font-semibold text-[var(--ng-text-primary)]">
-                        Softmax T = 1.25 · 3 Classes
-                      </div>
-                    </div>
-                    <div className="p-3">
-                      <div className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
-                        SAMPLE GUARD
-                      </div>
-                      <div className="mt-1 font-semibold text-[var(--ng-text-primary)]">
-                        Lock &lt; 5 Signed Orders
-                      </div>
-                    </div>
-                    <div className="p-3">
-                      <div className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
-                        GOVERNANCE
-                      </div>
-                      <div className="mt-1 font-semibold text-[var(--ng-text-primary)]">
-                        15m Snapshot · Human Approval
-                      </div>
-                    </div>
-                  </div>
-
-                  <p className="px-1 text-xs font-medium text-[var(--ng-text-secondary)]">
-                    ↳{' '}
-                    <span className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-elevated)] px-1.5 py-0.5 font-mono-tabular text-[var(--ng-text-primary)]">
-                      normal / review / technical
-                    </span>{' '}
-                    → {home.aiSection.accountabilityStatement}
-                  </p>
-                </div>
-              </div>
-
-              {/* Flush 5-Column Square HITL Step Matrix */}
-              <div className="mt-5 grid border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] divide-y divide-[var(--ng-border-subtle)] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
-                {home.aiSection.hitlSteps.map((step) => (
-                  <div key={step.step} className="p-3">
-                    <span className="font-mono-tabular text-[10px] font-bold text-[var(--ng-accent-text)]">
-                      {step.step}
-                    </span>
-                    <div className="mt-1 text-xs font-bold text-[var(--ng-text-primary)]">
-                      {step.title}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-[var(--ng-text-muted)]">
-                      {step.actor}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CornerFrame>
+              ))}
+            </h1>
+            {/* The one gesture: a heavy blue diagonal rising from the baseline rule through the last line. */}
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 h-[92%] w-[14%]">
+              <line x1="0" y1="100" x2="100" y2="0" stroke="var(--ng-accent)" strokeWidth="4" vectorEffect="non-scaling-stroke" className="g-draw" style={{ ['--len' as string]: 200 }} />
+            </svg>
+            <div className="border-t-2 border-[var(--ng-accent)]" />
           </div>
-
-          {/* Interactive AI Triage & Continuous Matching Simulator */}
-          <div className="mt-8">
-            <AiWindowInspector />
+          <div className="max-w-xl">
+            <p className="text-[17px] leading-relaxed text-[var(--ng-text-secondary)]">{s.hero.sub}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link to={ROUTES.adminSignup} className="g-btn-primary g-diag inline-flex min-h-[48px] items-center pl-5 pr-14 text-sm">
+                {s.hero.primary}
+              </Link>
+              {shop && (
+                <a href={shop} className="g-btn g-diag inline-flex min-h-[48px] items-center !border-[var(--ng-accent)] pl-5 pr-14 text-sm !text-[var(--ng-accent-text)]">
+                  {s.hero.secondary}
+                </a>
+              )}
+            </div>
+            <p className="mt-4 text-xs text-[var(--ng-text-muted)]">{s.hero.boundary}</p>
           </div>
-
-          {/* Product Catalog + Industry Sectors inside Corner-Pinned Matrices */}
-          <div className="mt-12 space-y-8">
-            <CornerFrame>
-              <div className="border-b border-[var(--ng-border-subtle)] px-6 py-4">
-                <h3 className="font-display text-base font-bold text-[var(--ng-text-primary)]">
-                  {home.productsSection.title}
-                </h3>
-              </div>
-              <div className="grid divide-y divide-[var(--ng-border-subtle)] md:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
-                {PRODUCT_CATALOG.map((product) => {
-                  const Icon = PRODUCT_ICONS[product.id] ?? Cube;
-                  return (
-                    <article
-                      key={product.id}
-                      className="flex min-w-0 flex-col justify-between p-5 transition-colors hover:bg-[var(--ng-bg-elevated)]"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex h-8 w-8 items-center justify-center border border-[var(--ng-accent-border)] bg-[var(--ng-bg-tint)] text-[var(--ng-accent-text)]">
-                            <Icon size={17} weight="duotone" aria-hidden="true" />
-                          </span>
-                          <StatusBadge variant={product.status} />
-                        </div>
-                        <h4 className="mt-3 font-display text-base font-bold text-[var(--ng-text-primary)]">
-                          {product.name}
-                        </h4>
-                        <p className="mt-1 text-[11px] font-medium text-[var(--ng-accent-text)]">
-                          {pick(product.tagline)}
-                        </p>
-                        <p className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
-                          {pick(product.shortDescription)}
-                        </p>
-                      </div>
-                      <div>
-                        <Link
-                          to={product.route}
-                          className="mt-3.5 inline-flex items-center gap-1 text-xs font-semibold text-[var(--ng-accent-text)] hover:underline"
-                        >
-                          <span>{home.productsSection.learnMore}</span>
-                          <ArrowRight size={13} weight="bold" aria-hidden="true" />
-                        </Link>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </CornerFrame>
-
-            <CornerFrame>
-              <div className="border-b border-[var(--ng-border-subtle)] px-6 py-4">
-                <h3 className="font-display text-base font-bold text-[var(--ng-text-primary)]">
-                  {home.whoWeServe.title}
-                </h3>
-              </div>
-              <div className="grid divide-y divide-[var(--ng-border-subtle)] md:grid-cols-2 lg:divide-x">
-                {home.whoWeServe.industries.map((ind) => (
-                  <article key={ind.id} className="flex min-w-0 flex-col justify-between p-6">
-                    <div>
-                      <div className="flex items-center gap-2 text-[var(--ng-accent-text)]">
-                        <Buildings size={18} weight="duotone" aria-hidden="true" />
-                        <h4 className="font-display text-base font-bold text-[var(--ng-text-primary)]">
-                          {ind.title}
-                        </h4>
-                      </div>
-                      <p className="mt-2 text-xs leading-relaxed text-[var(--ng-text-muted)]">
-                        {ind.summary}
-                      </p>
-                    </div>
-                    <div className="mt-3">
-                      <div className="mt-3.5 flex flex-wrap gap-1.5">
-                        {ind.relevantModules.map((mod) => (
-                          <span
-                            key={mod}
-                            className="cf-pill rounded-full px-2.5 py-0.5 font-mono-tabular text-[11px] font-semibold"
-                          >
-                            {mod}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </CornerFrame>
-          </div>
+        </div>
+        <div className="border-t border-[var(--ng-accent)] p-5 sm:p-8 lg:col-span-5 lg:border-t-0">
+          <LiveSpecimen />
         </div>
       </section>
 
-      {/* SECTION 6 — CLOUDFLARE LIGHT-BLUE BOTTOM CALLOUT STAGE + FLOATING TILES + TICKER */}
-      <section data-ascii-scene="stage" className="px-4 pt-4 sm:px-6 lg:px-8">
-        <CornerFrame
-          surfaceClassName="cf-sky-stage"
-          borderClassName={isLight ? 'border-[#93C5FD]' : 'border-sky-300/40'}
-          className="mx-auto max-w-[1320px]"
-        >
-          <div className="relative overflow-hidden">
-            <AsciiStage variant="cta" />
-
-            <div className="relative z-10 mx-auto max-w-2xl px-6 py-20 text-center sm:py-24">
-              <h2 className="cf-stage-heading font-display text-3xl font-extrabold tracking-[-0.025em] sm:text-5xl">
-                {home.finalCta.title}
-              </h2>
-              <p className="cf-stage-body mx-auto mt-4 max-w-xl text-base leading-relaxed">
-                {home.finalCta.description}
-              </p>
-              <div className="mt-8 flex flex-wrap justify-center gap-3.5">
-                <Button variant="white" to={`${ROUTES.enterprise}#inquiry`}>
-                  <span>{home.finalCta.primaryCta}</span>
-                  <ArrowRight size={16} weight="bold" aria-hidden="true" />
-                </Button>
-                <Button variant="outlineLight" to={ROUTES.contact}>
-                  {home.finalCta.secondaryCta}
-                </Button>
-              </div>
-            </div>
-
-            {/* Bottom Stage Ticker Strip */}
-            <div className="cf-stage-ticker relative z-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 px-6 py-3.5 font-mono-tabular text-[11px] font-medium">
-              <span className="inline-flex items-center gap-1.5">
-                <LockKey size={13} aria-hidden="true" />
-                ECDSA P-256 · Extractable=false Sandbox
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Cpu size={13} aria-hidden="true" />
-                ng-window-v1 Explainable Margin Scoring
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck size={13} aria-hidden="true" />
-                Human-in-the-Loop Policy Snapshots
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <PlugsConnected size={13} aria-hidden="true" />
-                Non-Replacement Complementary Trust Layer
-              </span>
-            </div>
+      {/* ---------------- facts strip ---------------- */}
+      <section aria-label="NoosGuard" className="grid grid-cols-2 border-b border-[var(--ng-accent)] lg:grid-cols-4">
+        {s.facts.map((f, n) => (
+          <div key={f.label} className={`px-5 py-6 sm:px-8 ${n % 2 === 0 ? 'border-r' : ''} ${n < 2 ? 'border-b lg:border-b-0' : ''} ${n === 1 ? 'lg:border-r' : ''} border-[var(--ng-accent)]`}>
+            <p className="font-display text-4xl font-bold text-[var(--ng-accent-text)]">{f.figure}</p>
+            <p className="mt-1 text-sm text-[var(--ng-text-secondary)]">{f.label}</p>
           </div>
-        </CornerFrame>
+        ))}
+      </section>
+
+      {/* ---------------- pipeline: what a payment passes through ---------------- */}
+      <section className="border-b border-[var(--ng-accent)] px-5 py-16 sm:px-8 lg:py-24">
+        <div className="max-w-3xl">
+          <h2 className="g-display text-[clamp(2rem,4.4vw,3.5rem)]">{s.pipeline.title}</h2>
+          <p className="mt-4 text-[17px] leading-relaxed text-[var(--ng-text-secondary)]">{s.pipeline.sub}</p>
+        </div>
+        <ol className="mt-12 grid border border-[var(--ng-accent)] md:grid-cols-5">
+          {s.pipeline.steps.map((st, n) => (
+            <li key={st.name} className="relative border-b border-[var(--ng-accent)] p-5 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0">
+              <p className="font-mono-tabular text-[11px] text-[var(--ng-text-muted)]">{n < 4 ? `${n + 1}/4` : s.pipeline.human}</p>
+              <h3 className="mt-3 font-display text-xl font-bold uppercase text-[var(--ng-accent-text)]">{st.name}</h3>
+              <p className="mt-3 text-sm font-semibold text-[var(--ng-text-primary)]">{st.ask}</p>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ng-text-secondary)]">{st.stops}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* ---------------- small sellers ---------------- */}
+      <section className="grid border-b border-[var(--ng-accent)] lg:grid-cols-12">
+        <div className="px-5 py-16 sm:px-8 lg:col-span-5 lg:border-r lg:border-[var(--ng-accent)] lg:py-24">
+          <h2 className="g-display text-[clamp(2rem,4.4vw,3.5rem)]">{s.sellers.title}</h2>
+          <p className="mt-4 text-[17px] leading-relaxed text-[var(--ng-text-secondary)]">{s.sellers.sub}</p>
+          <Link to={ROUTES.adminSignup} className="g-btn-primary g-diag mt-8 inline-flex min-h-[48px] items-center pl-5 pr-14 text-sm">
+            {s.sellers.cta}
+          </Link>
+        </div>
+        <ol className="lg:col-span-7">
+          {s.sellers.steps.map((st, n) => (
+            <li key={st.title} className="grid grid-cols-[88px_1fr] border-b border-[var(--ng-border-subtle)] last:border-b-0 sm:grid-cols-[128px_1fr]">
+              <div className="flex items-start justify-center border-r border-[var(--ng-border-subtle)] py-8 text-[var(--ng-accent)]">
+                <CellFigure text={String(n + 1)} cell={8} />
+              </div>
+              <div className="px-5 py-8 sm:px-8">
+                <h3 className="font-display text-xl font-bold uppercase">{st.title}</h3>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--ng-text-secondary)]">{st.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* ---------------- explainable AI ---------------- */}
+      <section className="grid border-b border-[var(--ng-accent)] lg:grid-cols-12">
+        <div className="px-5 py-16 sm:px-8 lg:col-span-6 lg:py-24">
+          <h2 className="g-display text-[clamp(2rem,4.4vw,3.5rem)]">{s.ai.title}</h2>
+          <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-[var(--ng-text-secondary)]">{s.ai.sub}</p>
+        </div>
+        <figure className="border-t border-[var(--ng-accent)] px-5 py-10 sm:px-8 lg:col-span-6 lg:border-l lg:border-t-0 lg:py-16">
+          <figcaption className="text-xs text-[var(--ng-text-muted)]">{s.ai.sample}</figcaption>
+          <div className="mt-4 flex items-end justify-between gap-4 border-b border-[var(--ng-border-subtle)] pb-5">
+            <span className="g-label">{s.ai.score}</span>
+            <span className="text-[var(--ng-review)]">
+              <CellFigure text={locale === 'vi' ? '0,86' : '0.86'} cell={8} />
+            </span>
+          </div>
+          <ul className="mt-5 space-y-3">
+            {s.ai.features.map((f) => (
+              <li key={f.name} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 text-sm">
+                <span className="text-[var(--ng-text-primary)]">{f.name}</span>
+                <span className="font-mono-tabular text-xs text-[var(--ng-text-muted)]">+{f.value.toFixed(2)}</span>
+                <span className="col-span-2 block h-2 bg-[var(--ng-bg-elevated)]">
+                  <span className="block h-full bg-[var(--ng-ai)]" style={{ width: `${(f.value / 0.31) * 100}%` }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 border-t border-[var(--ng-border-subtle)] pt-4 text-sm font-semibold text-[var(--ng-review)]">{s.ai.outcome}</p>
+        </figure>
+      </section>
+
+      {/* ---------------- developers ---------------- */}
+      <section className="grid border-b border-[var(--ng-accent)] lg:grid-cols-12">
+        <div className="px-5 py-16 sm:px-8 lg:col-span-5 lg:py-24">
+          <h2 className="g-display text-[clamp(2rem,4.4vw,3.5rem)]">{s.developers.title}</h2>
+          <p className="mt-4 text-[17px] leading-relaxed text-[var(--ng-text-secondary)]">{s.developers.sub}</p>
+          <Link to={ROUTES.productApi} className="mt-6 inline-flex items-center gap-1.5 font-display text-sm font-semibold uppercase tracking-[0.03em] text-[var(--ng-accent-text)] hover:underline">
+            {s.developers.docs} <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+        <div className="px-5 pb-16 sm:px-8 lg:col-span-7 lg:py-24">
+          <CodeBlock />
+        </div>
+      </section>
+
+      {/* ---------------- modules ---------------- */}
+      <section className="border-b border-[var(--ng-accent)] px-5 py-16 sm:px-8 lg:py-24">
+        <h2 className="g-display text-[clamp(2rem,4.4vw,3.5rem)]">{s.modules.title}</h2>
+        <ul className="mt-10 grid border border-[var(--ng-accent)] sm:grid-cols-2 lg:grid-cols-5">
+          {PRODUCT_CATALOG.map((p) => (
+            <li key={p.id} className="border-b border-[var(--ng-accent)] last:border-b-0 sm:[&:nth-child(odd)]:border-r lg:border-b-0 lg:border-r lg:last:border-r-0">
+              <Link to={`/products/${p.slug}`} className="g-diag flex h-full flex-col gap-3 p-5 pr-12 transition-colors hover:bg-[var(--ng-accent-tint)]">
+                <span className="font-display text-xl font-bold uppercase text-[var(--ng-text-primary)]">{p.name}</span>
+                <span className="text-sm leading-snug text-[var(--ng-text-secondary)]">{p.tagline[locale]}</span>
+                <span className="mt-auto pt-2">
+                  <StatusBadge variant={p.status} />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* ---------------- close: the blue plate ---------------- */}
+      <section className="relative overflow-hidden bg-[var(--ng-accent)] px-5 py-20 text-[var(--ng-accent-ink)] sm:px-8 lg:py-28">
+        <div className="relative z-10 max-w-3xl">
+          <h2 className="g-display text-[clamp(2.25rem,5.5vw,4.5rem)]">{s.close.title}</h2>
+          <p className="mt-5 max-w-xl text-[17px] leading-relaxed opacity-90">{s.close.sub}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to={ROUTES.adminSignup} className="g-diag inline-flex min-h-[48px] items-center border border-white bg-white pl-5 pr-14 font-display text-sm font-semibold uppercase tracking-[0.03em] text-[#0040c2] hover:bg-transparent hover:text-white">
+              {s.close.primary}
+            </Link>
+            <Link to={ROUTES.adminLogin} className="g-diag inline-flex min-h-[48px] items-center border border-white pl-5 pr-14 font-display text-sm font-semibold uppercase tracking-[0.03em] text-white hover:bg-white/10">
+              {s.close.secondary}
+            </Link>
+          </div>
+        </div>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="pointer-events-none absolute -right-10 bottom-0 h-full w-1/2 opacity-90">
+          <line x1="0" y1="100" x2="100" y2="0" stroke="white" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+        </svg>
       </section>
     </div>
   );

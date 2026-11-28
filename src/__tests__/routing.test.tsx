@@ -26,7 +26,7 @@ describe('NoosGuard routing and bilingual experience', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: /Kiến tạo niềm tin cho mọi giao dịch số\./i,
+        name: /Mỗi giao dịch\s+đều được\s+kiểm chứng/i,
       }),
     ).toBeInTheDocument();
 
@@ -39,7 +39,7 @@ describe('NoosGuard routing and bilingual experience', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: /Trust, Engineered for the Digital World\./i,
+        name: /Every payment\s+checked\s+and explained/i,
       }),
     ).toBeInTheDocument();
   });

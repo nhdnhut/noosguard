@@ -58,7 +58,7 @@ export default function AdminSystemPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={o.systemTitle} subtitle={o.systemSubtitle} aside={<Pill tone="info">{t.console.common.live}</Pill>} />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Stat label={f.latency} value={`${data.database.latencyMs} ms`} tone={data.database.latencyMs < 50 ? 'ok' : 'warn'} />
         <Stat label={f.uptime} value={uptime(data.process.uptimeSeconds)} />
         <Stat label={f.rss} value={`${data.process.rssMb} MB`} />

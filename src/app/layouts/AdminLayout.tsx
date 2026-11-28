@@ -4,7 +4,6 @@ import { AdminTopbar } from '../../components/admin/AdminTopbar';
 import { DemoBanner } from '../../components/admin/DemoBanner';
 import { RequireConsoleAuth, useConsole } from '../../console/ConsoleAuth';
 import { Callout } from '../../console/ui';
-import { AsciiField } from '../../components/ascii/schematic/AsciiField';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -22,12 +21,10 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     >
       <a
         href="#admin-main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#38BDF8] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[#061826]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-[var(--ng-accent)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--ng-accent-ink)]"
       >
         {t.common.skipToContent}
       </a>
-
-      <AsciiField routeKey="admin" quiet />
 
       <AdminSidebar
         mobileOpen={mobileMenuOpen}

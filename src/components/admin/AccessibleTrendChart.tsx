@@ -49,7 +49,7 @@ export function AccessibleTrendChart() {
             type="button"
             onClick={() => setFrozen((prev) => !prev)}
             aria-pressed={frozen}
-            className="cf-admin-keycap inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[var(--ng-admin-text)]"
+            className="cf-admin-keycap inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 px-4 text-xs font-medium text-[var(--ng-admin-text)]"
           >
             {frozen ? (
               <Play size={13} aria-hidden="true" />
@@ -59,12 +59,12 @@ export function AccessibleTrendChart() {
             <span>{dashboard.chartFreezeToggle}</span>
           </button>
 
-          <div className="inline-flex gap-1 rounded-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-0.5">
+          <div className="inline-flex gap-1 border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('chart')}
               aria-pressed={viewMode === 'chart'}
-              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold ${
+              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-3.5 text-xs font-semibold ${
                 viewMode === 'chart'
                   ? 'cf-admin-keycap-active text-[#061826]'
                   : 'cf-admin-keycap text-[var(--ng-admin-text-muted)]'
@@ -79,7 +79,7 @@ export function AccessibleTrendChart() {
               type="button"
               onClick={() => setViewMode('table')}
               aria-pressed={viewMode === 'table'}
-              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold ${
+              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-3.5 text-xs font-semibold ${
                 viewMode === 'table'
                   ? 'cf-admin-keycap-active text-[#061826]'
                   : 'cf-admin-keycap text-[var(--ng-admin-text-muted)]'

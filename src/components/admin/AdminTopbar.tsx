@@ -102,16 +102,16 @@ export function AdminTopbar({
               type="button"
               onClick={onOpenMobileMenu}
               aria-label={t.common.nav.openMenu}
-              className="cf-admin-keycap inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--ng-admin-text)] lg:hidden"
+              className="cf-admin-keycap inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center text-[var(--ng-admin-text)] lg:hidden"
             >
               <List size={20} aria-hidden="true" />
             </button>
 
-            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs">
+            <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-xs sm:flex">
               <Link
                 to={ROUTES.admin}
                 className={`shrink-0 whitespace-nowrap font-mono-tabular font-semibold uppercase tracking-[0.06em] text-[var(--ng-admin-text-muted)] ${
-                  adminTheme === 'dark' ? 'hover:text-[#7DD3FC]' : 'hover:text-[#0369A1]'
+                  'hover:text-[var(--ng-accent-text)]'
                 }`}
               >
                 NoosGuard
@@ -133,11 +133,11 @@ export function AdminTopbar({
                 setQuickOpen(true);
               }}
               aria-label={shell.quickSearchHint}
-              className="cf-admin-keycap hidden min-h-[38px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3 text-xs text-[var(--ng-admin-text-muted)] lg:inline-flex"
+              className="cf-admin-keycap hidden min-h-[38px] shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-3 text-xs text-[var(--ng-admin-text-muted)] lg:inline-flex"
             >
               <MagnifyingGlass size={14} aria-hidden="true" />
               <span className="hidden xl:inline">{shell.quickSearchHint}</span>
-              <kbd className="rounded-full border border-[var(--ng-admin-border)] px-1.5 py-0.5 font-mono-tabular text-[10px]">
+              <kbd className=" border border-[var(--ng-admin-border)] px-1.5 py-0.5 font-mono-tabular text-[10px]">
                 ⌘K
               </kbd>
             </button>
@@ -146,7 +146,7 @@ export function AdminTopbar({
               type="button"
               onClick={() => setLocale(locale === 'vi' ? 'en' : 'vi')}
               aria-label={`${t.common.languageLabel}: ${locale.toUpperCase()}`}
-              className="cf-admin-keycap inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[var(--ng-admin-text)]"
+              className="cf-admin-keycap inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap px-3 text-xs font-semibold text-[var(--ng-admin-text)]"
             >
               <Globe size={14} aria-hidden="true" />
               <span>{locale.toUpperCase()}</span>
@@ -158,18 +158,18 @@ export function AdminTopbar({
               aria-checked={mode === 'test'}
               onClick={() => setMode(mode === 'test' ? 'live' : 'test')}
               title={mode === 'test' ? t.console.mode.banner : t.console.mode.liveBanner}
-              className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs font-semibold ${
+              className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 border px-3 font-display text-xs font-semibold uppercase tracking-[0.03em] ${
                 mode === 'test'
-                  ? 'border-amber-400 bg-amber-50 text-amber-900 [[data-admin-theme=dark]_&]:border-amber-400/60 [[data-admin-theme=dark]_&]:bg-amber-500/15 [[data-admin-theme=dark]_&]:text-amber-200'
-                  : 'border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] text-[var(--ng-admin-text)]'
+                  ? 'border-dashed border-[var(--ng-accent)] bg-[var(--ng-accent-tint)] text-[var(--ng-accent-text)]'
+                  : 'border-[var(--ng-admin-text)] bg-[var(--ng-admin-card)] text-[var(--ng-admin-text)]'
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`relative inline-block h-4 w-7 rounded-full transition-colors ${mode === 'test' ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                className={`relative inline-block h-4 w-7 transition-colors ${mode === 'test' ? 'bg-[var(--ng-accent)]' : 'bg-[var(--ng-admin-text)]'}`}
               >
                 <span
-                  className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-transform ${mode === 'test' ? 'translate-x-0.5' : 'translate-x-3.5'}`}
+                  className={`absolute top-0.5 h-3 w-3 bg-white transition-transform ${mode === 'test' ? 'translate-x-0.5' : 'translate-x-3.5'}`}
                 />
               </span>
               {mode === 'test' ? t.console.mode.test : t.console.mode.live}
@@ -181,7 +181,7 @@ export function AdminTopbar({
               aria-label={
                 adminTheme === 'dark' ? t.admin.settings.themeLight : t.admin.settings.themeDark
               }
-              className="cf-admin-keycap inline-flex min-h-[38px] min-w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--ng-admin-text)]"
+              className="cf-admin-keycap inline-flex min-h-[38px] min-w-[38px] shrink-0 cursor-pointer items-center justify-center text-[var(--ng-admin-text)]"
             >
               {adminTheme === 'dark' ? (
                 <Sun size={16} aria-hidden="true" />
@@ -196,14 +196,14 @@ export function AdminTopbar({
                 onClick={() => setNotifOpen((prev) => !prev)}
                 aria-expanded={notifOpen}
                 aria-label={cn.title}
-                className="cf-admin-keycap inline-flex min-h-[38px] min-w-[38px] cursor-pointer items-center justify-center rounded-full text-[var(--ng-admin-text)]"
+                className="cf-admin-keycap inline-flex min-h-[38px] min-w-[38px] cursor-pointer items-center justify-center text-[var(--ng-admin-text)]"
               >
                 <Bell size={16} aria-hidden="true" />
-                {live.length > 0 && <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-amber-500" />}
+                {live.length > 0 && <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-[var(--ng-accent)]" />}
               </button>
 
               {notifOpen && (
-                <div className="cf-admin-panel absolute right-0 top-full mt-2 w-80 rounded-xl p-3 shadow-lg">
+                <div className="cf-admin-panel absolute right-0 top-full mt-2 w-80 p-3 shadow-lg">
                   <div className="flex items-center justify-between border-b border-[var(--ng-admin-border)] pb-2">
                     <span className="text-xs font-bold text-[var(--ng-admin-text)]">
                       {cn.title}
@@ -212,7 +212,7 @@ export function AdminTopbar({
                       type="button"
                       onClick={() => setNotifOpen(false)}
                       aria-label={t.common.nav.closeMenu}
-                      className="cursor-pointer rounded-full p-1 text-[var(--ng-admin-text-muted)] hover:text-[var(--ng-admin-text)]"
+                      className="cursor-pointer p-1 text-[var(--ng-admin-text-muted)] hover:text-[var(--ng-admin-text)]"
                     >
                       <X size={14} aria-hidden="true" />
                     </button>
@@ -226,11 +226,11 @@ export function AdminTopbar({
                           <Link
                             to={n.to}
                             onClick={() => setNotifOpen(false)}
-                            className="block rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-2.5 text-xs hover:border-[var(--ng-accent)]"
+                            className="block border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] p-2.5 text-xs hover:border-[var(--ng-accent)]"
                           >
                             <span
                               className={`text-[10px] font-semibold uppercase ${
-                                adminTheme === 'dark' ? 'text-[#7DD3FC]' : 'text-[#0369A1]'
+                                'text-[var(--ng-accent-text)]'
                               }`}
                             >
                               {n.tag}
@@ -245,8 +245,8 @@ export function AdminTopbar({
               )}
             </div>
 
-            <div className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] px-3 py-1.5 text-xs xl:flex">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#38BDF8] font-mono-tabular text-[10px] font-bold text-[#061826]">
+            <div className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] px-3 py-1.5 text-xs xl:flex">
+              <span className="inline-flex h-5 w-5 items-center justify-center bg-[var(--ng-accent)] font-mono-tabular text-[10px] font-bold text-[var(--ng-accent-ink)]">
                 {(user?.name ?? 'NG').slice(0, 2).toUpperCase()}
               </span>
               <span className="font-medium text-[var(--ng-admin-text)]">{user?.name}</span>
@@ -262,11 +262,11 @@ export function AdminTopbar({
           aria-label={shell.quickSearchHint}
           className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-20 backdrop-blur-xs"
         >
-          <div className="cf-admin-panel w-full max-w-lg rounded-xl p-4 text-[var(--ng-admin-text)] shadow-xl">
+          <div className="cf-admin-panel w-full max-w-lg p-4 text-[var(--ng-admin-text)] shadow-xl">
             <div className="flex items-center gap-2 border-b border-[var(--ng-admin-border)] pb-3">
               <MagnifyingGlass
                 size={18}
-                className={adminTheme === 'dark' ? 'text-[#38BDF8]' : 'text-[#0284C7]'}
+                className={'text-[var(--ng-accent)]'}
                 aria-hidden="true"
               />
               <input
@@ -281,7 +281,7 @@ export function AdminTopbar({
                 type="button"
                 onClick={() => setQuickOpen(false)}
                 aria-label={t.common.nav.closeMenu}
-                className="min-h-[36px] min-w-[36px] cursor-pointer rounded-full text-[var(--ng-admin-text-muted)] hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)]"
+                className="min-h-[36px] min-w-[36px] cursor-pointer text-[var(--ng-admin-text-muted)] hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)]"
               >
                 <X size={16} aria-hidden="true" />
               </button>
@@ -296,12 +296,12 @@ export function AdminTopbar({
                         navigate(item.path);
                         setQuickOpen(false);
                       }}
-                      className="flex min-h-[42px] w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-[var(--ng-admin-hover)]"
+                      className="flex min-h-[42px] w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-sm hover:bg-[var(--ng-admin-hover)]"
                     >
                       <span>{item.label}</span>
                       <span
                         className={`font-mono-tabular text-xs font-medium ${
-                          adminTheme === 'dark' ? 'text-[#7DD3FC]' : 'text-[#0369A1]'
+                          'text-[var(--ng-accent-text)]'
                         }`}
                       >
                         {item.path}

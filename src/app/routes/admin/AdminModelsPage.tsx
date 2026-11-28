@@ -190,7 +190,7 @@ function ModelDetail({ model }: { model: ModelRow }) {
           {fill(d.labCaution, { share: Math.round(((model.training.sources?.lab ?? 0) / model.training.examples) * 100) })}
         </Callout>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Stat label={d.auc} value={num(v.auc)} tone={v.auc && v.auc > 0.85 ? 'ok' : 'warn'} />
         <Stat label={d.logLoss} value={num(v.logLoss)} />
         <Stat label={d.brier} value={num(v.brier)} />
@@ -215,7 +215,7 @@ function ModelDetail({ model }: { model: ModelRow }) {
           {!shadow.data || shadow.data.sessions === 0 ? (
             <p className="text-xs text-[var(--ng-admin-text-muted)]">{d.shadowEmpty}</p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
               <Stat label={d.sessions} value={shadow.data.sessions} />
               <Stat label={d.agreement} value={pct(shadow.data.agreement)} tone="info" />
               <Stat label={d.shadowHolds} value={shadow.data.shadowHolds} tone="warn" />

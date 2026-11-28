@@ -89,11 +89,11 @@ export function OpsLayout({ children }: { children: ReactNode }) {
         <div className="flex h-14 items-center justify-between border-b border-[var(--ng-admin-border)] px-4">
           <div className="flex items-center gap-2">
             <BrandLogo showParent={false} size="sm" tone={adminTheme} to={ROUTES.ops} />
-            <span className="whitespace-nowrap rounded-md border border-violet-300 bg-violet-50 px-1.5 py-0.5 font-mono-tabular text-[10px] font-bold tracking-[0.06em] text-violet-700 [[data-admin-theme=dark]_&]:border-violet-400/40 [[data-admin-theme=dark]_&]:bg-violet-400/15 [[data-admin-theme=dark]_&]:text-violet-200">
+            <span className="whitespace-nowrap bg-[var(--ng-admin-text)] px-1.5 py-0.5 font-display text-[10px] font-bold tracking-[0.06em] text-[var(--ng-admin-bg)]">
               {p.badge}
             </span>
           </div>
-          <button type="button" onClick={() => setOpen(false)} aria-label={t.common.nav.closeMenu} className="rounded-lg p-2 text-[var(--ng-admin-text-muted)] lg:hidden">
+          <button type="button" onClick={() => setOpen(false)} aria-label={t.common.nav.closeMenu} className=" p-2 text-[var(--ng-admin-text-muted)] lg:hidden">
             <X size={18} aria-hidden="true" />
           </button>
         </div>
@@ -101,7 +101,7 @@ export function OpsLayout({ children }: { children: ReactNode }) {
           {groups.map((g) => (
             <div key={g.label || 'main'}>
               {g.label && (
-                <div className="px-2.5 pb-1.5 font-mono-tabular text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--ng-admin-text-muted)]">{g.label}</div>
+                <div className="px-2.5 pb-1.5 font-display text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ng-admin-text-muted)]">{g.label}</div>
               )}
               <ul className="space-y-0.5">
                 {g.items.map((it) => (
@@ -111,9 +111,9 @@ export function OpsLayout({ children }: { children: ReactNode }) {
                       end={it.end}
                       onClick={() => setOpen(false)}
                       className={({ isActive }) =>
-                        `flex min-h-[36px] items-center gap-2.5 rounded-lg px-3 text-[13px] transition-colors ${
+                        `flex min-h-[36px] items-center gap-2.5 px-3 text-[13px] transition-colors ${
                           isActive
-                            ? 'bg-violet-50 font-semibold text-violet-800 [[data-admin-theme=dark]_&]:bg-violet-400/15 [[data-admin-theme=dark]_&]:text-violet-100'
+                            ? 'bg-[var(--ng-admin-text)] font-semibold text-[var(--ng-admin-bg)]'
                             : 'text-[var(--ng-admin-text-secondary)] hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)]'
                         }`
                       }
@@ -134,7 +134,7 @@ export function OpsLayout({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => void logout()}
-          className="mt-2 inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold text-[var(--ng-admin-text-secondary)] hover:bg-[var(--ng-admin-hover)]"
+          className="mt-2 inline-flex min-h-[32px] items-center gap-1.5 px-2 text-[11px] font-semibold text-[var(--ng-admin-text-secondary)] hover:bg-[var(--ng-admin-hover)]"
         >
           <SignOut size={14} aria-hidden="true" /> {t.console.common.signOut}
         </button>
@@ -154,12 +154,12 @@ export function OpsLayout({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--ng-admin-border)] bg-[var(--ng-admin-bg)]/90 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b-2 border-[var(--ng-admin-text)] bg-[var(--ng-admin-bg)] px-4 sm:px-6">
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setOpen(true)} aria-label={t.common.nav.openMenu} className="rounded-lg p-2 text-[var(--ng-admin-text-secondary)] lg:hidden">
+            <button type="button" onClick={() => setOpen(true)} aria-label={t.common.nav.openMenu} className=" p-2 text-[var(--ng-admin-text-secondary)] lg:hidden">
               <List size={20} aria-hidden="true" />
             </button>
-            <span className="text-sm font-semibold">{p.title}</span>
+            <span className="font-display text-sm font-bold uppercase tracking-[0.04em]">{p.title}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <button

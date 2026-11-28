@@ -12,12 +12,10 @@ export function PublicFooter() {
       data-ascii-scene="terminus"
       className="relative z-10 border-t border-[var(--ng-border-subtle)] bg-[var(--ng-bg-page)]/60 text-[var(--ng-text-muted)]"
     >
-      <div className="mx-auto max-w-[1320px] px-4 pt-36 pb-14 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1320px] px-4 pt-16 pb-14 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--ng-border-subtle)] pb-6">
           <BrandLogo />
-          <p className="cf-pill inline-flex items-center rounded-full px-3.5 py-1 font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.08em]">
-            NoosGuard — Human Centered. AI Powered.
-          </p>
+          <p className="font-display text-lg font-bold uppercase text-[var(--ng-accent-text)]">Human Centered. AI Powered.</p>
         </div>
 
 

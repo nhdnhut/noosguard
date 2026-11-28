@@ -76,7 +76,7 @@ export function OpsConnectionsPage() {
                   <div className="font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">{k.prefix}… · {k.revoked_at ? p.accounts.revoked : ago(k.last_used_at, p.common.never)}</div>
                 </Td>
                 <Td><Link to={`${ROUTES.opsAccounts}/${k.tenant_id}`} className="hover:underline">{k.tenant}</Link></Td>
-                <Td><Pill tone={k.livemode ? 'ok' : 'warn'}>{k.livemode ? p.common.live : p.common.test}</Pill></Td>
+                <Td><Pill tone={k.livemode ? 'neutral' : 'info'}>{k.livemode ? p.common.live : p.common.test}</Pill></Td>
                 <Td>{isAdmin && !k.revoked_at && <Btn variant="danger" busy={act.busy === k.id} onClick={() => void post(k.id, `/ops/keys/${k.id}/revoke`)}>{c.revoke}</Btn>}</Td>
               </tr>
             ))}

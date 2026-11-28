@@ -43,7 +43,7 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         placeholder={placeholder}
-        className="h-9 w-full rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] pl-9 pr-3 text-sm text-[var(--ng-admin-text)] outline-none placeholder:text-[var(--ng-admin-text-muted)] focus-visible:border-[var(--ng-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ng-accent)]/30"
+        className="h-9 w-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] pl-9 pr-3 text-sm text-[var(--ng-admin-text)] outline-none placeholder:text-[var(--ng-admin-text-muted)] focus-visible:border-[var(--ng-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ng-accent)]/30"
       />
     </label>
   );
@@ -51,17 +51,17 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
 
 export function Chips<V extends string>({ value, options, onChange }: { value: V | ''; options: Array<{ value: V | ''; label: string }>; onChange: (v: V | '') => void }) {
   return (
-    <div className="flex flex-wrap gap-1" role="group">
+    <div className="inline-flex flex-wrap border border-[var(--ng-admin-text)]" role="group">
       {options.map((o) => (
         <button
           key={o.value || 'all'}
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`h-8 rounded-full border px-3 text-xs font-medium transition-colors ${
+          className={`h-9 border-r border-[var(--ng-admin-text)] px-3.5 font-display text-xs font-semibold uppercase tracking-[0.03em] transition-colors last:border-r-0 ${
             value === o.value
-              ? 'border-[var(--ng-accent)] bg-[var(--ng-accent)]/10 font-semibold text-[var(--ng-accent-text)]'
-              : 'border-[var(--ng-admin-border)] text-[var(--ng-admin-text-secondary)] hover:bg-[var(--ng-admin-hover)]'
+              ? 'bg-[var(--ng-admin-text)] text-[var(--ng-admin-bg)]'
+              : 'text-[var(--ng-admin-text-secondary)] hover:bg-[var(--ng-admin-hover)]'
           }`}
         >
           {o.label}

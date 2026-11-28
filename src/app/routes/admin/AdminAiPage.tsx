@@ -223,7 +223,7 @@ export default function AdminAiPage() {
                   {(['normal', 'review', 'technical'] as const).map((k) => (
                     <div key={k} className="flex items-center gap-3">
                       <span className="w-24 shrink-0">{c.windowClass[k]}</span>
-                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--ng-admin-elevated)]">
+                      <span className="h-2 flex-1 overflow-hidden bg-[var(--ng-admin-elevated)]">
                         <span
                           className={`block h-full ${k === 'normal' ? 'bg-emerald-500' : k === 'review' ? 'bg-amber-500' : 'bg-rose-500'}`}
                           style={{ width: `${(live.prediction.probabilities[k] * 100).toFixed(1)}%` }}

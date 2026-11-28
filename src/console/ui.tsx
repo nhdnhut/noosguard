@@ -9,7 +9,7 @@ export function PageHeader({ title, subtitle, aside }: { title: string; subtitle
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-display text-2xl font-bold text-[var(--ng-admin-text)]">{title}</h1>
+        <h1 className="font-display text-[26px] font-bold leading-tight text-[var(--ng-admin-text)]">{title}</h1>
         <p className="mt-1 max-w-3xl text-sm text-[var(--ng-admin-text-muted)]">{subtitle}</p>
       </div>
       {aside}
@@ -29,10 +29,10 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`cf-admin-panel min-w-0 rounded-xl ${className}`}>
+    <section className={`cf-admin-panel min-w-0 ${className}`}>
       {title && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ng-admin-border)] px-4 py-3">
-          <h2 className="text-sm font-semibold text-[var(--ng-admin-text)]">{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ng-admin-border)] px-4 py-2.5">
+          <h2 className="font-display text-[13px] font-semibold uppercase tracking-[0.04em] text-[var(--ng-admin-text)]">{title}</h2>
           {aside}
         </header>
       )}
@@ -43,38 +43,38 @@ export function Panel({
 
 export function Stat({ label, value, tone = 'neutral' }: { label: string; value: ReactNode; tone?: Tone }) {
   return (
-    <div className="cf-admin-panel rounded-xl p-4">
-      <div className={`font-mono-tabular text-2xl font-bold ${TONE_TEXT[tone]}`}>{value}</div>
-      <div className="mt-1 text-xs font-medium text-[var(--ng-admin-text-muted)]">{label}</div>
+    <div className="cf-admin-panel h-full p-4">
+      <div className="text-xs font-medium text-[var(--ng-admin-text-muted)]">{label}</div>
+      <div className={`mt-2 font-display text-[28px] font-bold leading-none tabular-nums ${TONE_TEXT[tone]}`}>{value}</div>
     </div>
   );
 }
 
 export type Tone = 'neutral' | 'ok' | 'warn' | 'bad' | 'info' | 'ai';
 
+/* Palette law: allow / review / deny / AI / accent, from theme tokens. */
 const TONE_TEXT: Record<Tone, string> = {
   neutral: 'text-[var(--ng-admin-text)]',
-  ok: 'text-emerald-700 [[data-admin-theme=dark]_&]:text-emerald-300',
-  warn: 'text-amber-700 [[data-admin-theme=dark]_&]:text-amber-300',
-  bad: 'text-rose-700 [[data-admin-theme=dark]_&]:text-rose-300',
-  info: 'text-[#0369A1] [[data-admin-theme=dark]_&]:text-sky-300',
-  ai: 'text-violet-700 [[data-admin-theme=dark]_&]:text-violet-300',
+  ok: 'text-[var(--ng-allow)]',
+  warn: 'text-[var(--ng-review)]',
+  bad: 'text-[var(--ng-deny)]',
+  info: 'text-[var(--ng-accent-text)]',
+  ai: 'text-[var(--ng-ai)]',
 };
 
 const TONE_PILL: Record<Tone, string> = {
-  neutral:
-    'border-slate-300 bg-slate-100 text-slate-700 [[data-admin-theme=dark]_&]:border-slate-500/50 [[data-admin-theme=dark]_&]:bg-slate-500/15 [[data-admin-theme=dark]_&]:text-slate-200',
-  ok: 'border-emerald-300 bg-emerald-50 text-emerald-800 [[data-admin-theme=dark]_&]:border-emerald-400/40 [[data-admin-theme=dark]_&]:bg-emerald-500/15 [[data-admin-theme=dark]_&]:text-emerald-200',
-  warn: 'border-amber-300 bg-amber-50 text-amber-900 [[data-admin-theme=dark]_&]:border-amber-400/45 [[data-admin-theme=dark]_&]:bg-amber-500/15 [[data-admin-theme=dark]_&]:text-amber-200',
-  bad: 'border-rose-300 bg-rose-50 text-rose-800 [[data-admin-theme=dark]_&]:border-rose-400/45 [[data-admin-theme=dark]_&]:bg-rose-500/15 [[data-admin-theme=dark]_&]:text-rose-200',
-  info: 'border-sky-300 bg-sky-50 text-[#075985] [[data-admin-theme=dark]_&]:border-sky-400/45 [[data-admin-theme=dark]_&]:bg-sky-400/15 [[data-admin-theme=dark]_&]:text-sky-200',
-  ai: 'border-violet-300 bg-violet-50 text-violet-800 [[data-admin-theme=dark]_&]:border-violet-400/45 [[data-admin-theme=dark]_&]:bg-violet-500/15 [[data-admin-theme=dark]_&]:text-violet-200',
+  neutral: 'border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] text-[var(--ng-admin-text-secondary)]',
+  ok: 'border-[var(--ng-allow)] bg-[var(--ng-allow-tint)] text-[var(--ng-allow)]',
+  warn: 'border-[var(--ng-review)] bg-[var(--ng-review-tint)] text-[var(--ng-review)]',
+  bad: 'border-[var(--ng-deny)] bg-[var(--ng-deny-tint)] text-[var(--ng-deny)]',
+  info: 'border-[var(--ng-accent)] bg-[var(--ng-accent-tint)] text-[var(--ng-accent-text)]',
+  ai: 'border-[var(--ng-ai)] bg-[var(--ng-ai-tint)] text-[var(--ng-ai)]',
 };
 
 export function Pill({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 font-mono-tabular text-[10.5px] font-semibold uppercase tracking-[0.04em] ${TONE_PILL[tone]}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap border px-1.5 py-px font-display text-[11px] font-semibold uppercase tracking-[0.04em] ${TONE_PILL[tone]}`}
     >
       {children}
     </span>
@@ -104,7 +104,7 @@ export function Callout({
   className?: string;
 }) {
   return (
-    <div role={live ? 'status' : undefined} className={`rounded-lg border p-3 text-xs leading-relaxed ${TONE_PILL[tone]} ${className}`}>
+    <div role={live ? 'status' : undefined} className={`border p-3 text-xs leading-relaxed ${TONE_PILL[tone]} ${className}`}>
       {title && <p className="mb-1 font-semibold">{title}</p>}
       {children}
     </div>
@@ -135,14 +135,14 @@ export function Btn({
     variant === 'primary'
       ? 'cf-admin-keycap-active'
       : variant === 'danger'
-        ? 'cf-admin-keycap !border-rose-300 !text-rose-700 [[data-admin-theme=dark]_&]:!border-rose-400/50 [[data-admin-theme=dark]_&]:!text-rose-300'
+        ? 'cf-admin-keycap !border-[var(--ng-deny)] !text-[var(--ng-deny)]'
         : 'cf-admin-keycap';
   return (
     <button
       type="button"
       {...rest}
       disabled={rest.disabled || busy}
-      className={`${look} inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1.5 px-3.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-55 ${className}`}
+      className={`${look} inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1.5 px-3.5 text-[12px] disabled:cursor-not-allowed disabled:opacity-55 ${className}`}
     >
       {children}
     </button>
@@ -155,7 +155,7 @@ export function Field({ label, ...rest }: InputHTMLAttributes<HTMLInputElement> 
       <span>{label}</span>
       <input
         {...rest}
-        className="mt-1 w-full rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-3 py-2 text-sm text-[var(--ng-admin-text)] outline-none focus-visible:border-[var(--ng-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ng-accent)]/30"
+        className="mt-1 h-9 w-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-3 text-sm text-[var(--ng-admin-text)] outline-none hover:border-[var(--ng-admin-text-muted)] focus-visible:border-[var(--ng-accent)] focus-visible:ring-1 focus-visible:ring-[var(--ng-accent)]"
       />
     </label>
   );
@@ -178,7 +178,7 @@ export function Select({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full rounded-lg border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-3 py-2 text-sm text-[var(--ng-admin-text)] outline-none focus-visible:border-[var(--ng-accent)]"
+        className="mt-1 h-9 w-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-2.5 text-sm text-[var(--ng-admin-text)] outline-none hover:border-[var(--ng-admin-text-muted)] focus-visible:border-[var(--ng-accent)] focus-visible:ring-1 focus-visible:ring-[var(--ng-accent)]"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -195,7 +195,7 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
     <div className="-mx-4 overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse text-left text-xs">
         <thead>
-          <tr className="border-b border-[var(--ng-admin-border)] text-[10.5px] uppercase tracking-[0.06em] text-[var(--ng-admin-text-muted)]">
+          <tr className="border-b border-[var(--ng-admin-text)] font-display text-[11px] uppercase tracking-[0.05em] text-[var(--ng-admin-text-muted)]">
             {head.map((h, i) => (
               <th key={typeof h === 'string' && h ? h : `col-${i}`} scope="col" className="px-4 py-2 font-semibold">
                 {h}
@@ -203,7 +203,7 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-[var(--ng-admin-border)] text-[var(--ng-admin-text-secondary)]">{children}</tbody>
+        <tbody className="divide-y divide-[var(--ng-admin-border)] text-[13px] text-[var(--ng-admin-text-secondary)] [&>tr:hover]:bg-[var(--ng-admin-hover)]">{children}</tbody>
       </table>
       {empty && <p className="px-4 py-6 text-center text-xs text-[var(--ng-admin-text-muted)]">{empty}</p>}
     </div>
@@ -211,15 +211,15 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
 }
 
 export const Td = ({ children, mono, className = '' }: { children: ReactNode; mono?: boolean; className?: string }) => (
-  <td className={`px-4 py-2.5 align-top ${mono ? 'font-mono-tabular' : ''} ${className}`}>{children}</td>
+  <td className={`px-4 py-2 align-top ${mono ? 'font-mono-tabular text-[12px]' : ''} ${className}`}>{children}</td>
 );
 
 export function LoadState({ loading, error, onRetry }: { loading: boolean; error: Error | null; onRetry: () => void }) {
   const { t } = useI18n();
   if (error)
     return (
-      <div role="alert" className="cf-admin-panel flex items-center justify-between gap-3 rounded-xl border-rose-300 p-4 text-sm">
-        <span className="text-rose-700 [[data-admin-theme=dark]_&]:text-rose-300">
+      <div role="alert" className="cf-admin-panel flex items-center justify-between gap-3 !border-[var(--ng-deny)] p-4 text-sm">
+        <span className="text-[var(--ng-deny)]">
           {t.console.common.loadError} {error.message}
         </span>
         <Btn onClick={onRetry}>
@@ -234,7 +234,7 @@ export function LoadState({ loading, error, onRetry }: { loading: boolean; error
 export function ErrorNote({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="mt-2 text-xs font-medium text-rose-700 [[data-admin-theme=dark]_&]:text-rose-300">
+    <p role="alert" className="mt-2 text-xs font-medium text-[var(--ng-deny)]">
       {error}
     </p>
   );
@@ -245,7 +245,7 @@ export function CopyValue({ value }: { value: string }) {
   const [done, setDone] = useState(false);
   return (
     <span className="inline-flex max-w-full items-center gap-2">
-      <code className="min-w-0 truncate rounded border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] px-2 py-1 font-mono-tabular text-[11px] text-[var(--ng-admin-text)]">
+      <code className="min-w-0 truncate border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] px-2 py-1 font-mono-tabular text-[11px] text-[var(--ng-admin-text)]">
         {value}
       </code>
       <button

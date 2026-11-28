@@ -1,23 +1,38 @@
 @import "tailwindcss";
+@import "./fonts.css";
 @import "./tokens.css";
+
+/* Square world: every Tailwind radius utility resolves to a hard corner,
+   so legacy rounded-* classes in pages read as ruled frames. Avatars and
+   status dots keep rounded-full. */
+@theme {
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 5.5rem;
+    scroll-padding-top: 5rem;
     font-family: var(--ng-font-sans);
     background-color: var(--ng-bg-page);
     color: var(--ng-text-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body {
     background-color: var(--ng-bg-page);
     color: var(--ng-text-primary);
-    transition:
-      background-color 180ms ease,
-      color 180ms ease;
+    caret-color: var(--ng-accent);
   }
 
   h1,
@@ -27,575 +42,306 @@
   .font-display {
     font-family: var(--ng-font-display);
     text-wrap: balance;
+    letter-spacing: -0.01em;
   }
 
   code,
   pre,
+  kbd,
   .font-mono-tabular {
     font-family: var(--ng-font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
+  table {
     font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: var(--ng-accent);
+    color: var(--ng-accent-ink);
+  }
+
+  a {
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
   }
 
   :focus-visible {
     outline: 2px solid var(--ng-accent);
     outline-offset: 2px;
   }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ng-border-subtle) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--ng-border-subtle);
+    border: 3px solid var(--ng-bg-page);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--ng-accent);
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--ng-accent);
+  }
 }
 
 @layer components {
   /* ============================================================
-     CLOUDFLARE-INSPIRED DRAFTING-GRID & LIGHT-BLUE DUAL-THEME STAGES
+     THE SHEET — white grid paper with an offset dot texture
      ============================================================ */
-
-  /* Drafting sheet: base wash + major grid + dot lattice, pinned to the
-     viewport so the distant grid stays still while schematics drift. */
-  .ng-sheet {
+  .ng-sheet,
+  .g-sheet {
     background-color: var(--ng-bg-page);
     background-image:
-      radial-gradient(var(--ng-dot-color) 1px, transparent 1.2px),
       linear-gradient(to right, var(--ng-grid-line) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--ng-grid-line) 1px, transparent 1px),
-      linear-gradient(180deg, var(--ng-sheet-top) 0%, var(--ng-bg-page) 45%, var(--ng-sheet-bottom) 100%);
-    background-size: 24px 24px, 96px 96px, 96px 96px, 100% 100%;
-    background-position: 12px 12px, 0 0, 0 0, 0 0;
-    background-attachment: fixed;
+      linear-gradient(to bottom, var(--ng-grid-line) 1px, transparent 1px);
+    background-size: 24px 24px;
+    background-position: -1px -1px;
     color: var(--ng-text-primary);
   }
 
-  .ng-schematic-caption {
-    margin-top: 0.5rem;
-    font-family: var(--ng-font-mono);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ng-text-muted);
+  .g-dots {
+    background-image: radial-gradient(var(--ng-dot-color) 1px, transparent 1.3px);
+    background-size: 12px 12px;
+    background-position: 6px 6px;
   }
 
-  .cf-dot-canvas {
-    background-color: var(--ng-bg-page);
-    color: var(--ng-text-primary);
-    background-image: radial-gradient(var(--ng-dot-color) 1px, transparent 1px);
-    background-size: 16px 16px;
-  }
-
-  /* Primary Light-Blue Hero / Callout Architectural Blueprint-Grid Stage */
-  .cf-sky-stage {
-    background-color: #0369a1;
-    background-image:
-      linear-gradient(to right, rgba(224, 242, 254, 0.075) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(224, 242, 254, 0.075) 1px, transparent 1px),
-      radial-gradient(56% 52% at 50% 102%, rgba(224, 242, 254, 0.88) 0%, rgba(125, 211, 252, 0.42) 36%, rgba(14, 165, 233, 0) 76%),
-      radial-gradient(88% 80% at 50% 28%, #0ea5e9 0%, #075985 100%);
-    background-size: 24px 24px, 24px 24px, 100% 100%, 100% 100%;
-    background-position: center top, center top, center center, center center;
-    border: 1px solid rgba(125, 211, 252, 0.34);
-    box-shadow: 0 24px 60px -22px rgba(2, 132, 199, 0.42);
-  }
-
-  [data-theme='light'] .cf-sky-stage {
-    background-color: #dbeafe;
-    background-image:
-      linear-gradient(to right, rgba(2, 132, 199, 0.075) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(2, 132, 199, 0.075) 1px, transparent 1px),
-      radial-gradient(52% 54% at 50% 50%, rgba(240, 249, 255, 0.92) 0%, rgba(224, 242, 254, 0.55) 54%, rgba(186, 230, 253, 0) 100%),
-      radial-gradient(92% 84% at 50% 24%, #e0f2fe 0%, #bae6fd 58%, #7dd3fc 100%);
-    background-size: 24px 24px, 24px 24px, 100% 100%, 100% 100%;
-    background-position: center top, center top, center center, center center;
-    border: 1px solid #93c5fd;
-    box-shadow: 0 22px 48px -24px rgba(2, 132, 199, 0.25);
-  }
-
-  .cf-stage-heading {
-    color: #ffffff;
-  }
-
-  [data-theme='light'] .cf-stage-heading {
-    color: #082f49;
-  }
-
-  .cf-stage-body {
-    color: #e0f2fe;
-  }
-
-  [data-theme='light'] .cf-stage-body {
-    color: #0c4a6e;
-  }
-
-  .cf-stage-badge {
-    border: 1px solid rgba(255, 255, 255, 0.34);
-    background-color: rgba(8, 24, 38, 0.28);
-    color: #ffffff;
-  }
-
-  [data-theme='light'] .cf-stage-badge {
-    border: 1px solid rgba(2, 132, 199, 0.34);
-    background-color: rgba(255, 255, 255, 0.8);
-    color: #075985;
-  }
-
-  .cf-stage-ticker {
-    border-top: 1px solid rgba(255, 255, 255, 0.24);
-    background-color: rgba(7, 89, 133, 0.72);
-    color: #f0f9ff;
-  }
-
-  [data-theme='light'] .cf-stage-ticker {
-    border-top: 1px solid rgba(2, 132, 199, 0.25);
-    background-color: rgba(255, 255, 255, 0.76);
-    color: #0c4a6e;
-  }
-
-  .cf-stage-feature {
-    background: linear-gradient(155deg, #0284c7 0%, #0369a1 100%);
-    border: 1px solid rgba(125, 211, 252, 0.45);
-    color: #ffffff;
-  }
-
-  [data-theme='light'] .cf-stage-feature {
-    background: linear-gradient(155deg, #e0f2fe 0%, #bae6fd 100%);
-    border: 1px solid #7dd3fc;
-    color: #082f49;
-  }
-
-  .cf-card {
-    background-color: var(--ng-bg-surface);
+  /* Ruled frame: the only container. 1px ink or blue, square, no shadow. */
+  .g-frame {
     border: 1px solid var(--ng-border-subtle);
+    background: var(--ng-bg-surface);
+  }
+  .g-frame-blue {
+    border: 1px solid var(--ng-accent);
+    background: var(--ng-bg-surface);
+  }
+  .g-rule-b {
+    border-bottom: 1px solid var(--ng-accent);
   }
 
-  .cf-card-elevated {
-    background-color: var(--ng-bg-elevated);
-    border: 1px solid var(--ng-border-strong);
-    box-shadow: 0 14px 32px -18px rgba(2, 132, 199, 0.25);
+  /* Chamfered display voice */
+  .g-display {
+    font-family: var(--ng-font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+    /* Vietnamese capitals stack diacritics above the cap height (Ề, Ỗ, Ợ): the
+       leading leaves a full accent row between lines. */
+    line-height: 1.08;
+  }
+  .g-label {
+    font-family: var(--ng-font-display);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 12px;
+    line-height: 1.2;
+    color: var(--ng-accent-text);
   }
 
-  .cf-card-sky {
-    background-color: var(--ng-bg-tint);
-    border: 1px solid var(--ng-accent-border);
+  /* The diagonal: one gesture, drawn once */
+  .g-diag {
+    position: relative;
+  }
+  .g-diag::after {
+    content: '';
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    width: 18px;
+    height: 1.5px;
+    background: currentColor;
+    transform: translateY(-50%) rotate(-55deg);
+    transition: width 180ms steps(3, end);
+  }
+  .g-diag:hover::after {
+    width: 22px;
   }
 
+  /* ============================================================
+     BUTTONS — ruled boxes with a trailing diagonal
+     ============================================================ */
+  .g-btn,
+  .cf-btn,
+  .cf-keycap,
+  .cf-keycap-card,
+  .cf-admin-keycap {
+    position: relative;
+    border-radius: 0;
+    white-space: nowrap;
+    user-select: none;
+    background-color: var(--ng-bg-surface);
+    color: var(--ng-text-primary);
+    border: 1px solid var(--ng-text-primary);
+    box-shadow: none;
+    font-family: var(--ng-font-display);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    transition:
+      background-color 140ms steps(2, end),
+      color 140ms steps(2, end),
+      border-color 140ms steps(2, end);
+  }
+  .cf-admin-keycap {
+    background-color: var(--ng-admin-card);
+    color: var(--ng-admin-text);
+    border-color: var(--ng-admin-border);
+  }
+
+  .g-btn:hover:not(:disabled),
+  .cf-btn:hover:not(:disabled),
+  .cf-keycap:hover:not(:disabled),
+  .cf-keycap-card:hover:not(:disabled),
+  .cf-admin-keycap:hover:not(:disabled) {
+    border-color: var(--ng-accent);
+    color: var(--ng-accent-text);
+    background-color: var(--ng-accent-tint);
+  }
+
+  .g-btn-primary,
+  .cf-btn-primary,
+  .cf-btn-white,
+  .cf-keycap-active,
+  .cf-keycap-card-active,
+  .cf-admin-keycap-active {
+    position: relative;
+    border-radius: 0;
+    white-space: nowrap;
+    user-select: none;
+    background: var(--ng-accent);
+    color: var(--ng-accent-ink);
+    border: 1px solid var(--ng-accent);
+    box-shadow: none;
+    font-family: var(--ng-font-display);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    transition: background-color 140ms steps(2, end);
+  }
+  .g-btn-primary:hover:not(:disabled),
+  .cf-btn-primary:hover:not(:disabled),
+  .cf-btn-white:hover:not(:disabled),
+  .cf-keycap-active:hover:not(:disabled),
+  .cf-admin-keycap-active:hover:not(:disabled) {
+    background: var(--ng-accent-deep);
+    border-color: var(--ng-accent-deep);
+    color: var(--ng-accent-ink);
+  }
+
+  .cf-btn-secondary,
+  .cf-btn-outline,
+  .cf-btn-outline-light {
+    background: transparent;
+    color: var(--ng-accent-text);
+    border: 1px solid var(--ng-accent);
+  }
+  .cf-btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ng-text-secondary);
+  }
+  .cf-btn-ghost:hover:not(:disabled) {
+    border-color: var(--ng-border-subtle);
+  }
+
+  .g-btn:active:not(:disabled),
+  .g-btn-primary:active:not(:disabled),
+  .cf-btn:active:not(:disabled),
+  .cf-admin-keycap:active:not(:disabled),
+  .cf-admin-keycap-active:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  /* ============================================================
+     LEGACY SURFACE NAMES, RE-DRAWN IN THE GRID WORLD
+     ============================================================ */
+  .cf-card,
+  .cf-card-elevated,
+  .cf-card-sky,
+  .cf-card-blue,
+  .cf-admin-panel {
+    border-radius: 0;
+    background-color: var(--ng-admin-card);
+    border: 1px solid var(--ng-admin-border);
+    box-shadow: none;
+  }
+  .cf-card,
+  .cf-card-elevated,
+  .cf-card-sky,
   .cf-card-blue {
-    background-color: var(--ng-bg-tint);
-    border: 1px solid var(--ng-accent-blue-border);
+    background-color: var(--ng-bg-surface);
+    border-color: var(--ng-border-subtle);
+  }
+  .cf-card-blue,
+  .cf-card-sky {
+    border-color: var(--ng-accent);
   }
 
   .cf-pill {
     background-color: var(--ng-accent-tint);
-    border: 1px solid var(--ng-accent-border);
+    border: 1px solid var(--ng-accent);
     color: var(--ng-accent-text);
   }
 
-  .cf-admin-panel {
-    background-color: var(--ng-admin-card);
-    border: 1px solid var(--ng-admin-border);
-    box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.16);
+  /* The former "sky stage" becomes a solid Crouwel-blue plate. */
+  .cf-sky-stage {
+    background: var(--ng-accent);
+    color: var(--ng-accent-ink);
+    border: 1px solid var(--ng-accent);
   }
-
-  .bg-dot-grid {
-    background-image: radial-gradient(var(--ng-dot-color) 1px, transparent 1px);
-    background-size: 18px 18px;
+  .cf-stage-heading,
+  .cf-stage-body,
+  .cf-stage-feature {
+    color: var(--ng-accent-ink);
   }
-
-  .bg-dot-grid-subtle {
-    background-image: radial-gradient(rgba(56, 189, 248, 0.2) 1px, transparent 1px);
-    background-size: 20px 20px;
-  }
-
-  /* ============================================================
-     CLOUDFLARE ROUNDED PILL BUTTONS — CRISP BORDERS & HOVER SWEEP
-     ============================================================ */
-
-  .cf-btn {
-    position: relative;
-    overflow: hidden;
-    border-radius: 9999px;
-    white-space: nowrap;
-    user-select: none;
-    transition:
-      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 160ms ease;
-  }
-
-  .cf-btn svg {
-    flex-shrink: 0;
-    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .cf-btn:hover:not(:disabled) svg {
-    transform: translateX(2.5px) scale(1.04);
-  }
-
-  .cf-btn-sweep::after {
-    content: '';
-    pointer-events: none;
-    position: absolute;
-    top: -30%;
-    bottom: -30%;
-    left: -40%;
-    width: 36%;
-    opacity: 0;
-    transform: translateX(-160%) skewX(-22deg);
-    transition:
-      transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 220ms ease;
-    z-index: 1;
-  }
-
-  .cf-btn-sweep:hover:not(:disabled)::after,
-  .cf-btn-sweep:focus-visible::after {
-    opacity: 1;
-    transform: translateX(460%) skewX(-22deg);
-  }
-
-  /* Stage Primary Rounded Pill (High contrast on both dark-sky & pastel-sky stages) */
-  .cf-btn-white {
-    background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
-    color: #082f49;
-    border: 1px solid rgba(255, 255, 255, 0.92);
-    box-shadow:
-      inset 0 1px 0 #ffffff,
-      0 4px 14px -4px rgba(8, 47, 73, 0.32);
-  }
-
-  [data-theme='light'] .cf-btn-white {
-    background: linear-gradient(180deg, #0c4a6e 0%, #082f49 100%);
-    color: #ffffff;
-    border: 1px solid #075985;
-    box-shadow:
-      inset 0 1px 0 rgba(186, 230, 253, 0.25),
-      0 4px 14px -4px rgba(8, 47, 73, 0.34);
-  }
-
-  .cf-btn-white.cf-btn-sweep::after {
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(56, 189, 248, 0.16) 28%,
-      rgba(125, 211, 252, 0.45) 50%,
-      rgba(56, 189, 248, 0.16) 72%,
-      transparent 100%
-    );
-  }
-
-  .cf-btn-white:hover:not(:disabled) {
-    transform: translateY(-1.5px);
-    box-shadow: 0 8px 20px -6px rgba(2, 132, 199, 0.42);
-  }
-
-  .cf-btn-white:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  /* Light-Blue Primary Pill CTA (Crisp defined border & #04131F AAA ink) */
-  .cf-btn-primary {
-    background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 54%, #0ea5e9 100%);
-    color: #04131f;
-    border: 1px solid #bae6fd;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.72),
-      0 2px 10px -2px rgba(14, 165, 233, 0.4);
-  }
-
-  [data-theme='light'] .cf-btn-primary {
-    background: linear-gradient(180deg, #5ccbf8 0%, #38bdf8 52%, #0ea5e9 100%);
-    color: #04131f;
-    border: 1px solid #0284c7;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.8),
-      0 2px 6px rgba(2, 132, 199, 0.22);
-  }
-
-  .cf-btn-primary.cf-btn-sweep::after {
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.16) 28%,
-      rgba(255, 255, 255, 0.6) 50%,
-      rgba(255, 255, 255, 0.16) 72%,
-      transparent 100%
-    );
-  }
-
-  .cf-btn-primary:hover:not(:disabled) {
-    transform: translateY(-1.5px);
-    background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 54%, #0284c7 100%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.85),
-      0 6px 16px -4px rgba(14, 165, 233, 0.48);
-  }
-
-  .cf-btn-primary:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  /* Deep Sky Secondary Pill */
-  .cf-btn-secondary {
-    background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
-    color: #ffffff;
-    border: 1px solid #38bdf8;
-    box-shadow:
-      inset 0 1px 0 rgba(224, 242, 254, 0.3),
-      0 2px 10px -3px rgba(2, 132, 199, 0.35);
-  }
-
-  .cf-btn-secondary.cf-btn-sweep::after {
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.14) 28%,
-      rgba(255, 255, 255, 0.45) 50%,
-      rgba(255, 255, 255, 0.14) 72%,
-      transparent 100%
-    );
-  }
-
-  .cf-btn-secondary:hover:not(:disabled) {
-    transform: translateY(-1.5px);
-    background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
-    box-shadow: 0 6px 16px -4px rgba(14, 165, 233, 0.42);
-  }
-
-  .cf-btn-secondary:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  /* Theme-Adaptive Cloudflare Outline Pill */
-  .cf-btn-outline {
-    background-color: var(--ng-bg-surface);
-    color: var(--ng-text-primary);
-    border: 1px solid var(--ng-border-strong);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 1px 2px rgba(15, 23, 42, 0.08);
-  }
-
-  .cf-btn-outline.cf-btn-sweep::after {
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(56, 189, 248, 0.08) 25%,
-      rgba(56, 189, 248, 0.28) 50%,
-      rgba(56, 189, 248, 0.08) 75%,
-      transparent 100%
-    );
-  }
-
-  .cf-btn-outline:hover:not(:disabled) {
-    transform: translateY(-1.5px);
-    border-color: var(--ng-accent);
-    background-color: var(--ng-bg-elevated);
-    box-shadow: 0 4px 12px -3px rgba(14, 165, 233, 0.22);
-  }
-
-  .cf-btn-outline:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  /* Stage Translucent Outline Pill */
-  .cf-btn-outline-light {
-    background-color: rgba(8, 24, 38, 0.32);
-    color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.56);
-    backdrop-filter: blur(8px);
-  }
-
-  [data-theme='light'] .cf-btn-outline-light {
-    background-color: rgba(255, 255, 255, 0.88);
-    color: #082f49;
-    border: 1px solid rgba(2, 132, 199, 0.52);
-  }
-
-  .cf-btn-outline-light.cf-btn-sweep::after {
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.08) 28%,
-      rgba(255, 255, 255, 0.38) 50%,
-      rgba(255, 255, 255, 0.08) 72%,
-      transparent 100%
-    );
-  }
-
-  .cf-btn-outline-light:hover:not(:disabled) {
-    transform: translateY(-1.5px);
-    border-color: #ffffff;
-    background-color: rgba(8, 24, 38, 0.44);
-  }
-
-  [data-theme='light'] .cf-btn-outline-light:hover:not(:disabled) {
-    border-color: #0284c7;
-    background-color: #ffffff;
-  }
-
-  .cf-btn-outline-light:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .cf-btn-ghost {
-    border-radius: 9999px;
+  .cf-stage-badge,
+  .cf-stage-ticker {
+    border: 1px solid currentColor;
+    color: var(--ng-accent-ink);
     background: transparent;
-    color: var(--ng-text-secondary);
-    border: 1px solid transparent;
   }
 
-  .cf-btn-ghost:hover:not(:disabled) {
-    background-color: var(--ng-bg-elevated);
-    color: var(--ng-text-primary);
-  }
-
-  .cf-btn-ghost:active:not(:disabled) {
-    transform: translateY(1px);
+  .bg-dot-grid,
+  .bg-dot-grid-subtle,
+  .cf-dot-canvas {
+    background-image: radial-gradient(var(--ng-dot-color) 1px, transparent 1.3px);
+    background-size: 12px 12px;
   }
 
   /* ============================================================
-     CLOUDFLARE ROUNDED CONTROL PILLS & MULTI-LINE SELECT CARDS
+     CELL FIGURES — numbers built from grid cells (see CellFigure)
      ============================================================ */
-
-  .cf-keycap {
-    position: relative;
-    overflow: hidden;
-    border-radius: 9999px;
-    white-space: nowrap;
-    user-select: none;
-    background-color: var(--ng-bg-surface);
-    color: var(--ng-text-secondary);
-    border: 1px solid var(--ng-border-strong);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  .g-cells {
+    display: inline-grid;
+    gap: 1px;
+  }
+  .g-cell {
+    background: currentColor;
+    opacity: 0;
+    transform: scale(0.4);
     transition:
-      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 140ms ease,
-      border-color 140ms ease;
+      opacity 120ms steps(2, end),
+      transform 120ms steps(2, end);
+  }
+  .g-cell[data-on='1'] {
+    opacity: 1;
+    transform: none;
   }
 
-  .cf-keycap:hover:not(:disabled) {
-    transform: translateY(-1px);
-    border-color: var(--ng-accent);
-    color: var(--ng-text-primary);
-    background-color: var(--ng-bg-elevated);
-  }
-
-  .cf-keycap:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  .cf-keycap-active {
-    position: relative;
-    overflow: hidden;
-    border-radius: 9999px;
-    white-space: nowrap;
-    user-select: none;
-    background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%);
-    color: #04131f;
-    border: 1px solid #bae6fd;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.7),
-      0 1px 4px rgba(14, 165, 233, 0.25);
-    transition:
-      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 140ms ease;
-  }
-
-  [data-theme='light'] .cf-keycap-active {
-    border-color: #0284c7;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.72),
-      0 1px 3px rgba(2, 132, 199, 0.2);
-  }
-
-  .cf-keycap-active:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.78),
-      0 3px 10px -2px rgba(14, 165, 233, 0.36);
-  }
-
-  /* Square Card Selector for multi-line options (C4 layers, AI presets) */
-  .cf-keycap-card {
-    position: relative;
-    overflow: hidden;
-    border-radius: 0;
-    background-color: var(--ng-bg-surface);
-    color: var(--ng-text-secondary);
-    border: 1px solid var(--ng-border-subtle);
-    transition:
-      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 140ms ease,
-      background-color 140ms ease,
-      box-shadow 140ms ease;
-  }
-
-  .cf-keycap-card:hover:not(:disabled) {
-    transform: translateY(-1px);
-    border-color: var(--ng-accent);
-    background-color: var(--ng-bg-elevated);
-  }
-
-  .cf-keycap-card-active {
-    position: relative;
-    overflow: hidden;
-    border-radius: 0;
-    background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%);
-    color: #04131f;
-    border: 1px solid #bae6fd;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.7),
-      0 4px 12px -4px rgba(14, 165, 233, 0.34);
-  }
-
-  [data-theme='light'] .cf-keycap-card-active {
-    border-color: #0284c7;
-  }
-
-  /* Admin Console Dual-Theme Rounded Pill Buttons */
-  .cf-admin-keycap {
-    position: relative;
-    overflow: hidden;
-    border-radius: 9999px;
-    white-space: nowrap;
-    user-select: none;
-    background-color: var(--ng-admin-card);
-    color: var(--ng-admin-text);
-    border: 1px solid var(--ng-admin-border);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-    transition:
-      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 140ms ease,
-      border-color 140ms ease,
-      background-color 140ms ease;
-  }
-
-  .cf-admin-keycap:hover:not(:disabled) {
-    transform: translateY(-1px);
-    border-color: var(--ng-accent);
-    background-color: var(--ng-admin-hover);
-  }
-
-  .cf-admin-keycap-active {
-    position: relative;
-    overflow: hidden;
-    border-radius: 9999px;
-    white-space: nowrap;
-    user-select: none;
-    background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%);
-    color: #04131f;
-    border: 1px solid #bae6fd;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.7),
-      0 1px 4px rgba(14, 165, 233, 0.25);
-    transition:
-      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 140ms ease;
-  }
-
-  [data-admin-theme='light'] .cf-admin-keycap-active {
-    border-color: #0284c7;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.72),
-      0 1px 3px rgba(2, 132, 199, 0.2);
-  }
-
-  /* Living Generative ASCII Art, 1ch Glyph Alignment & Semantic Luminance Tones */
+  /* ============================================================
+     ASCII DIAGRAMS (explanatory diagrams on inner pages)
+     Re-inked into the grid palette; no glow.
+     ============================================================ */
   .ng-ascii-art {
     font-family: var(--ng-font-mono);
     line-height: 1.18;
@@ -604,39 +350,16 @@
     user-select: none;
     white-space: pre;
   }
-
   .ng-ascii-scroll {
     scrollbar-width: none;
-    -ms-overflow-style: none;
   }
-
   .ng-ascii-scroll::-webkit-scrollbar {
     display: none;
   }
-
   .ng-ascii-console {
-    background: radial-gradient(
-      ellipse at 50% 45%,
-      rgba(56, 189, 248, 0.085),
-      rgba(8, 15, 26, 0.92) 76%
-    );
-    border: 1px solid rgba(56, 189, 248, 0.24);
-    box-shadow: inset 0 1px 0 rgba(125, 211, 252, 0.08);
+    background: var(--ng-bg-surface);
+    border: 1px solid var(--ng-border-subtle);
   }
-
-  [data-theme='light'] .ng-ascii-console,
-  [data-admin-theme='light'] .ng-ascii-console {
-    background: radial-gradient(
-      ellipse at 50% 45%,
-      rgba(14, 165, 233, 0.075),
-      rgba(248, 250, 252, 0.96) 76%
-    );
-    border: 1px solid rgba(2, 132, 199, 0.28);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      0 2px 10px -4px rgba(2, 132, 199, 0.12);
-  }
-
   .ng-ascii-glyph {
     display: inline-block;
     width: 1ch;
@@ -644,182 +367,50 @@
     overflow: hidden;
     vertical-align: top;
   }
-
   .ng-tone-dust {
-    color: rgba(148, 163, 184, 0.45);
+    color: var(--ng-border-subtle);
   }
   .ng-tone-line {
-    color: rgba(148, 163, 184, 0.75);
+    color: var(--ng-text-muted);
   }
   .ng-tone-violet {
-    color: #a594f9;
+    color: var(--ng-ai);
   }
   .ng-tone-cyan {
-    color: #38bdf8;
+    color: var(--ng-accent);
   }
   .ng-tone-glow {
-    color: #e0f2fe;
+    color: var(--ng-accent-text);
     font-weight: 700;
   }
   .ng-tone-teal {
-    color: #2dd4bf;
+    color: var(--ng-allow);
   }
   .ng-tone-amber {
-    color: #fbbf24;
+    color: var(--ng-review);
   }
   .ng-tone-rose {
-    color: #fb7185;
+    color: var(--ng-deny);
   }
   .ng-tone-label {
-    color: #e2e8f0;
+    color: var(--ng-text-primary);
     font-weight: 600;
   }
-
-  [data-theme='light'] .ng-tone-dust,
-  [data-admin-theme='light'] .ng-tone-dust {
-    color: rgba(51, 65, 85, 0.4);
-  }
-  [data-theme='light'] .ng-tone-line,
-  [data-admin-theme='light'] .ng-tone-line {
-    color: rgba(30, 58, 95, 0.66);
-  }
-  [data-theme='light'] .ng-tone-violet,
-  [data-admin-theme='light'] .ng-tone-violet {
-    color: #6d28d9;
-  }
-  [data-theme='light'] .ng-tone-cyan,
-  [data-admin-theme='light'] .ng-tone-cyan {
-    color: #0284c7;
-  }
-  [data-theme='light'] .ng-tone-glow,
-  [data-admin-theme='light'] .ng-tone-glow {
-    color: #0369a1;
-    font-weight: 700;
-    text-shadow: 0 0 8px rgba(14, 165, 233, 0.28);
-  }
-  [data-theme='light'] .ng-tone-teal,
-  [data-admin-theme='light'] .ng-tone-teal {
-    color: #047857;
-  }
-  [data-theme='light'] .ng-tone-amber,
-  [data-admin-theme='light'] .ng-tone-amber {
-    color: #b45309;
-  }
-  [data-theme='light'] .ng-tone-rose,
-  [data-admin-theme='light'] .ng-tone-rose {
-    color: #be123c;
-  }
-  [data-theme='light'] .ng-tone-label,
-  [data-admin-theme='light'] .ng-tone-label {
-    color: #0f172a;
-    font-weight: 600;
+  .cf-sky-stage [class*='ng-tone-'] {
+    color: var(--ng-accent-ink);
   }
 
-  /* Hero & CTA Sky-Stage Luminance Harmonization */
-  .cf-sky-stage .ng-tone-dust {
-    color: rgba(224, 242, 254, 0.46);
-  }
-  .cf-sky-stage .ng-tone-line {
-    color: rgba(224, 242, 254, 0.76);
-  }
-  .cf-sky-stage .ng-tone-violet {
-    color: #e9d5ff;
-  }
-  .cf-sky-stage .ng-tone-cyan {
-    color: #ffffff;
-  }
-  .cf-sky-stage .ng-tone-glow {
-    color: #ffffff;
-    font-weight: 700;
-    text-shadow: 0 0 12px rgba(255, 255, 255, 0.72);
-  }
-  .cf-sky-stage .ng-tone-teal {
-    color: #a7f3d0;
-  }
-  .cf-sky-stage .ng-tone-label {
-    color: rgba(240, 249, 255, 0.88);
-    font-weight: 600;
-  }
-
-  [data-theme='light'] .cf-sky-stage .ng-tone-dust {
-    color: rgba(3, 105, 161, 0.44);
-  }
-  [data-theme='light'] .cf-sky-stage .ng-tone-line {
-    color: rgba(3, 105, 161, 0.74);
-  }
-  [data-theme='light'] .cf-sky-stage .ng-tone-violet {
-    color: #5b21b6;
-  }
-  [data-theme='light'] .cf-sky-stage .ng-tone-cyan {
-    color: #0369a1;
-  }
-  [data-theme='light'] .cf-sky-stage .ng-tone-glow {
-    color: #082f49;
-    font-weight: 700;
-    text-shadow: 0 0 10px rgba(2, 132, 199, 0.32);
-  }
-  [data-theme='light'] .cf-sky-stage .ng-tone-teal {
-    color: #065f46;
-  }
-  [data-theme='light'] .cf-sky-stage .ng-tone-label {
-    color: #0c4a6e;
+  .ng-schematic-caption {
+    margin-top: 0.5rem;
+    font-family: var(--ng-font-mono);
+    font-size: 10px;
     font-weight: 600;
   }
 
   .ng-slider {
     -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 8px;
-    border-radius: 9999px;
-    outline: none;
-    background: linear-gradient(
-      90deg,
-      #0284c7 0%,
-      #38bdf8 var(--slider-pct, 50%),
-      var(--ng-border-subtle) var(--slider-pct, 50%)
-    );
-    border: 1px solid var(--ng-border-subtle);
-    transition: box-shadow 150ms ease;
-  }
-
-  .ng-slider:hover:not(:disabled),
-  .ng-slider:focus-visible {
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
-  }
-
-  .ng-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 18px;
-    height: 18px;
-    border-radius: 9999px;
-    background: #ffffff;
-    border: 2.5px solid #0284c7;
-    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.45);
     cursor: pointer;
-    transition: transform 140ms ease;
-  }
-
-  .ng-slider::-webkit-slider-thumb:hover {
-    transform: scale(1.1);
-  }
-
-  .ng-slider::-moz-range-thumb {
-    width: 18px;
-    height: 18px;
-    border-radius: 9999px;
-    background: #ffffff;
-    border: 2.5px solid #0284c7;
-    box-shadow: 0 2px 8px rgba(14, 165, 233, 0.45);
-    cursor: pointer;
-    transition: transform 140ms ease;
-  }
-
-  [data-theme='dark'] .ng-slider::-webkit-slider-thumb,
-  [data-theme='dark'] .ng-slider::-moz-range-thumb {
-    border-color: #38bdf8;
-    background: #0b111b;
+    accent-color: var(--ng-accent);
   }
 }
 
@@ -832,7 +423,6 @@
     stroke-dashoffset: -28;
   }
 }
-
 @keyframes ngPacketTravel {
   from {
     stroke-dashoffset: 120;
@@ -841,34 +431,25 @@
     stroke-dashoffset: 0;
   }
 }
-
 @keyframes ngPulseRing {
   0%,
   100% {
     opacity: 0.72;
-    transform: scale(1);
   }
   50% {
-    opacity: 0.25;
-    transform: scale(1.06);
+    opacity: 0.3;
   }
 }
-
-@keyframes ngAutoSweep {
-  0% {
-    transform: translateX(-170%) skewX(-22deg);
-    opacity: 0;
+@keyframes gDraw {
+  from {
+    stroke-dashoffset: var(--len, 200);
   }
-  6% {
-    opacity: 1;
+  to {
+    stroke-dashoffset: 0;
   }
-  36% {
-    transform: translateX(430%) skewX(-22deg);
-    opacity: 1;
-  }
-  42%,
-  100% {
-    transform: translateX(430%) skewX(-22deg);
+}
+@keyframes gBlink {
+  50% {
     opacity: 0;
   }
 }
@@ -877,26 +458,28 @@
   stroke-dasharray: 5 9;
   animation: ngFlowDash 1.6s linear infinite;
 }
-
 .ng-packet-orb {
   stroke-dasharray: 10 110;
   animation: ngPacketTravel 1.9s linear infinite;
 }
-
 .ng-pulse-subtle {
-  animation: ngPulseRing 3.4s ease-in-out infinite;
-  transform-origin: center;
+  animation: ngPulseRing 3.4s steps(4, end) infinite;
+}
+.g-draw {
+  stroke-dasharray: var(--len, 200);
+  animation: gDraw 520ms steps(8, end) both;
+}
+.g-caret {
+  animation: gBlink 1s steps(1, end) infinite;
 }
 
 /* ============================================================
    ACCESSIBILITY: REDUCED MOTION
    ============================================================ */
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-
   *,
   *::before,
   *::after {
@@ -905,7 +488,6 @@
     transition-duration: 0.01ms !important;
   }
 }
-
 [data-reduced-motion='true'] *,
 [data-reduced-motion='true'] *::before,
 [data-reduced-motion='true'] *::after {

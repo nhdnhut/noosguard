@@ -28,9 +28,9 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div
           role="alert"
-          className="mx-auto my-16 max-w-xl rounded-xl border border-rose-500/40 bg-[var(--ng-bg-surface)] p-8 text-[var(--ng-text-primary)] shadow-xl"
+          className="mx-auto my-16 max-w-xl border border-[var(--ng-deny)] bg-[var(--ng-bg-surface)] p-8 text-[var(--ng-text-primary)]"
         >
-          <div className="mb-3 flex items-center gap-2 text-rose-500">
+          <div className="mb-3 flex items-center gap-2 text-[var(--ng-deny)]">
             <WarningOctagon size={22} weight="bold" aria-hidden="true" />
             <h1 className="font-display text-lg font-bold">
               {this.props.title ?? 'Unexpected UI Error'}
@@ -43,7 +43,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="cf-btn cf-btn-primary cf-btn-sweep min-h-[44px] cursor-pointer rounded-full px-5 py-2 text-sm font-semibold"
+            className="cf-btn cf-btn-primary min-h-[44px] cursor-pointer px-5 py-2 text-sm font-semibold"
           >
             <span className="relative z-10">{this.props.reloadLabel ?? 'Reload page'}</span>
           </button>

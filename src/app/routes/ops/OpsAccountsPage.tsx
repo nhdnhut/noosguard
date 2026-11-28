@@ -25,7 +25,7 @@ export interface AccountRow {
 }
 
 export const accountTone = (a: { status: string; suspended_at: string | null }): Tone =>
-  a.suspended_at ? 'bad' : a.status === 'LIVE' ? 'ok' : a.status === 'SANDBOX' ? 'warn' : 'neutral';
+  a.suspended_at ? 'bad' : a.status === 'LIVE' ? 'neutral' : a.status === 'SANDBOX' ? 'info' : 'neutral';
 
 export default function OpsAccountsPage() {
   const { t, locale } = useI18n();
