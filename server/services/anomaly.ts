@@ -1,3 +1,4 @@
+import { openCase } from './cases';
 import type { Db } from '../db';
 import { uuid } from '../lib/crypto';
 import { notifyTenant } from './notify';
@@ -66,6 +67,7 @@ export async function detectAnomalies(db: Db) {
       );
       if (!ins.length) continue;
       fired.push({ tenantId: s.tenant_id, kind: a.kind });
+      await openCase(db, { id: s.tenant_id, livemode: s.livemode }, { kind: 'ANOMALY', anomalyId: ins[0].id as string, title: a.text.slice(0, 200) });
       void notifyTenant(db, s.tenant_id, 'anomaly', `NoosGuard: unusual activity${s.livemode ? '' : ' (test)'}`, a.text);
     }
   }

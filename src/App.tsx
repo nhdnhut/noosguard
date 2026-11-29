@@ -28,6 +28,9 @@ const AdminDashboardPage = lazy(() => import('./app/routes/admin/AdminDashboardP
 const AdminIntegrationsPage = lazy(() => import('./app/routes/admin/AdminIntegrationsPage'));
 const AdminIntegratePage = lazy(() => import('./app/routes/admin/AdminIntegratePage'));
 const AdminMapPage = lazy(() => import('./app/routes/admin/AdminMapPage'));
+const AdminCasesPage = lazy(() => import('./app/routes/admin/AdminCasesPage'));
+const AdminCasePage = lazy(() => import('./app/routes/admin/AdminCasePage'));
+const AdminCaseEvidencePage = lazy(() => import('./app/routes/admin/AdminCaseEvidencePage'));
 const OpsMapPage = lazy(() => import('./app/routes/ops/OpsMapPage').then((m) => ({ default: m.OpsMapPage })));
 const AdminSecurityPage = lazy(() => import('./app/routes/admin/AdminSecurityPage'));
 const AdminAiPage = lazy(() => import('./app/routes/admin/AdminAiPage'));
@@ -247,6 +250,9 @@ export function AppRoutes() {
             <Route path="integrations" element={<AdminLayout><AdminIntegrationsPage /></AdminLayout>} />
             <Route path="integrate" element={<AdminLayout><AdminIntegratePage /></AdminLayout>} />
             <Route path="map" element={<AdminLayout><AdminMapPage /></AdminLayout>} />
+            <Route path="cases" element={<AdminLayout><AdminCasesPage /></AdminLayout>} />
+            <Route path="cases/:id" element={<AdminLayout><AdminCasePage /></AdminLayout>} />
+            <Route path="cases/:id/evidence" element={<AdminLayout><AdminCaseEvidencePage /></AdminLayout>} />
             <Route path="security" element={<AdminLayout><AdminSecurityPage /></AdminLayout>} />
             <Route path="ai" element={<AdminLayout><AdminAiPage /></AdminLayout>} />
             <Route path="sessions/:id" element={<AdminLayout><AdminSessionPage /></AdminLayout>} />

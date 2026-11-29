@@ -6,7 +6,7 @@ import { dashUrl, mailConfigured, sendMail } from './mail';
    encrypted); email needs SMTP on this deployment. Failures are recorded on
    the channel and shown in Settings, never retried silently forever. */
 
-export const NOTIFY_EVENTS = ['session.held', 'session.auto_decided', 'anomaly'] as const;
+export const NOTIFY_EVENTS = ['session.held', 'session.auto_decided', 'anomaly', 'case.overdue'] as const;
 export type NotifyEvent = (typeof NOTIFY_EVENTS)[number];
 
 interface Channel {

@@ -24,19 +24,20 @@ export type Action =
   | 'scripts' // NoosShield script authorization
   | 'ack'
   | 'audit'
-  | 'lab'; // run Sandbox Lab simulations (test mode only)
+  | 'lab' // run Sandbox Lab simulations (test mode only)
+  | 'cases'; // work fraud cases: assign, notes, evidence, confirm fraud / legit
 
 const MEMBER_ACTIONS: Record<MemberRole, Action[]> = {
-  OWNER: ['read', 'manage', 'members', 'propose', 'approve', 'review', 'scripts', 'ack', 'audit', 'lab'],
-  ADMIN: ['read', 'manage', 'members', 'propose', 'scripts', 'ack', 'audit', 'lab'],
-  ANALYST: ['read', 'propose', 'ack', 'lab'],
+  OWNER: ['read', 'manage', 'members', 'propose', 'approve', 'review', 'scripts', 'ack', 'audit', 'lab', 'cases'],
+  ADMIN: ['read', 'manage', 'members', 'propose', 'scripts', 'ack', 'audit', 'lab', 'cases'],
+  ANALYST: ['read', 'propose', 'ack', 'lab', 'cases'],
   APPROVER: ['read', 'approve', 'review', 'scripts', 'ack'],
   VIEWER: ['read'],
 };
 
 const PLATFORM_ACTIONS: Record<PlatformRole, Action[]> = {
   PLATFORM_ADMIN: ['read', 'manage', 'members', 'scripts', 'ack', 'audit', 'lab'],
-  FRAUD_ANALYST: ['read', 'propose', 'ack', 'lab'],
+  FRAUD_ANALYST: ['read', 'propose', 'ack', 'lab', 'cases'],
   AUDITOR: ['read', 'audit'],
 };
 

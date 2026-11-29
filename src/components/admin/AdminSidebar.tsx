@@ -5,6 +5,7 @@ import {
   ChartLineUp,
   Code,
   Cpu,
+  Folders,
   CreditCard,
   Flask,
   IdentificationCard,
@@ -68,6 +69,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
     {
       label: n.protect,
       items: [
+        { to: ROUTES.adminCases, label: t.console.cases.nav, icon: Folders },
         { to: ROUTES.adminAi, label: n.ai, icon: Cpu },
         { to: ROUTES.adminModels, label: n.models, icon: Brain },
         { to: ROUTES.adminSecurity, label: n.shield, icon: ShieldCheck },

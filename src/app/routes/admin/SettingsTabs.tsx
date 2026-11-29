@@ -233,7 +233,7 @@ interface Channel {
   last_ok_at: string | null;
   last_error: string | null;
 }
-type Ev = 'session.held' | 'session.auto_decided' | 'anomaly';
+type Ev = 'session.held' | 'session.auto_decided' | 'anomaly' | 'case.overdue';
 
 export function NotificationsTab() {
   const { t, locale } = useI18n();
@@ -243,7 +243,7 @@ export function NotificationsTab() {
   const { data, reload } = usePoll<{ channels: Channel[]; emailAvailable: boolean; events: Ev[] }>(tp('/settings/notifications'), 0);
   const [kind, setKind] = useState<'telegram' | 'email'>('telegram');
   const [f, setF] = useState({ botToken: '', chatId: '', email: '' });
-  const [events, setEvents] = useState<Ev[]>(['session.held', 'session.auto_decided', 'anomaly']);
+  const [events, setEvents] = useState<Ev[]>(['session.held', 'session.auto_decided', 'anomaly', 'case.overdue']);
   const [results, setResults] = useState<Record<string, string>>({});
   const act = useAction();
   const can = allowed('manage');
@@ -291,7 +291,7 @@ export function NotificationsTab() {
           <fieldset>
             <legend className="mb-1 text-xs font-medium text-[var(--ng-admin-text-secondary)]">{n.events}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
-              {(['session.held', 'session.auto_decided', 'anomaly'] as const).map((ev) => (
+              {(['session.held', 'session.auto_decided', 'anomaly', 'case.overdue'] as const).map((ev) => (
                 <label key={ev} className="inline-flex items-center gap-1.5 text-sm">
                   <input type="checkbox" checked={events.includes(ev)} onChange={(e) => setEvents(e.target.checked ? [...events, ev] : events.filter((x) => x !== ev))} />
                   {n.eventNames[ev]}

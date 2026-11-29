@@ -28,6 +28,7 @@ import { mlRoutes } from './ml';
 import { opsRoutes } from './ops';
 import { platformRoutes } from './platform';
 import { settingsRoutes } from './settings';
+import { caseRoutes } from './cases';
 
 /* Console API for the NoosGuard dashboard. Sessions are random tokens stored
    as SHA-256 hashes in HttpOnly SameSite=Strict cookies; mutations also need
@@ -687,7 +688,7 @@ export function consoleRoutes(db: Db) {
     const detail = await sessionDetail(db, { id: t.tenant.id, livemode: t.livemode }, c.req.param('id'));
     if (!detail) throw notFound('Session not found.');
     const explanation = await explain(db, detail, t.tenant.id, locale);
-    return c.json({ detail, explanation, copilot: { llm: llmEnabled() }, can: { review: t.can('review') } });
+    return c.json({ detail, explanation, copilot: { llm: llmEnabled() }, can: { review: t.can('review'), cases: t.can('cases') } });
   });
 
   app.get('/devices', async (c) => {
@@ -874,25 +875,40 @@ export function consoleRoutes(db: Db) {
 
   app.get('/audit', async (c) => {
     const u = c.get('user');
+    const csv = c.req.query('format') === 'csv';
+    const limit = csv ? 5000 : 200;
+    let rows: Array<Record<string, unknown>>;
     if (u.role === 'PLATFORM_ADMIN' || u.role === 'AUDITOR') {
       const tenant = c.req.query('tenant');
-      const rows = tenant
-        ? await db.query(`SELECT * FROM audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200`, [tenant])
-        : await db.query(`SELECT * FROM audit_events ORDER BY created_at DESC LIMIT 200`);
-      return c.json({ events: rows });
+      rows = tenant
+        ? await db.query(`SELECT * FROM audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT ${limit}`, [tenant])
+        : await db.query(`SELECT * FROM audit_events ORDER BY created_at DESC LIMIT ${limit}`);
+    } else {
+      const t = await ctx(c);
+      t.require('audit');
+      rows = await db.query(`SELECT * FROM audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT ${limit}`, [t.tenant.id]);
     }
-    const t = await ctx(c);
-    t.require('audit');
-    return c.json({
-      events: await db.query(`SELECT * FROM audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200`, [t.tenant.id]),
+    if (!csv) return c.json({ events: rows });
+    // Cells that start with = + - @ are prefixed so spreadsheets never run them as formulas.
+    const cell = (v: unknown) => {
+      let s = v == null ? '' : typeof v === 'object' && !(v instanceof Date) ? JSON.stringify(v) : v instanceof Date ? v.toISOString() : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const cols = ['created_at', 'actor_label', 'action', 'target', 'tenant_id', 'detail'];
+    const body = [cols.join(','), ...rows.map((r) => cols.map((k) => cell(r[k])).join(','))].join('\r\n');
+    return new Response(body, {
+      headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="noosguard-audit.csv"', 'cache-control': 'no-store' },
     });
   });
+
 
   app.route('/', insightsRoutes(db));
   app.route('/', labRoutes(db));
   app.route('/', mlRoutes(db));
   app.route('/', opsRoutes(db));
   app.route('/settings', settingsRoutes(db));
+  app.route('/cases', caseRoutes(db));
   app.route('/ops', platformRoutes(db));
 
   return app;

@@ -18,6 +18,7 @@ import { internalRoutes } from './routes/testruns';
 import { connectorRoutes } from './routes/connectors';
 import { holdMessage, notifyTenant } from './services/notify';
 import { setHoldNotifier } from './services/trust';
+import { openHoldCase } from './services/cases';
 import { notifyUser } from './services/push';
 
 const SDK_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sdk');
@@ -40,7 +41,12 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
     maxSize: 256 * 1024,
     onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'Request body is too large (max 256 KB).' } }, 413),
   });
-  app.use('/api/*', limit);
+  // Case evidence may carry one small file (≤ 2 MB, base64 in JSON).
+  const evidenceLimit = bodyLimit({
+    maxSize: 3 * 1024 * 1024,
+    onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'Request body is too large (max 2 MB file).' } }, 413),
+  });
+  app.use('/api/*', (c, next) => (/^\/api\/cases\/[0-9a-f-]{36}\/evidence$/.test(c.req.path) ? evidenceLimit(c, next) : limit(c, next)));
   app.use('/v1/*', limit);
   app.use('/noosid/api/*', limit);
   app.use('/connectors/*', limit);
@@ -90,7 +96,7 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
         .then((rows) => {
           if (!rows.length) return;
           const m = holdMessage(e);
-          return notifyTenant(db, e.tenantId, 'session.held', m.subject, m.text);
+          return Promise.all([notifyTenant(db, e.tenantId, 'session.held', m.subject, m.text), openHoldCase(db, e)]);
         })
         .catch(() => undefined);
     }, 1500);

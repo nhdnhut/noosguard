@@ -1,3 +1,4 @@
+import { noteDispute } from './cases';
 import crypto from 'node:crypto';
 import type { Db, Queryable } from '../db';
 import { decryptSecret } from '../lib/crypto';
@@ -99,6 +100,7 @@ export async function applyOutcome(db: Db, connector: { id: string; tenant_id: s
       [connector.tenant_id, connector.livemode, out.refs],
     );
     for (const r of rows) await addLabel(db, { id: connector.tenant_id, livemode: connector.livemode }, r.id, 'issuer', out.label, out.why);
+    await noteDispute(db, { id: connector.tenant_id, livemode: connector.livemode }, rows.map((r) => r.id), out.label, out.why);
     applied = rows.length;
     if (!applied) {
       // Not linked yet: keep it until the merchant calls attachPayment (30 days).
@@ -133,7 +135,10 @@ export async function applyPendingOutcomes(q: Queryable, s: { id: string; livemo
     `DELETE FROM pending_outcomes WHERE tenant_id=$1 AND livemode=$2 AND $3 = ANY(refs) AND created_at > NOW() - interval '30 days' RETURNING id, label, why`,
     [s.id, s.livemode, paymentRef],
   );
-  for (const r of rows) await addLabel(q, s, sessionId, 'issuer', r.label, r.why);
+  for (const r of rows) {
+    await addLabel(q, s, sessionId, 'issuer', r.label, r.why);
+    await noteDispute(q, s, [sessionId], r.label, r.why);
+  }
   if (rows.length) await q.query(`UPDATE payment_connectors SET labels_applied = labels_applied + $3 WHERE tenant_id=$1 AND livemode=$2`, [s.id, s.livemode, rows.length]);
   return rows.length;
 }
