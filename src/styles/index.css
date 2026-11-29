@@ -18,6 +18,11 @@
 }
 
 @layer base {
+  /* Grid columns may shrink below their content (long code, URLs) instead of
+     stretching the page sideways; wide content scrolls inside its own box. */
+  .grid > * {
+    min-width: 0;
+  }
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 5rem;
