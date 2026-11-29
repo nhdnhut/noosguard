@@ -434,7 +434,11 @@ export function consoleRoutes(db: Db) {
     const token = getCookie(c, COOKIE);
     if (token) await db.query(`DELETE FROM console_sessions WHERE token_hash=$1`, [sha256Hex(token)]);
     deleteCookie(c, COOKIE, { path: '/' });
-    c.header('clear-site-data', '"cache"');
+    // Clearing the cache can hold the response for seconds in a browser with a
+    // large cache, so only a person signing out asks for it — not the automatic
+    // sign-out of a reopened site, which the page waits on before it shows.
+    const body = (await c.req.json().catch(() => ({}))) as { closedSite?: boolean };
+    if (token && body.closedSite !== true) c.header('clear-site-data', '"cache"');
     return c.json({ ok: true });
   });
 

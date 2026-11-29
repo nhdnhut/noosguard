@@ -81,7 +81,7 @@ export function ConsoleAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // A site that was closed starts signed out (see closedSiteGuard).
-    guardClosedSite('console', () => api.post('/auth/logout'))
+    guardClosedSite('console', () => api.post('/auth/logout', { closedSite: true }))
       .then(() => api.get<MePayload | { user: null }>('/auth/state'))
       .then(async (res) => {
         if (!res.user) return;
