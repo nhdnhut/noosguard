@@ -255,7 +255,7 @@ await ready();
 await cap('Toàn cảnh: giao dịch, tỉ lệ chặn, mô hình AI đang chạy');
 await sleep(2600);
 await cap('Chuyển sang dữ liệu Live — nơi đơn hàng thật của Amazoo đi qua');
-await click(page.getByRole('switch').first(), 500);
+await click(page.getByRole('radio', { name: 'Live' }), 500);
 await settle();
 await ready();
 await sleep(1600);
