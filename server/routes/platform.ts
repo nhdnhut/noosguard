@@ -4,11 +4,14 @@ import type { Db } from '../db';
 import { type ConsoleUser, isPlatform } from '../lib/access';
 import { STAFF_PERMISSIONS, type StaffRole } from '../lib/permissions';
 import { dashUrl, mailStatus, opsUrl } from '../services/mail';
-import { MAIL_KINDS, renderMail, sampleData, type MailKind } from '../services/mailTemplates';
+import { LOGO_PATH, MAIL_KINDS, renderMail, sampleData, type MailKind } from '../services/mailTemplates';
+import fs from 'node:fs';
+
+let logoData: string | null = null;
+const previewLogo = () => (logoData ??= `data:image/png;base64,${fs.readFileSync(LOGO_PATH).toString('base64')}`);
 import { fmtWhen, sendTemplate } from '../services/mailer';
 import { hashPassword, randomToken, uuid } from '../lib/crypto';
 import { ApiError, badRequest, conflict, forbidden, notFound, parse, readJson } from '../lib/http';
-import fs from 'node:fs';
 import { audit } from '../services/audit';
 import { statusReport } from '../services/monitor';
 import { opsHealth } from '../services/opsAlerts';
@@ -666,7 +669,7 @@ export function platformRoutes(db: Db) {
   app.get('/mail/preview/:kind', async (c) => {
     const kind = c.req.param('kind') as MailKind;
     if (!(kind in MAIL_KINDS)) throw notFound('No such email.');
-    const m = renderMail(kind, sampleData(kind, dashUrl('')) as never, c.req.query('locale') === 'en' ? 'en' : 'vi');
+    const m = renderMail(kind, sampleData(kind, dashUrl('')) as never, c.req.query('locale') === 'en' ? 'en' : 'vi', previewLogo());
     return c.json({ subject: m.subject, html: m.html, text: m.text });
   });
 
@@ -675,7 +678,7 @@ export function platformRoutes(db: Db) {
   app.get('/mail/preview/:kind/page', async (c) => {
     const kind = c.req.param('kind') as MailKind;
     if (!(kind in MAIL_KINDS)) throw notFound('No such email.');
-    const m = renderMail(kind, sampleData(kind, dashUrl('')) as never, c.req.query('locale') === 'en' ? 'en' : 'vi');
+    const m = renderMail(kind, sampleData(kind, dashUrl('')) as never, c.req.query('locale') === 'en' ? 'en' : 'vi', previewLogo());
     c.header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; sandbox");
     c.header('x-frame-options', 'SAMEORIGIN');
     c.header('cache-control', 'no-store');

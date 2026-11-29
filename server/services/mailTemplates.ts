@@ -68,7 +68,7 @@ const FOOT: Record<MailLocale, { tagline: string; sent: string; help: string }> 
   en: { tagline: 'Human centered. AI powered.', sent: 'Automated message from NoosGuard — do not share the links in it.', help: 'Need help? Reply to this email.' },
 };
 
-function layout(b: Block, locale: MailLocale): string {
+function layout(b: Block, locale: MailLocale, logoSrc: string): string {
   const t = TONE[b.tone];
   const f = FOOT[locale];
   const font = `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif`;
@@ -103,8 +103,11 @@ ${b.facts
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;">
 <tr><td style="padding:0 4px 14px;">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td style="width:28px;height:28px;background:#0a5cff;border-radius:7px;text-align:center;font:700 15px/28px ${font};color:#fff;">N</td>
-    <td style="padding-left:10px;font:800 15px/1 ${font};letter-spacing:.06em;color:#0b1220;">NOOSGUARD</td>
+    <td style="vertical-align:middle;"><img src="${esc(logoSrc)}" width="38" height="32" alt="NoosGuard" style="display:block;width:38px;height:32px;border:0;outline:none;"></td>
+    <td style="padding-left:10px;vertical-align:middle;">
+      <div style="font:800 16px/1 ${font};letter-spacing:.08em;color:#0b1220;">NOOSGUARD</div>
+      <div style="margin-top:4px;font:600 9.5px/1 ${font};letter-spacing:.16em;color:#5b6573;">BY NOOSFORGE</div>
+    </td>
   </tr></table>
 </td></tr>
 <tr><td style="background:#ffffff;border-radius:12px;border:1px solid #e3e8ef;overflow:hidden;">
@@ -481,10 +484,15 @@ const SUBJECT: Record<MailLocale, { [K in MailKind]: (d: MailData[K]) => string 
   },
 };
 
-export function renderMail<K extends MailKind>(kind: K, data: MailData[K], locale: MailLocale = 'vi'): Rendered {
+/** The logo travels inside each email as an inline attachment (cid), so it
+    shows even when the mail app blocks remote images. Previews pass a data URI. */
+export const LOGO_CID = 'ng-logo@noosguard';
+export const LOGO_PATH = new URL('../assets/email-logo.png', import.meta.url).pathname;
+
+export function renderMail<K extends MailKind>(kind: K, data: MailData[K], locale: MailLocale = 'vi', logoSrc = `cid:${LOGO_CID}`): Rendered {
   const block = (T[locale][kind] as (d: MailData[K]) => Block)(data);
   const subject = (SUBJECT[locale][kind] as (d: MailData[K]) => string)(data).replace(/[\r\n]+/g, ' ').slice(0, 200);
-  return { subject, html: layout(block, locale), text: plain(block, locale) };
+  return { subject, html: layout(block, locale, logoSrc), text: plain(block, locale) };
 }
 
 /** Example data for previews and test sends (clearly fictional). */

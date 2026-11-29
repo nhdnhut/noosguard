@@ -15,6 +15,7 @@ export interface MailMessage {
   text: string;
   html?: string;
   replyTo?: string;
+  attachments?: Array<{ filename: string; path: string; cid: string }>;
 }
 
 /** Sends one message; never throws. */
