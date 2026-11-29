@@ -1252,6 +1252,8 @@ export const consoleVi: ConsoleMessages = {
     none: 'Mọi thứ ổn. Không có gì cần xử lý.',
   },
   login: {
+    useAdmin: 'Tài khoản quản trị NoosGuard chỉ đăng nhập tại trang quản trị nền tảng (admin.noosguard…), không đăng nhập ở đây.',
+    useDash: 'Tài khoản doanh nghiệp đăng nhập tại dashboard (dash.noosguard…), không đăng nhập ở trang quản trị nền tảng.',
     wrong: 'Email hoặc mật khẩu chưa đúng.',
     tooMany: 'Thử quá nhiều lần. Hãy đợi vài phút rồi thử lại.',
     network: 'Không kết nối được NoosGuard. Kiểm tra mạng và thử lại.',

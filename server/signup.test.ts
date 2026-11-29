@@ -72,6 +72,9 @@ describe('forgot password', () => {
     const token = decodeURIComponent(link);
     const r1 = await post('/auth/reset', { token, password: 'a-brand-new-pass-1' });
     expect(r1.status).toBe(200);
+    // A reset never signs anyone in: the person logs in again.
+    expect(r1.headers.get('set-cookie')).toBeNull();
+    expect((await r1.json()).loginUrl).toMatch(/\/admin\/login$/);
     const r2 = await post('/auth/reset', { token, password: 'another-new-pass-2' });
     expect((await r2.json()).error.code).toBe('reset_invalid');
     const login = await post('/auth/login', { email: 'lan@shop.vn', password: 'a-brand-new-pass-1' });

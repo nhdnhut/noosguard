@@ -288,6 +288,8 @@ export const platformVi: PlatformMessages = {
     lastRun: 'Lượt kiểm thử end-to-end gần nhất',
   },
   reset: {
+    done: 'Đã đổi mật khẩu. Mọi phiên đăng nhập cũ đã kết thúc — hãy đăng nhập lại bằng mật khẩu mới.',
+    signIn: 'Đăng nhập',
     title: 'Đặt mật khẩu',
     subtitle: 'Chọn mật khẩu từ 10 ký tự trở lên.',
     password: 'Mật khẩu mới',

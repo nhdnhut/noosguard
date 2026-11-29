@@ -45,6 +45,7 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   app.use('*', async (c, next) => {
     await next();
     c.header('x-content-type-options', 'nosniff');
+    if (c.req.path.startsWith('/api/') && !c.res.headers.get('cache-control')) c.header('cache-control', 'no-store');
     c.header('referrer-policy', 'strict-origin-when-cross-origin');
     if (!c.req.path.startsWith('/sdk/') && !c.res.headers.get('x-frame-options')) c.header('x-frame-options', 'DENY');
     // The console, site and NoosID pages load only our own bundles (plus Google

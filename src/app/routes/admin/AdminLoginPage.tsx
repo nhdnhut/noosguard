@@ -58,7 +58,8 @@ export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops
       }
       navigate(home(me.user.platform), { replace: true });
     } catch (err) {
-      const known: Record<string, string> = { unauthorized: ticket ? t.console.account.codeWrong : c.login.wrong, rate_limited: c.login.tooMany };
+      const known: Record<string, string> = { unauthorized: ticket ? t.console.account.codeWrong : c.login.wrong, rate_limited: c.login.tooMany, use_admin_host: c.login.useAdmin, use_dash_host: c.login.useDash };
+      if (err instanceof ConsoleApiError && (err.code === 'use_admin_host' || err.code === 'use_dash_host')) setTicket(null);
       setError(err instanceof ConsoleApiError ? (known[err.code] ?? err.message) : c.login.network);
     } finally {
       setBusy(false);

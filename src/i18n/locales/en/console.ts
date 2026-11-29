@@ -1250,6 +1250,8 @@ export const consoleEn = {
     none: 'All clear. Nothing needs attention.',
   },
   login: {
+    useAdmin: 'NoosGuard staff accounts sign in only at the platform admin (admin.noosguard…), not here.',
+    useDash: 'Business accounts sign in at the dashboard (dash.noosguard…), not at the platform admin.',
     wrong: 'Email or password is not right.',
     tooMany: 'Too many attempts. Wait a few minutes and try again.',
     network: 'Could not reach NoosGuard. Check your connection and try again.',

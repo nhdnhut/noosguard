@@ -90,21 +90,7 @@ function HostRouter() {
   useEffect(() => {
     const to = canonicalUrl(pathname, search, hash, window.location.host);
     if (!to) return;
-    // Moving between console addresses (dash ↔ admin): carry the session with a
-    // one-time token instead of making the person sign in again.
-    const console = /^\/(admin|ops)(\/|$)/;
-    if (console.test(new URL(to).pathname) && console.test(pathname)) {
-      fetch('/api/auth/handoff', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json', 'x-noosguard-console': '1' },
-        body: JSON.stringify({ to }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: { url?: string } | null) => window.location.replace(d?.url ?? to))
-        .catch(() => window.location.replace(to));
-      return;
-    }
+    // Each address has its own sign-in; nothing is carried across.
     window.location.replace(to);
   }, [pathname, search, hash]);
   return null;
