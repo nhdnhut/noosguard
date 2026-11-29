@@ -3,7 +3,9 @@ export const BRAND = {
   platform: 'NoosGuard',
   tagline: 'Human Centered. AI Powered.',
   originTagline: 'NOOSFORGE — WE BEGIN HERE.',
-  canonicalBaseUrl: import.meta.env.VITE_PUBLIC_SITE_URL || 'https://noosguard.noosforge.dev',
+  // The address the page is served from (each section has one canonical host;
+  // the edge redirects the others), unless a build pins it.
+  canonicalBaseUrl: import.meta.env.VITE_PUBLIC_SITE_URL || (typeof window === 'undefined' ? '' : window.location.origin),
   contactEmail: 'contact.noosforgelab@gmail.com',
 } as const;
 

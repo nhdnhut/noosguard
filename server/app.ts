@@ -158,6 +158,45 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   app.route('/api/public/inquiries', inquiryRoutes(db));
   app.route('/api', consoleRoutes(db));
 
+  /* Crawlers: the public site is indexable and lists its pages; the consoles,
+     NoosID and the API are not. Built from the address the request came to. */
+  const SITE_PAGES = ['/', '/platform', '/enterprise', '/products', '/products/noosid', '/products/noosai', '/products/api', '/products/noosshield', '/products/noospulse', '/solutions', '/ecosystem', '/about', '/contact', '/architecture', '/security', '/privacy', '/terms'];
+  const siteHost = () => {
+    try {
+      return new URL(process.env.NG_SITE_URL ?? '').host;
+    } catch {
+      return '';
+    }
+  };
+  const requestHost = (c: { req: { header: (n: string) => string | undefined } }) => (c.req.header('x-forwarded-host') ?? c.req.header('host') ?? '').split(',')[0].trim();
+  app.get('/robots.txt', (c) => {
+    const host = requestHost(c);
+    const isSite = !siteHost() || host === siteHost();
+    c.header('cache-control', 'public, max-age=3600');
+    return c.text(
+      isSite
+        ? `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /ops\nDisallow: /id\nDisallow: /api/\nDisallow: /pay/\n\nSitemap: https://${host}/sitemap.xml\n`
+        : 'User-agent: *\nDisallow: /\n',
+    );
+  });
+  /** RFC 9116: where to report a security problem. */
+  app.get('/.well-known/security.txt', (c) => {
+    const site = process.env.NG_SITE_URL ?? `https://${requestHost(c)}`;
+    const expires = new Date(Date.now() + 180 * 86400_000).toISOString().slice(0, 10);
+    return c.text(
+      `Contact: mailto:${process.env.NG_STAFF_EMAIL || 'contact.noosforgelab@gmail.com'}\nExpires: ${expires}T00:00:00.000Z\nPreferred-Languages: vi, en\nCanonical: ${site}/.well-known/security.txt\nPolicy: ${site}/security\n`,
+    );
+  });
+  app.get('/sitemap.xml', (c) => {
+    const host = requestHost(c);
+    if (siteHost() && host !== siteHost()) return c.text('Not found', 404);
+    c.header('content-type', 'application/xml; charset=utf-8');
+    c.header('cache-control', 'public, max-age=3600');
+    return c.body(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PAGES.map((p) => `  <url><loc>https://${host}${p}</loc></url>`).join('\n')}\n</urlset>\n`,
+    );
+  });
+
   if (opts.serveSpa) {
     const root = path.resolve(env.staticDir);
     app.use('/assets/*', serveStatic({ root }));
@@ -167,6 +206,8 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
       if (file.startsWith(root) && fs.existsSync(file) && fs.statSync(file).isFile()) {
         return serveStatic({ root })(c, next);
       }
+      // A missing file (a path with an extension) is a real 404, not the app page.
+      if (/\.[a-z0-9]{2,5}$/i.test(c.req.path)) return c.text('Not found', 404);
       const index = path.join(root, 'index.html');
       if (!fs.existsSync(index)) return c.text('Console build not found. Run npm run build.', 404);
       return c.html(fs.readFileSync(index, 'utf8'));
