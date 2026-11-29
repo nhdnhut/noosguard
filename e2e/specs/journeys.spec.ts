@@ -165,7 +165,7 @@ test('4 · a shopper signs up on Amazoo, links NoosID with a passkey and approve
 
 test('5 · a shopper buys merch at NoosForge Store: NoosGuard approves on the device; a blocked email domain never reaches PayPal', async ({ page }) => {
   const buy = async (email: string) => {
-    await page.goto(`${E.merch}/p/grid-hoodie`);
+    await page.goto(`${E.merch}/p/afterglow-hoodie`);
     await page.getByRole('button', { name: 'L', exact: true }).click();
     await page.getByRole('button', { name: /Thêm vào giỏ/ }).click();
     await page.goto(`${E.merch}/checkout`);
@@ -176,7 +176,7 @@ test('5 · a shopper buys merch at NoosForge Store: NoosGuard approves on the de
     await page.getByRole('button', { name: /Kiểm tra an toàn/ }).click();
     await expect(page).toHaveURL(/\/orders\//);
   };
-  await step('Order a hoodie; the browser signs with its device key; NoosGuard allows it', async () => {
+  await step('Order a VYNTA hoodie; the browser signs with its device key; NoosGuard allows it', async () => {
     await buy(marker('merch'));
     await expect(page.getByText(/Chờ thanh toán|Đã duyệt/i).first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/Đã qua kiểm tra an toàn|chưa bật thanh toán thẻ/).first()).toBeVisible();
