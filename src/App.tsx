@@ -66,6 +66,7 @@ const OpsNoosidListPage = lazy(() => import('./app/routes/ops/OpsNoosidPage').th
 const OpsNoosidUserPage = lazy(() => import('./app/routes/ops/OpsNoosidPage').then((m) => ({ default: m.OpsNoosidUserPage })));
 const OpsTransactionsPage = lazy(() => import('./app/routes/ops/OpsTransactionsPage').then((m) => ({ default: m.OpsTransactionsPage })));
 const OpsTransactionPage = lazy(() => import('./app/routes/ops/OpsTransactionsPage').then((m) => ({ default: m.OpsTransactionPage })));
+const OpsInquiriesPage = lazy(() => import('./app/routes/ops/OpsInquiriesPage'));
 const OpsConnectionsPage = lazy(() => import('./app/routes/ops/OpsConnectionsPage').then((m) => ({ default: m.OpsConnectionsPage })));
 const OpsTestsPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m) => ({ default: m.OpsTestsPage })));
 const OpsTestRunPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m) => ({ default: m.OpsTestRunPage })));
@@ -87,7 +88,23 @@ function HostRouter() {
   const { pathname, search, hash } = useLocation();
   useEffect(() => {
     const to = canonicalUrl(pathname, search, hash, window.location.host);
-    if (to) window.location.replace(to);
+    if (!to) return;
+    // Moving between console addresses (dash ↔ admin): carry the session with a
+    // one-time token instead of making the person sign in again.
+    const console = /^\/(admin|ops)(\/|$)/;
+    if (console.test(new URL(to).pathname) && console.test(pathname)) {
+      fetch('/api/auth/handoff', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-noosguard-console': '1' },
+        body: JSON.stringify({ to }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { url?: string } | null) => window.location.replace(d?.url ?? to))
+        .catch(() => window.location.replace(to));
+      return;
+    }
+    window.location.replace(to);
   }, [pathname, search, hash]);
   return null;
 }
@@ -284,6 +301,7 @@ export function AppRoutes() {
             <Route path="transactions" element={<OpsLayout><OpsTransactionsPage /></OpsLayout>} />
             <Route path="transactions/:id" element={<OpsLayout><OpsTransactionPage /></OpsLayout>} />
             <Route path="connections" element={<OpsLayout><OpsConnectionsPage /></OpsLayout>} />
+            <Route path="inquiries" element={<OpsLayout><OpsInquiriesPage /></OpsLayout>} />
             <Route path="audit" element={<OpsLayout><OpsAuditPage /></OpsLayout>} />
             <Route path="system" element={<OpsLayout><AdminSystemPage /></OpsLayout>} />
             <Route path="tests" element={<OpsLayout><OpsTestsPage /></OpsLayout>} />

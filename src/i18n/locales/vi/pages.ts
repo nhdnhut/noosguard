@@ -3,147 +3,152 @@ import type { PagesMessages } from '../../../types/i18n';
 export const pagesVi: PagesMessages = {
   platform: {
     meta: {
-      title: 'Tổng quan Nền tảng — NoosGuard | Noosforge',
-      description:
-        'Kiến trúc 4 trụ cột hợp nhất của NoosGuard: NoosID, NoosAI, NoosGuard API và cặp lá chắn giao dịch NoosShield & NoosPulse.',
+      title: 'Nền tảng — NoosGuard | Noosforge',
+      description: 'NoosID, NoosAI, NoosGuard API, NoosShield và NoosPulse trên cùng một chuỗi giao dịch.',
     },
-    eyebrow: 'TỔNG QUAN NỀN TẢNG NOOSGUARD',
-    title: 'Hạ tầng niềm tin thống nhất kết nối danh tính, giao dịch và trí tuệ rủi ro.',
-    description:
-      'Thay vì ghép nối nhiều công cụ đơn lẻ mất ngữ cảnh, NoosGuard tổ chức các lớp bảo vệ xoay quanh cùng một chuỗi bằng chứng giao dịch có thể kiểm chứng.',
+    eyebrow: 'NỀN TẢNG',
+    title: 'Định danh, thanh toán và rủi ro trên một chuỗi bằng chứng.',
+    description: 'Mỗi giao dịch mang cùng một hồ sơ từ chữ ký thiết bị tới điểm mô hình, lượt xét duyệt và khiếu nại, nên không ai phải ghép log giữa lúc có sự cố.',
     pillars: [
       {
         id: 'security',
-        title: 'An ninh Doanh nghiệp & Ranh giới Kiến trúc',
+        title: 'Ranh giới bảo mật',
         status: 'AVAILABLE',
-        summary: 'Tách biệt rạch ròi giữa khóa cục bộ phía thiết bị, logic tính giá/xác minh máy chủ và nhật ký vận hành.',
+        summary: 'Khóa trên thiết bị, số tiền trên server, quyết định trong nhật ký kiểm toán.',
         points: [
-          'Khóa riêng không gửi lên máy chủ; thông điệp ký chuẩn hóa cố định thứ tự trường.',
-          'Kiểm soát idempotency HTTP 409 chống thay đổi nội dung đơn sau khi phát sinh requestId.',
-          'Bản chụp chính sách gắn theo thời điểm tạo đơn bảo vệ tính nhất quán nghiệp vụ.',
+          'Khóa riêng không rời thiết bị; chữ ký gắn với đúng đơn hàng.',
+          'Idempotency ngăn request gửi lại làm thay đổi giao dịch.',
+          'Kiểm quyền trên mọi route, được test dạng ma trận.',
         ],
       },
       {
         id: 'identity',
-        title: 'Định danh & Niềm tin Thiết bị (NoosID)',
+        title: 'Định danh và thiết bị (NoosID)',
         status: 'AVAILABLE',
-        summary: 'Gắn kết tài khoản với khóa mật mã không thể xuất, đặt nền cho lộ trình chứng thực phần cứng gốc.',
+        summary: 'Khóa thiết bị không xuất được và passkey thay cho mã SMS.',
         points: [
-          'Khả dụng trên Sandbox với cặp khóa P-256 trong IndexedDB (extractable=false).',
-          'Chính sách 1 khóa hoạt động / tài khoản, thu hồi tường minh trước khi đổi thiết bị.',
-          'Lộ trình StrongBox, Play Integrity, Apple App Attest và FIDO2/SPC.',
+          'Khóa ECDSA P-256 (extractable=false) ký từng giao dịch.',
+          'App NoosID duyệt bằng passkey và thông báo đẩy.',
+          'Mã khôi phục dùng một lần, không bao giờ dùng SMS OTP.',
         ],
       },
       {
         id: 'ai',
-        title: 'Trí tuệ Rủi ro Có Giải thích (NoosAI)',
+        title: 'Trí tuệ rủi ro (NoosAI)',
         status: 'AVAILABLE',
-        summary: 'Phân loại cửa sổ 5 phút thành Normal / Review / Technical kèm giải thích và rào chắn mẫu nhỏ.',
+        summary: 'Mô hình riêng cho từng doanh nghiệp, giải thích từng giao dịch, học từ nhãn của chính họ.',
         points: [
-          'Lõi Softmax 3 lớp ng-window-v1 hiệu chỉnh nhiệt độ T = 1,25.',
-          'Chặn gửi đề xuất khi dưới 5 đơn đã ký; máy chủ tự tính lại trước khi lưu.',
-          'Lộ trình đồ thị GNN (TRACE) truy vết mạng lưới trung gian và NoosCopilot.',
+          'Cây tăng cường gradient hoặc logistic, kèm các yếu tố phía sau mỗi điểm số.',
+          'Chấm song song (shadow), giám sát độ lệch và duyệt hai người.',
+          'Mạng lưới giao dịch tìm vòng thiết bị và thẻ dùng chung.',
         ],
       },
       {
         id: 'protection',
-        title: 'Bảo vệ Trang Thanh toán & Vận tốc (NoosShield / NoosPulse)',
+        title: 'Bảo vệ thanh toán (NoosShield & NoosPulse)',
         status: 'AVAILABLE',
-        summary: 'Bảo vệ toàn vẹn trang thanh toán và vận tốc trước ủy quyền ở sandbox, đang chạy trên cửa hàng tham chiếu Amazoo.',
+        summary: 'Trang thanh toán và ô nhập thẻ được canh trước khi ủy quyền.',
         points: [
-          'NoosShield: kiểm kê, cấp phép script và cảnh báo can thiệp / CSP theo tinh thần PCI DSS 6.4.3 / 11.6.1 — không phải chứng nhận.',
-          'NoosPulse: cửa sổ trượt theo thiết bị và BIN, chặn dò thẻ hoặc chuyển đột biến sang rà soát của con người.',
-          'Mở rộng Redis, phân tích script AST/ML và chấm điểm bot vẫn thuộc Lộ trình.',
+          'NoosShield: kiểm kê script, cảnh báo thay đổi và báo cáo CSP (theo tinh thần PCI DSS 6.4.3 / 11.6.1, không phải chứng nhận).',
+          'NoosPulse: cửa sổ theo thiết bị và BIN chặn dò thẻ hoặc yêu cầu xác nhận.',
+          'Playbook đã duyệt có thể xử lý lượt chặn; Sandbox Lab giả lập tấn công.',
         ],
       },
     ],
   },
   solutions: {
     meta: {
-      title: 'Giải pháp Theo Ngành — NoosGuard | Noosforge',
-      description:
-        'Ứng dụng kiến trúc NoosGuard cho Ngân hàng, Fintech, Thương mại điện tử và Đội ngũ An ninh Vận hành.',
+      title: 'Giải pháp — NoosGuard | Noosforge',
+      description: 'Ngân hàng, nền tảng thanh toán, shop và đội bảo mật dùng NoosGuard thế nào.',
     },
-    eyebrow: 'GIẢI PHÁP DOANH NGHIỆP',
-    title: 'Giải quyết đúng điểm nghẽn vận hành của từng mô hình kinh doanh số.',
-    description:
-      'Mỗi lĩnh vực đối mặt với hình thái rủi ro và áp lực tuân thủ khác nhau. NoosGuard cho phép triển khai chọn lọc theo bài toán ưu tiên.',
-    honestyNote:
-      'Ghi chú minh bạch: NoosGuard không bịa đặt các câu chuyện thành công khách hàng hay số liệu tiết kiệm giả định. Các năng lực dưới đây ánh xạ trực tiếp tới kiến trúc thực tế và lộ trình sản phẩm.',
+    eyebrow: 'GIẢI PHÁP',
+    title: 'Bắt đầu từ vấn đề tốn kém nhất của bạn.',
+    description: 'Mỗi mô-đun chạy độc lập và bên cạnh cổng thanh toán hiện tại; thêm các mô-đun khác khi cần.',
+    honestyNote: 'Không bịa câu chuyện khách hàng hay số liệu ROI: mọi năng lực dưới đây đang chạy, và các shop tham chiếu (Amazoo, cửa hàng merch VYNTA, một shop WooCommerce) là của chúng tôi.',
     sectors: [
       {
         id: 'financial',
-        title: 'Tổ chức Tài chính & Ngân hàng Số',
+        title: 'Ngân hàng và ví điện tử',
         challenges: [
-          'SMS OTP dễ bị đánh chặn qua tấn công trung gian AiTM hoặc thao túng tâm lý.',
-          'Yêu cầu ngày càng khắt khe về bảo vệ ứng dụng đầu cuối và quản trị hệ thống AI rủi ro cao.',
+          'SMS OTP bị đánh cắp qua proxy ngược và lừa đảo.',
+          'Cơ quan quản lý yêu cầu toàn vẹn thiết bị và trách nhiệm con người với AI.',
         ],
         noosguardFit: [
-          'NoosID đặt nền cho mô hình một-khóa-một-máy với ký số giao dịch động.',
-          'NoosAI đảm bảo nguyên tắc con người giám sát, lưu vết căn cứ và khóa đề xuất mẫu nhỏ.',
+          'NoosID gắn một khóa với một thiết bị và ký từng giao dịch; passkey thay cho SMS.',
+          'NoosAI để con người làm chủ: giữ đơn, duyệt hai người, nhật ký kiểm toán xuất được.',
         ],
-        modules: ['NoosID', 'NoosAI', 'NoosGuard API'],
-        regulatoryAlignment:
-          'Thiết kế định hướng tương thích Thông tư 77/2025/TT-NHNN và Thông tư 53/2026/TT-NHNN (không tuyên bố chứng nhận sẵn có).',
+        modules: [
+          'NoosID',
+          'NoosAI',
+          'NoosGuard API',
+        ],
+        regulatoryAlignment: 'Thiết kế có tính tới Thông tư 77/2025 và 53/2026 của NHNN; không phải phê duyệt của cơ quan quản lý.',
       },
       {
         id: 'fintech',
-        title: 'Fintech & Nền tảng Thanh toán',
+        title: 'Nền tảng thanh toán',
         challenges: [
-          'Khó phân biệt đột biến lưu lượng hợp lệ với cụm thử thẻ tự động hoặc lỗi kỹ thuật từ PSP.',
-          'Đội ngũ FraudOps quá tải cảnh báo thiếu ngữ cảnh dẫn tới xử lý chậm hoặc chặn nhầm.',
+          'Phân biệt đợt bán chạy với dò thẻ hay sự cố của cổng thanh toán.',
+          'Chuyên viên mệt mỏi với điểm số không có lý do.',
         ],
         noosguardFit: [
-          'ng-window-v1 phân tách trực quan 3 trạng thái Normal / Review / Technical kèm đặc trưng lý do.',
-          'Lộ trình NoosPulse bổ sung lá chắn vận tốc BIN trước bước định tuyến cổng thanh toán.',
+          'NoosPulse chặn dò thẻ theo thiết bị và BIN trước khi ủy quyền.',
+          'NoosAI hiện các yếu tố phía sau mỗi điểm số và mạng lưới quanh từng khách.',
         ],
-        modules: ['NoosAI', 'NoosGuard API', 'NoosPulse'],
-        regulatoryAlignment:
-          'Kiến trúc sẵn sàng mở rộng adapter PSP, xác minh webhook raw-body và bảng audit_event phục vụ đối soát.',
+        modules: [
+          'NoosAI',
+          'NoosGuard API',
+          'NoosPulse',
+        ],
+        regulatoryAlignment: 'Webhook Stripe và PayPal được kiểm trên raw body; khiếu nại thành nhãn và vụ việc.',
       },
       {
         id: 'ecommerce',
-        title: 'Thương mại Điện tử & Điểm bán Số',
+        title: 'Shop online',
         challenges: [
-          'Rủi ro mã độc JavaScript bên thứ ba đánh cắp dữ liệu thẻ ngay trên DOM trang checkout.',
-          'Lợi dụng điểm bán mới làm bàn đạp thử thẻ gây tốn phí cổng và phạt tổ chức thẻ.',
+          'JavaScript bị chèn đánh cắp số thẻ trong trình duyệt.',
+          'Dò thẻ ở shop mới và phí khiếu nại theo sau.',
         ],
         noosguardFit: [
-          'Cơ chế chính sách rà soát 15 phút có snapshot cho phép quản trị cửa hàng kiểm soát tức thời.',
-          'Lộ trình NoosShield giám sát chỉnh sửa DOM và NoosPulse giảm thử thẻ xoay vòng BIN.',
+          'NoosShield kiểm kê script trên trang thanh toán và cảnh báo khi thay đổi.',
+          'Đơn bị giữ chờ đội của bạn; plugin WooCommerce và trang host sẵn cho shop nhỏ.',
         ],
-        modules: ['NoosID', 'NoosShield', 'NoosPulse'],
-        regulatoryAlignment:
-          'Lộ trình NoosShield thiết kế hỗ trợ quy trình kiểm kê và cảnh báo script theo PCI DSS v4.0.1 mục 6.4.3 & 11.6.1.',
+        modules: [
+          'NoosID',
+          'NoosShield',
+          'NoosPulse',
+        ],
+        regulatoryAlignment: 'NoosShield theo tinh thần PCI DSS v4.0.1 mục 6.4.3 và 11.6.1; không phải chứng nhận.',
       },
       {
         id: 'secops',
-        title: 'Vận hành An ninh Doanh nghiệp (SecOps & FraudOps)',
+        title: 'Đội bảo mật và xử lý gian lận',
         challenges: [
-          'Thiếu công cụ hợp nhất ngữ cảnh giữa danh tính thiết bị, chính sách và phân tích cửa sổ rủi ro.',
-          'Khó giải trình trước kiểm toán vì sao một chính sách kiểm soát được bật hay tắt.',
+          'Khóa thiết bị, trạng thái đơn và rủi ro nằm rải rác ở nhiều công cụ.',
+          'Không có hồ sơ vì sao một biện pháp kiểm soát được bật.',
         ],
         noosguardFit: [
-          'Admin Console lưu tách bạch bản chụp quyết định, trạng thái thiết bị và ma trận vai trò RBAC.',
-          'Triết lý Human Centered. AI Powered giữ quyền phê duyệt cuối cùng thuộc về nhân sự được ủy quyền.',
+          'Một dashboard với vụ việc, hồ sơ bằng chứng, mạng lưới và nhật ký kiểm toán.',
+          'Vai trò tùy chỉnh, che PII và đăng nhập hai bước cho mọi thành viên.',
         ],
-        modules: ['NoosAI', 'NoosID', 'NoosGuard API'],
-        regulatoryAlignment:
-          'Tách biệt luồng nhật ký kiểm toán audit_event khỏi log ứng dụng thông thường trong thiết kế mục tiêu.',
+        modules: [
+          'NoosAI',
+          'NoosID',
+          'NoosGuard API',
+        ],
+        regulatoryAlignment: 'Mọi thay đổi nằm trong nhật ký kiểm toán lọc được và xuất CSV được.',
       },
     ],
   },
   ecosystem: {
     meta: {
-      title: 'Hệ sinh thái & Đối tác — NoosGuard | Noosforge',
-      description:
-        'Kiến trúc hệ sinh thái NoosGuard và vai trò tham chiếu môi trường sandbox của Amazoo.',
+      title: 'Hệ sinh thái — NoosGuard | Noosforge',
+      description: 'Ai kết nối với NoosGuard: doanh nghiệp lớn, shop nhỏ, cổng thanh toán và người mua.',
     },
-    eyebrow: 'HỆ SINH THÁI NOOSGUARD',
-    title: 'Kiến trúc đối tác mở kết nối thương mại, thanh toán và an ninh mạng.',
-    description:
-      'NoosGuard được xây dựng như một hạ tầng trung lập, sẵn sàng kết nối cùng các đơn vị chấp nhận thanh toán, cổng PSP, ngân hàng và đối tác công nghệ.',
-    partnerInquiryCta: 'Đăng ký Trao đổi Đối tác Hệ sinh thái',
+    eyebrow: 'HỆ SINH THÁI',
+    title: 'Shop, cổng thanh toán và người mua trên cùng một lớp tin cậy.',
+    description: 'NoosGuard chạy bên cạnh mạng lưới thanh toán; không bao giờ thay thế chúng.',
+    partnerInquiryCta: 'Liên hệ đội ngũ',
   },
   about: {
     meta: {
@@ -182,29 +187,27 @@ export const pagesVi: PagesMessages = {
   },
   contact: {
     meta: {
-      title: 'Liên hệ Đội ngũ Noosforge — NoosGuard',
-      description:
-        'Kết nối với đội ngũ kỹ thuật và kiến trúc giải pháp NoosGuard cho doanh nghiệp và đối tác tích hợp.',
+      title: 'Liên hệ — NoosGuard',
+      description: 'Liên hệ đội NoosGuard về tích hợp, thí điểm và bảo mật.',
     },
-    eyebrow: 'KẾT NỐI VỚI NOOSFORGE',
-    title: 'Trao đổi Kiến trúc & Lộ trình Tích hợp',
-    description:
-      'Dù bạn đang đánh giá kiến trúc định danh khóa thiết bị hay tối ưu bàn trực FraudOps, đội ngũ kỹ thuật của chúng tôi sẵn sàng trao đổi thẳng thắn về ranh giới triển khai.',
+    eyebrow: 'LIÊN HỆ',
+    title: 'Trao đổi với đội NoosGuard',
+    description: 'Dùng form bên dưới; tin nhắn tới thẳng đội ngũ và bạn nhận mã tham chiếu ngay.',
     channels: [
       {
-        title: 'Tư vấn Kiến trúc Doanh nghiệp',
-        detail: 'architecture@noosforge.dev',
-        note: 'Đánh giá tích hợp NoosID, NoosAI và đặc tả NoosGuard API.',
+        title: 'Tích hợp và thí điểm',
+        detail: 'Form bên dưới',
+        note: 'Mô tả trang thanh toán và cổng thanh toán của bạn; chúng tôi trả lời qua email.',
       },
       {
-        title: 'Nghiên cứu & Bảo mật',
-        detail: 'security@noosforge.dev',
-        note: 'Trao đổi về mô hình mối đe dọa, mật mã học và công bố lỗ hổng có trách nhiệm.',
+        title: 'Báo cáo bảo mật',
+        detail: 'Form bên dưới, mục “Bảo mật”',
+        note: 'Cho biết bạn tìm thấy gì và cách tái hiện; xin đừng thử trên tài khoản của người khác.',
       },
       {
-        title: 'Hệ sinh thái & Đối tác',
-        detail: 'ecosystem@noosforge.dev',
-        note: 'Kết nối cổng thanh toán, ngân hàng số và đối tác công nghệ.',
+        title: 'Trạng thái dịch vụ',
+        detail: '/status',
+        note: 'Kiểm tra trực tiếp mọi địa chỉ công khai, mỗi năm phút.',
       },
     ],
   },
@@ -212,28 +215,30 @@ export const pagesVi: PagesMessages = {
     meta: {
       title: 'Kiến trúc Kỹ thuật — NoosGuard | Noosforge',
       description:
-        'Đặc tả ranh giới dữ liệu, thông điệp ký ECDSA P-256, máy trạng thái đơn hàng và kiến trúc 5 lớp C4 của NoosGuard.',
+        'Ký mật mã, mô hình riêng từng doanh nghiệp và các lớp của NoosGuard, kèm giới hạn.',
     },
     eyebrow: 'KIẾN TRÚC KỸ THUẬT',
-    title: 'Ranh giới mật mã, luồng dữ liệu và thiết kế phân tầng minh bạch.',
+    title: 'Ranh giới mật mã rõ ràng và hệ thống nhiều lớp.',
     description:
-      'Tổng hợp các hợp đồng kỹ thuật đang chạy trong môi trường tham chiếu Sandbox và kiến trúc mục tiêu chuẩn ngân hàng.',
-    boundariesTitle: 'Đối chiếu Ranh giới Sandbox Hiện tại và Kiến trúc Sản xuất',
+      'NoosGuard được xây thế nào: mỗi lớp làm gì hôm nay và giới hạn của nó.',
+    boundariesTitle: 'Từng lớp: cách hoạt động và giới hạn',
+    todayLabel: 'Cách hoạt động',
+    limitLabel: 'Giới hạn',
     boundaries: [
       {
-        title: 'Định danh Thiết bị (NoosID)',
-        current: 'Cặp khóa ECDSA P-256 (extractable=false) lưu trong IndexedDB; khóa công khai tại bảng ng_devices.',
-        target: 'Android StrongBox + Play Integrity API, iOS App Attest, FIDO2/SPC + DBSC và RASP.',
+        title: 'Định danh thiết bị (NoosID)',
+        current: 'Khóa ECDSA P-256 (extractable=false) trong trình duyệt ký giao dịch chuẩn hóa; passkey (WebAuthn) trong app NoosID duyệt cho khách đã liên kết.',
+        target: 'Khóa trình duyệt gắn với hồ sơ trình duyệt, không phải chip phần cứng; xóa dữ liệu trình duyệt thì phải liên kết lại.',
       },
       {
-        title: 'Trí tuệ Rủi ro (NoosAI)',
-        current: 'ng-window-v1 (Softmax 3 lớp, T = 1,25) trên 5 đặc trưng cửa sổ 5 phút; khóa đề xuất < 5 đơn ký.',
-        target: 'XGBoost + Behavioral Biometrics song song GNN (GraphSAGE/CARE-GNN theo TRACE) + NoosCopilot.',
+        title: 'Trí tuệ rủi ro (NoosAI)',
+        current: 'Mô hình cây tăng cường gradient hoặc logistic riêng cho từng doanh nghiệp, giải thích từng giao dịch; shadow, duyệt hai người, giám sát độ lệch, mạng lưới giao dịch.',
+        target: 'Doanh nghiệp chưa có nhãn thì quy tắc và chữ ký quyết định cho tới khi đủ dữ liệu huấn luyện.',
       },
       {
-        title: 'Tích hợp & Thanh toán',
-        current: 'REST sandbox 6 op, idempotency HTTP 409, bản chụp chính sách 15 phút, chốt paid_demo.',
-        target: 'Đa tenant RBAC, bảng payment_attempt / provider_event / audit_event, webhook raw-body & đối soát PSP.',
+        title: 'Tích hợp & thanh toán',
+        current: 'API /v1 với khóa test và live, webhook có chữ ký và xoay vòng khóa, connector Stripe và PayPal kiểm trên raw body, trang host sẵn, nhật ký kiểm toán cho mọi thay đổi.',
+        target: 'NoosGuard không chuyển tiền; cổng thanh toán của bạn thu và quyết toán.',
       },
     ],
   },
@@ -252,17 +257,17 @@ export const pagesVi: PagesMessages = {
       {
         framework: 'Thông tư 77/2025/TT-NHNN (Hiệu lực 01/03/2026)',
         scope: 'An toàn dịch vụ ngân hàng trực tuyến: kiểm soát thiết bị đầu cuối, chống debugger/root/hooking, PAD ISO 30107 L2.',
-        phrasingNote: 'Kiến trúc lộ trình NoosID & RASP được thiết kế với định hướng hỗ trợ các yêu cầu kỹ thuật của thông tư.',
+        phrasingNote: 'NoosID dùng khóa thiết bị và passkey có tính tới các yêu cầu này; chứng thực phần cứng cho app di động gốc không thuộc NoosGuard.',
       },
       {
         framework: 'Thông tư 53/2026/TT-NHNN (Hiệu lực 15/11/2026)',
         scope: 'Quản trị rủi ro hệ thống AI ngành ngân hàng: phân loại AI rủi ro cao, lưu vết giải trình và con người kiểm soát.',
-        phrasingNote: 'Mô hình Human-in-the-Loop và rào chắn giải thích của NoosAI phản ánh trực tiếp nguyên tắc giám sát của con người.',
+        phrasingNote: 'NoosAI giữ sự giám sát của con người, theo dõi liên tục và dấu vết kiểm toán: giữ đơn, duyệt hai người, kiểm tra độ lệch, nhật ký xuất được.',
       },
       {
         framework: 'PCI DSS v4.0.1 (Mục 6.4.3 & 11.6.1)',
         scope: 'Kiểm kê, giải trình nghiệp vụ, xác thực toàn vẹn và cảnh báo chỉnh sửa trái phép script trang thanh toán.',
-        phrasingNote: 'Mô-đun NoosShield trên Lộ trình được thiết kế theo cấu trúc này — không tuyên bố chứng nhận PCI DSS tự động.',
+        phrasingNote: 'NoosShield kiểm kê script trang thanh toán và cảnh báo thay đổi theo các yêu cầu này, không tuyên bố đạt chứng nhận PCI DSS.',
       },
     ],
   },
@@ -271,32 +276,32 @@ export const pagesVi: PagesMessages = {
     privacyUpdated: 'Cập nhật tham chiếu: Tháng 11/2026',
     privacySections: [
       {
-        heading: '1. Nguyên tắc Không truyền Khóa bí mật và Sinh trắc học',
-        body: 'Trong kiến trúc NoosID, khóa riêng mật mã và dữ liệu mở khóa sinh trắc học cục bộ được thiết kế lưu trữ trên thiết bị người dùng; máy chủ chỉ lưu khóa công khai và xác minh chữ ký giao dịch.',
+        heading: '1. Khóa nằm trên thiết bị',
+        body: 'Khóa ký riêng và sinh trắc học mở khóa không bao giờ rời thiết bị của người mua. NoosGuard chỉ nhận khóa công khai và chữ ký.',
       },
       {
-        heading: '2. Dữ liệu trong Môi trường Giới thiệu Doanh nghiệp này',
-        body: 'Website giới thiệu và Admin Console hiện tại lưu trữ tùy chọn ngôn ngữ (ng_locale), giao diện quản trị (ng_admin_theme) và giảm chuyển động (ng_reduced_motion) cục bộ tại trình duyệt. Biểu mẫu tư vấn chỉ kiểm tra hợp lệ cục bộ và không truyền dữ liệu ra máy chủ bên ngoài.',
+        heading: '2. NoosGuard lưu gì',
+        body: 'Với mỗi giao dịch: doanh nghiệp, mã đơn, số tiền, mã khách, dấu vân tay khóa thiết bị, BIN và 4 số cuối của thẻ, quốc gia và thành phố người mua từ edge, và kết quả. Số thẻ đầy đủ không bao giờ được gửi tới NoosGuard.',
       },
       {
-        heading: '3. Bảo vệ Dữ liệu Nhạy cảm trên Lộ trình Sản xuất',
-        body: 'Bản triển khai doanh nghiệp yêu cầu che PII trước mọi tác nhân AI diễn giải, cô lập dữ liệu theo tenant và tách bạch nhật ký kiểm toán audit_event.',
+        heading: '3. Ai được xem',
+        body: 'Chỉ doanh nghiệp đã gửi giao dịch, giới hạn theo vai trò; người không có quyền PII chỉ thấy khách đã che. Truy cập của nhân viên nền tảng được ghi nhật ký. Tin nhắn liên hệ từ website chỉ đội NoosGuard đọc.',
       },
     ],
-    termsTitle: 'Điều khoản Sử dụng Môi trường Giới thiệu & Sandbox NoosGuard',
+    termsTitle: 'Điều khoản sử dụng — NoosGuard',
     termsUpdated: 'Cập nhật tham chiếu: Tháng 11/2026',
     termsSections: [
       {
-        heading: '1. Phạm vi Giới thiệu Sản phẩm',
-        body: 'Các thông tin trên website phản ánh chính xác ranh giới giữa thành phần Khả dụng, Đang phát triển và Lộ trình của NoosGuard dưới hệ sinh thái Noosforge.',
+        heading: '1. NoosGuard là gì',
+        body: 'NoosGuard là phần mềm bảo mật và rủi ro. NoosGuard không giữ tiền, không phát hành thẻ, không quyết toán; cổng thanh toán của bạn làm việc đó.',
       },
       {
-        heading: '2. Không cung cấp Dịch vụ Thanh toán hay Tài chính Trực tiếp',
-        body: 'NoosGuard là nền tảng phần mềm bảo mật và điều phối rủi ro bổ trợ. Nền tảng này không thực hiện nhận tiền gửi, phát hành thẻ hay thanh toán tiền thật.',
+        heading: '2. Quyết định của bạn',
+        body: 'NoosGuard gợi ý và áp dụng các quy tắc bạn đặt; bạn chịu trách nhiệm cho việc duyệt, hoàn tiền hay chặn giao dịch.',
       },
       {
-        heading: '3. Dữ liệu Minh họa & Đánh giá Tổng hợp',
-        body: 'Mọi bản ghi gắn nhãn DEMO trong Admin Console và các chỉ số mô hình ng-window-v1 trên 600 cửa sổ tổng hợp chỉ phục vụ minh họa kỹ thuật, không cấu thành cam kết hiệu suất thương mại.',
+        heading: '3. Test và live',
+        body: 'Chế độ test dùng dữ liệu giả lập và lưu lượng Sandbox Lab; số liệu ở chế độ test không phải kết quả từ người mua thật.',
       },
     ],
   },

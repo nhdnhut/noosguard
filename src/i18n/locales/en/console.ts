@@ -186,6 +186,7 @@ export const consoleEn = {
     },
   },
   account: {
+    codeWrong: 'That code is not right. Use the newest 6-digit code, or a recovery code.',
     nav: 'Account security',
     title: 'Account security',
     subtitle: 'Two-step sign-in, where you are signed in, and recent sign-ins to your account.',
@@ -1247,6 +1248,9 @@ export const consoleEn = {
     none: 'All clear. Nothing needs attention.',
   },
   login: {
+    wrong: 'Email or password is not right.',
+    tooMany: 'Too many attempts. Wait a few minutes and try again.',
+    network: 'Could not reach NoosGuard. Check your connection and try again.',
     title: 'Sign in to NoosGuard Console',
     subtitle: 'Role-scoped access for platform admins, FraudOps analysts, merchant approvers and auditors.',
     email: 'Email',

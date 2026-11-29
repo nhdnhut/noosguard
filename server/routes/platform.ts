@@ -578,6 +578,33 @@ export function platformRoutes(db: Db) {
     return c.json({ ...(await statusReport(db)), lastTestRun: last ?? null, ops: await opsHealth(db) });
   });
 
+  /* -------------------------------------------------------- inquiries */
+
+  app.get('/inquiries', async (c) => {
+    const status = c.req.query('status');
+    const args: unknown[] = [];
+    const w = status && ['NEW', 'CONTACTED', 'CLOSED'].includes(status) ? (args.push(status), 'WHERE i.status=$1') : '';
+    const rows = await db.query(
+      `SELECT i.*, u.email AS handled_by_email FROM inquiries i LEFT JOIN users u ON u.id=i.handled_by ${w}
+       ORDER BY (i.status='NEW') DESC, i.created_at DESC LIMIT 200`,
+      args,
+    );
+    const [n] = await db.query<{ open: string }>(`SELECT COUNT(*) AS open FROM inquiries WHERE status='NEW'`);
+    return c.json({ inquiries: rows, open: Number(n.open) });
+  });
+  app.patch('/inquiries/:id', async (c) => {
+    const actor = admin(c.get('user'));
+    if (!isUuid(c.req.param('id'))) throw notFound('No such inquiry.');
+    const b = parse(z.object({ status: z.enum(['NEW', 'CONTACTED', 'CLOSED']), note: z.string().max(2000).optional() }), await readJson(c));
+    const [row] = await db.query<{ reference: string }>(
+      `UPDATE inquiries SET status=$2, note=COALESCE($3, note), handled_by=$4, handled_at=NOW() WHERE id=$1 RETURNING reference`,
+      [c.req.param('id'), b.status, b.note ?? null, actor.id],
+    );
+    if (!row) throw notFound('No such inquiry.');
+    await audit(db, actor, 'platform.inquiry_updated', { target: row.reference, detail: { status: b.status } });
+    return c.json({ ok: true });
+  });
+
   /* ------------------------------------------------------------ audit */
 
   app.get('/audit', async (c) => {

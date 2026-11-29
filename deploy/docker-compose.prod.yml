@@ -48,6 +48,8 @@ services:
       NG_PUBLIC_URL: ${NG_PUBLIC_URL:-https://${NG_DOMAIN:?set NG_DOMAIN}}
       # Where hosted checkout pages live (/pay/:id).
       NG_SITE_URL: https://${NG_HOST_SITE:-${NG_DOMAIN}}
+      # Console hosts a signed-in session may be handed to (dash ↔ admin).
+      NG_CONSOLE_HOSTS: ${NG_HOST_DASH:-},${NG_HOST_ADMIN:-},${NG_HOST_SITE:-}
       NG_SDK_ORIGINS: https://${SHOP_DOMAIN:?set SHOP_DOMAIN}
       NG_RP_ID: ${NG_RP_ID:-${NG_DOMAIN}}
       NG_RP_ORIGINS: ${NG_RP_ORIGINS:-https://${NG_DOMAIN}}

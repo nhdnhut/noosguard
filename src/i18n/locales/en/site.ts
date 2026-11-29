@@ -8,7 +8,7 @@ export const siteEn = {
     lines: ['Every payment', 'checked', 'and explained'],
     sub: 'NoosGuard sits between your checkout and your bank. Every card payment passes four checks with a stated reason, and large ones are approved by the customer with a passkey.',
     primary: 'Create a free account',
-    secondary: 'See the Amazoo demo',
+    secondary: 'Shop on Amazoo',
     boundary: 'A complementary layer. NoosGuard is not a payment gateway or a bank.',
   },
   specimen: {
@@ -113,7 +113,7 @@ export const siteEn = {
     uptime7: '{p} · 7 days',
     latency: '{ms} ms avg',
     updated: 'Updated {when}',
-    note: 'NoosGuard runs on a single machine during the demo period; outages here are real.',
+    note: 'NoosGuard runs on a single machine today; outages shown here are real.',
   },
   close: {
     title: 'Protect your shop today',

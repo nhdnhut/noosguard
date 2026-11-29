@@ -65,13 +65,13 @@ export default function ArchitecturePage() {
                         isLight ? 'text-emerald-800' : 'text-emerald-300'
                       }`}
                     >
-                      SANDBOX REFERENCE
+                      {architecture.todayLabel}
                     </span>
                     <span className="mt-1 block">{b.current}</span>
                   </div>
                   <div className="border border-l-2 border-[var(--ng-accent-border)] border-l-[var(--ng-accent)] bg-[var(--ng-bg-tint)] p-3 text-[var(--ng-text-secondary)]">
                     <span className="block font-mono-tabular text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--ng-accent-text)]">
-                      TARGET ROADMAP
+                      {architecture.limitLabel}
                     </span>
                     <span className="mt-1 block">{b.target}</span>
                   </div>

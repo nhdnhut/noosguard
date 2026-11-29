@@ -339,6 +339,36 @@ export function consoleRoutes(db: Db) {
 
   /* ----------------------------------------------------- authenticated */
 
+  /** Who is signed in on this host, without a 401 when nobody is (the console asks on every load). */
+  app.get('/auth/state', async (c) => {
+    const token = getCookie(c, COOKIE);
+    if (!token) return c.json({ user: null });
+    const [u] = await db.query<ConsoleUser>(
+      `SELECT u.id, u.email, u.name, u.role FROM console_sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND NOT u.disabled`,
+      [sha256Hex(token)],
+    );
+    return c.json(u ? await mePayload(db, u) : { user: null });
+  });
+
+  /** Target host: trades a one-time handoff token for a session here, then goes to `next`. */
+  app.get('/auth/handoff', async (c) => {
+    const t = c.req.query('t') ?? '';
+    const next = c.req.query('next') ?? '/';
+    const safeNext = /^\/(?!\/)[A-Za-z0-9/_\-?=&%.]*$/.test(next) ? next : '/';
+    const [h] = /^[A-Za-z0-9_-]{30,80}$/.test(t)
+      ? await db.query<{ user_id: string; mfa: boolean; target: string }>(
+          `UPDATE auth_handoffs SET used_at=NOW() WHERE token_hash=$1 AND used_at IS NULL AND expires_at > NOW() RETURNING user_id, mfa, target`,
+          [sha256Hex(t)],
+        )
+      : [];
+    // One-time and 60 seconds; the intended host is kept for the audit trail.
+    if (!h) return c.redirect(safeNext.startsWith('/ops') ? '/ops/login' : '/admin/login', 302);
+    await audit(db, { id: h.user_id, label: 'session handoff' }, 'console.session_handoff', { detail: { to: h.target } });
+    await startSession(db, c, h.user_id, h.mfa);
+    return c.redirect(safeNext, 302);
+  });
+
   app.use('*', async (c, next) => {
     const token = getCookie(c, COOKIE);
     if (!token) throw unauthorized();
@@ -390,6 +420,23 @@ export function consoleRoutes(db: Db) {
   });
 
   app.get('/auth/me', async (c) => c.json(await mePayload(db, c.get('user'))));
+
+  /** Origin host: a one-time token (60 s) to carry this session to another console host. */
+  app.post('/auth/handoff', async (c) => {
+    const body = parse(z.object({ to: z.string().url().max(500) }), await readJson(c));
+    const target = new URL(body.to);
+    const allowed = (process.env.NG_CONSOLE_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+    if (target.protocol !== 'https:' || !allowed.includes(target.host.toLowerCase())) throw badRequest('Unknown console address.');
+    const token = getCookie(c, COOKIE);
+    const [cur] = await db.query<{ mfa: boolean }>(`SELECT mfa FROM console_sessions WHERE token_hash=$1`, [token ? sha256Hex(token) : '']);
+    const raw = randomToken(32).replace(/[^A-Za-z0-9_-]/g, 'x');
+    await db.query(`INSERT INTO auth_handoffs (token_hash, user_id, mfa, target, expires_at) VALUES ($1,$2,$3,$4, NOW() + interval '60 seconds')`, [
+      sha256Hex(raw), c.get('user').id, Boolean(cur?.mfa), target.host.toLowerCase(),
+    ]);
+    await db.query(`DELETE FROM auth_handoffs WHERE expires_at < NOW() - interval '1 hour'`);
+    const next = `${target.pathname}${target.search}`;
+    return c.json({ url: `${target.origin}/api/auth/handoff?t=${raw}&next=${encodeURIComponent(next)}` });
+  });
 
   /* ------------------------------------------------ account security */
 

@@ -1,103 +1,80 @@
-import type { ProductId, ProductSpec } from '../types/product';
+import type { ProductSpec } from '../types/product';
+
+/* The five NoosGuard modules as they run today. Every capability listed here
+   is live in production and visible in the dashboard; limits are stated as
+   limits, not as plans. */
 
 export const PRODUCT_CATALOG: ProductSpec[] = [
   {
     id: 'noosid',
     slug: 'noosid',
     name: 'NoosID',
-    tagline: {
-      vi: 'Định danh mật mã & Gắn kết thiết bị',
-      en: 'Cryptographic Identity & Device Binding',
-    },
+    tagline: { vi: 'Khách tự xác nhận giao dịch của mình', en: 'Shoppers confirm their own payments' },
     shortDescription: {
-      vi: 'Liên kết tài khoản số với khóa bất đối xứng không thể trích xuất trên thiết bị và ký xác nhận từng giao dịch bằng payload chuẩn hóa.',
-      en: 'Binds digital accounts to non-extractable device keys and signs per-transaction decisions with canonical order payloads.',
+      vi: 'Mỗi thanh toán được ký bằng khóa thiết bị của khách, hoặc duyệt bằng passkey trong app NoosID. Không SMS OTP.',
+      en: 'Each payment is signed by the shopper’s device key, or approved with a passkey in the NoosID app. No SMS OTP.',
     },
     fullDescription: {
-      vi: 'NoosID thay thế dần sự phụ thuộc vào cookie thiết bị dễ sao chép và SMS OTP dễ bị đánh chặn bằng định danh khóa mật mã. Trong môi trường sandbox hiện tại, trình duyệt tạo cặp khóa ECDSA P-256 (extractable=false trong IndexedDB) để ký cả quyết định duyệt (approve) lẫn từ chối (deny). Trên lộ trình doanh nghiệp, NoosID mở rộng lên chứng thực phần cứng gốc (Android StrongBox, Apple App Attest, FIDO2/SPC & DBSC).',
-      en: 'NoosID reduces reliance on spoofable browser fingerprints and interceptable SMS OTPs through cryptographic device binding. Today’s browser sandbox reference generates non-extractable ECDSA P-256 keys in IndexedDB to sign both approve and deny actions. The production roadmap adds native hardware attestation (Android StrongBox, Apple App Attest, FIDO2/SPC & DBSC).',
+      vi: 'Trình duyệt của khách tạo khóa ECDSA P-256 không thể xuất ra và ký đúng đơn hàng, số tiền và tiền tệ do server của shop gửi; NoosGuard kiểm chữ ký trước khi cho phép. Khách đã liên kết NoosID duyệt trên điện thoại bằng passkey (WebAuthn), với thông báo đẩy và mã khôi phục dùng một lần.',
+      en: 'The shopper’s browser creates a non-extractable ECDSA P-256 key and signs exactly the order, amount and currency the shop’s server sent; NoosGuard checks the signature before allowing. Shoppers who linked NoosID approve on their phone with a passkey (WebAuthn), with push notifications and single-use recovery codes.',
     },
     status: 'AVAILABLE',
     statusNote: {
-      vi: 'Khả dụng cho khóa trình duyệt Sandbox (P-256 IndexedDB); chứng thực phần cứng gốc thuộc Lộ trình.',
-      en: 'Available for Browser Sandbox keys (P-256 IndexedDB); native hardware attestation is on the Roadmap.',
+      vi: 'Đang chạy cho mọi doanh nghiệp: khóa thiết bị, app NoosID với passkey, thông báo đẩy và mã liên kết.',
+      en: 'Live for every business: device keys, the NoosID app with passkeys, push notifications and link codes.',
     },
-    releaseStage: 'v1.0-sandbox · Hardware Attestation Roadmap',
+    releaseStage: 'SDK 1.3.0 · NoosID app',
     intendedAudience: [
-      { vi: 'Tổ chức tài chính & Ví điện tử', en: 'Financial Institutions & Wallets' },
-      { vi: 'Kiến trúc sư bảo mật & IAM', en: 'Security & IAM Architects' },
-      { vi: 'Người dùng cá nhân cần bảo vệ tài khoản', en: 'Individual Account Holders' },
+      { vi: 'Shop online và sàn thương mại', en: 'Online shops and marketplaces' },
+      { vi: 'Ví điện tử và tổ chức tài chính', en: 'Wallets and financial institutions' },
+      { vi: 'Người mua muốn tự kiểm soát thanh toán', en: 'Shoppers who want control of their payments' },
     ],
     capabilities: [
       {
-        id: 'browser-p256',
-        title: {
-          vi: 'Đăng ký khóa trình duyệt P-256 (extractable=false)',
-          en: 'Browser P-256 Key Enrollment (extractable=false)',
-        },
+        id: 'device-keys',
+        title: { vi: 'Khóa thiết bị không xuất được', en: 'Non-extractable device keys' },
         detail: {
-          vi: 'Khóa riêng lưu cục bộ trong IndexedDB của trình duyệt; mỗi tài khoản sandbox duy trì tối đa một khóa công khai hoạt động.',
-          en: 'Private key remains in browser IndexedDB; each sandbox account maintains a single active public key.',
+          vi: 'Khóa riêng nằm trong IndexedDB với extractable=false; mỗi khách có một khóa hoạt động, gỡ liên kết thì khóa bị thu hồi.',
+          en: 'The private key lives in IndexedDB with extractable=false; each customer has one active key, and unlinking revokes it.',
         },
         status: 'AVAILABLE',
       },
       {
         id: 'canonical-signing',
-        title: {
-          vi: 'Ký số thông điệp đơn hàng chuẩn hóa 10 trường',
-          en: '10-Field Canonical Transaction Signing',
-        },
+        title: { vi: 'Ký đúng nội dung giao dịch', en: 'Signs the exact transaction' },
         detail: {
-          vi: 'Ký ECDSA SHA-256 theo thứ tự cố định gồm phiên bản, tenant, phiên, mã đơn, số tiền, tiền tệ, khách hàng, nonce, hạn dùng và quyết định approve/deny; số tiền do máy chủ merchant cấp, trình duyệt không thể sửa.',
-          en: 'ECDSA SHA-256 signatures cover a fixed sequence: version, tenant, session, order, amount, currency, customer, nonce, expiry and approve/deny. The amount comes from the merchant server; the browser cannot change it.',
-        },
-        status: 'AVAILABLE',
-      },
-      {
-        id: 'device-revocation',
-        title: {
-          vi: 'Gỡ liên kết & Thu hồi khóa thiết bị',
-          en: 'Device Unlinking & Key Revocation',
-        },
-        detail: {
-          vi: 'Thu hồi khóa công khai hoạt động trước khi liên kết lại; thiết bị thứ hai không có khóa khớp sẽ bị từ chối ký.',
-          en: 'Revokes the active public key prior to re-enrollment; mismatched second devices are rejected on signature check.',
+          vi: 'Chữ ký phủ phiên bản, doanh nghiệp, phiên, mã đơn, số tiền, tiền tệ, khách, nonce, hạn dùng và quyết định. Số tiền do server của shop cấp; trình duyệt không sửa được.',
+          en: 'The signature covers version, business, session, order, amount, currency, customer, nonce, expiry and decision. The amount comes from the shop’s server; the browser cannot change it.',
         },
         status: 'AVAILABLE',
       },
       {
         id: 'passkeys',
-        title: {
-          vi: 'Passkey WebAuthn & app NoosID',
-          en: 'WebAuthn Passkeys & the NoosID App',
-        },
+        title: { vi: 'App NoosID với passkey', en: 'The NoosID app with passkeys' },
         detail: {
-          vi: 'Tài khoản chỉ dùng passkey (điện thoại, laptop, khóa USB/NFC); duyệt thanh toán với challenge là băm của nội dung giao dịch; mã khôi phục dùng một lần thay cho SMS OTP.',
-          en: 'Passkey-only accounts (phone, laptop, USB/NFC security key); payment approvals whose challenge is the hash of the transaction text; single-use recovery codes instead of SMS OTP.',
+          vi: 'Tài khoản chỉ dùng passkey (điện thoại, laptop, khóa bảo mật); challenge là băm của nội dung giao dịch; thông báo đẩy; mã khôi phục dùng một lần.',
+          en: 'Passkey-only accounts (phone, laptop, security key); the challenge is the hash of the transaction text; push notifications; single-use recovery codes.',
         },
         status: 'AVAILABLE',
       },
       {
-        id: 'native-attestation',
-        title: {
-          vi: 'Chứng thực phần cứng Android StrongBox / Apple App Attest / FIDO2-SPC',
-          en: 'Android StrongBox, Apple App Attest & FIDO2/SPC Attestation',
-        },
+        id: 'hosted',
+        title: { vi: 'Trang xác nhận do NoosGuard host', en: 'Hosted confirmation page' },
         detail: {
-          vi: 'Xác minh chuỗi chứng chỉ phần cứng gốc, RASP tự thoát khi phát hiện root/jailbreak/ADB và khôi phục thẩm định không hạ cấp về SMS OTP.',
-          en: 'Hardware certificate chain verification, RASP runtime protection, and verified non-SMS-OTP device recovery.',
+          vi: 'Shop không muốn tự làm phần trình duyệt có thể chuyển khách sang /pay/:id; khách quay về kèm kết quả có chữ ký, kiểm bằng verifyReturn trong SDK.',
+          en: 'Shops that don’t want to build the browser part send the shopper to /pay/:id; the shopper returns with a signed result, checked with verifyReturn in the SDK.',
         },
-        status: 'ROADMAP',
+        status: 'AVAILABLE',
       },
     ],
     boundaries: [
       {
-        vi: 'Khóa trình duyệt hiện tại hoạt động ở cấp phiên trình duyệt tham chiếu, chưa thay thế chứng thực phần cứng vật lý.',
-        en: 'Current browser-level keys operate as a sandbox reference and do not independently prove single physical hardware possession.',
+        vi: 'Khóa trình duyệt gắn với hồ sơ trình duyệt, không phải một con chip phần cứng; xóa dữ liệu trình duyệt thì khách liên kết lại.',
+        en: 'A browser key is bound to the browser profile, not a hardware chip; clearing browser data means the shopper links again.',
       },
       {
-        vi: 'Không hạ cấp luồng khôi phục mất thiết bị về SMS OTP trong thiết kế mục tiêu.',
-        en: 'Target architecture prohibits downgrading lost-device recovery workflows back to SMS OTP.',
+        vi: 'Khôi phục khi mất thiết bị dùng mã khôi phục hoặc passkey khác, không bao giờ dùng SMS OTP.',
+        en: 'Lost-device recovery uses a recovery code or another passkey, never SMS OTP.',
       },
     ],
     route: '/products/noosid',
@@ -106,99 +83,72 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
     id: 'noosai',
     slug: 'noosai',
     name: 'NoosAI',
-    tagline: {
-      vi: 'Trí tuệ Rủi ro Có Giải thích & FraudOps',
-      en: 'Explainable Risk Intelligence & FraudOps',
-    },
+    tagline: { vi: 'Rủi ro có giải thích, con người quyết định', en: 'Explained risk, people decide' },
     shortDescription: {
-      vi: 'Phân loại cửa sổ hoạt động 5 phút thành Normal, Review hoặc Technical kèm đóng góp đặc trưng minh bạch và vòng phê duyệt Con người giám sát.',
-      en: 'Classifies 5-minute activity windows into Normal, Review, or Technical with transparent feature attributions and Human-in-the-Loop review.',
+      vi: 'Mô hình riêng cho từng doanh nghiệp, học từ nhãn của chính họ, kèm lý do cho mỗi điểm số và mạng lưới giao dịch.',
+      en: 'A model per business, trained on that business’s own labels, with reasons for every score and a transaction network.',
     },
     fullDescription: {
-      vi: 'NoosAI cung cấp lõi phân loại ng-window-v1 (hồi quy logistic đa lớp Softmax 3 lớp, hiệu chỉnh nhiệt độ T = 1,25) giúp đội ngũ FraudOps phân biệt nhanh lưu lượng mua sắm đông, cụm bất thường và lỗi kỹ thuật cổng thanh toán. Hệ thống chặn đề xuất chính sách khi dưới 5 đơn đã ký và giữ nguyên dữ liệu nguồn cho con người kiểm chứng.',
-      en: 'NoosAI powers the ng-window-v1 3-class calibrated Softmax model (T = 1.25) so FraudOps teams can separate legitimate demand spikes, suspicious clusters, and gateway outages. Policy proposals are gated below 5 signed orders and source evidence always remains visible to human operators.',
+      vi: 'NoosAI chấm điểm mỗi giao dịch bằng mô hình champion của doanh nghiệp (cây tăng cường gradient hoặc logistic), giữ lại đơn vượt ngưỡng cho người xét và chỉ ra các yếu tố đẩy điểm lên. Mô hình mới học từ xét duyệt, khiếu nại và hoàn tiền, chạy song song (shadow) và chỉ thành champion khi hai người đồng ý. Đồ thị khách–thiết bị–thẻ tìm các vòng gian lận; mọi phân tích là thống kê có thể kiểm lại, không có LLM, không dữ liệu nào rời hệ thống.',
+      en: 'NoosAI scores every payment with the business’s champion model (gradient-boosted trees or logistic), holds those above the threshold for a person, and shows what pushed the score up. New models learn from reviews, disputes and refunds, run in shadow, and become champion only when two people agree. A customer–device–card graph finds fraud rings; every analysis is checkable statistics, with no LLM and no data leaving the system.',
     },
     status: 'AVAILABLE',
     statusNote: {
-      vi: 'ng-window-v1 khả dụng trên Sandbox; kiểm định out-of-time đang phát triển; GNN & NoosCopilot thuộc Lộ trình.',
-      en: 'ng-window-v1 available in Sandbox; out-of-time validation in development; GNN & NoosCopilot on Roadmap.',
+      vi: 'Đang chạy: chấm điểm, giải thích, huấn luyện lại, shadow, duyệt hai người, giám sát độ lệch, mạng lưới giao dịch và Sandbox Lab.',
+      en: 'Live: scoring, explanations, retraining, shadow, two-person promotion, drift monitoring, the transaction network and Sandbox Lab.',
     },
-    releaseStage: 'ng-window-v1 · GNN & Copilot Roadmap',
+    releaseStage: 'GBDT + logistic · per business',
     intendedAudience: [
-      { vi: 'Đội ngũ FraudOps & Quản trị rủi ro', en: 'FraudOps & Risk Management Teams' },
-      { vi: 'Chuyên viên SOC & Vận hành thanh toán', en: 'SOC & Payment Operations' },
-      { vi: 'Giám đốc Công nghệ & Tuân thủ AI', en: 'CTOs & AI Governance Leads' },
+      { vi: 'Đội xử lý gian lận', en: 'Fraud operations teams' },
+      { vi: 'Chủ shop cần biết vì sao một đơn bị giữ', en: 'Shop owners who need to know why an order was held' },
+      { vi: 'Kiểm toán và tuân thủ', en: 'Audit and compliance' },
     ],
     capabilities: [
       {
-        id: 'ng-window-v1',
-        title: {
-          vi: 'Phân loại cửa sổ 5 phút ng-window-v1 (Softmax 3 lớp)',
-          en: 'ng-window-v1 5-Minute Window Classifier (3-Class Softmax)',
-        },
+        id: 'per-business',
+        title: { vi: 'Mô hình riêng, nhãn riêng', en: 'Own model, own labels' },
         detail: {
-          vi: 'Chuyển đổi 5 số đếm cửa sổ thành 5 đặc trưng chuẩn hóa và tính toán đóng góp biên dương giữa hai lớp dẫn đầu.',
-          en: 'Extracts 5 normalized window features and computes top positive margin contributions between the leading two classes.',
+          vi: 'Mỗi doanh nghiệp có mô hình test và live riêng; nhãn đến từ người xét duyệt, khiếu nại của ngân hàng, hoàn tiền và chính khách hàng.',
+          en: 'Each business has its own test and live models; labels come from reviewers, issuer disputes, refunds and shoppers themselves.',
         },
         status: 'AVAILABLE',
       },
       {
-        id: 'hitl-governance',
-        title: {
-          vi: 'Cơ chế Human-in-the-Loop & Rào chắn mẫu nhỏ',
-          en: 'Human-in-the-Loop & Small-Sample Guardrails',
-        },
+        id: 'explain',
+        title: { vi: 'Lý do cho mỗi điểm số', en: 'Reasons for every score' },
         detail: {
-          vi: 'Chặn đề xuất khi dưới 5 đơn đã ký; máy chủ tự tính lại trước khi lưu snapshot đề xuất chính sách 15 phút để quản trị cửa hàng phê duyệt.',
-          en: 'Locks proposals below 5 signed orders; server recomputes window scores before saving 15-minute policy proposals for merchant approval.',
+          vi: 'Mỗi giao dịch hiện các yếu tố đóng góp lớn nhất và các bước quyết định; trang “NoosAI quyết định thế nào” cộng dồn theo tuần.',
+          en: 'Each payment shows its largest contributing factors and decision steps; “How NoosAI decides” sums them by week.',
         },
         status: 'AVAILABLE',
       },
       {
-        id: 'model-registry',
-        title: {
-          vi: 'Huấn luyện từ quyết định con người & kho mô hình',
-          en: 'Learning from Human Decisions & Model Registry',
-        },
+        id: 'governance',
+        title: { vi: 'Shadow và duyệt hai người', en: 'Shadow and two-person promotion' },
         detail: {
-          vi: 'Mô hình rủi ro giao dịch học từ nhãn rà soát, khách từ chối, ngân hàng báo mất cắp; kiểm định theo thời gian, hiệu chuẩn nhiệt độ, chế độ shadow và phê duyệt hai người trước khi vận hành.',
-          en: 'Transaction-risk model trained on review decisions, customer refusals and issuer lost/stolen answers; time-ordered validation, temperature calibration, shadow mode and two-person approval before promotion.',
+          vi: 'Mô hình mới chấm song song với champion trên giao dịch thật; người đề xuất không thể tự duyệt. Độ lệch dữ liệu được theo dõi.',
+          en: 'New models score alongside the champion on real traffic; the proposer cannot approve their own model. Data drift is monitored.',
         },
         status: 'AVAILABLE',
       },
       {
-        id: 'out-of-time-eval',
-        title: {
-          vi: 'Kiểm định theo trục thời gian & Merchant mới',
-          en: 'Out-of-Time & Unseen-Merchant Validation',
-        },
+        id: 'network',
+        title: { vi: 'Mạng lưới giao dịch', en: 'Transaction network' },
         detail: {
-          vi: 'Đo lường false alerts/1.000 đơn, tỷ lệ bỏ sót và so sánh với rule baseline trên dữ liệu thí điểm hợp pháp.',
-          en: 'Measures false alerts per 1,000 orders, miss rate, and baseline rule deltas during structured merchant pilots.',
+          vi: 'Khách nối qua thiết bị và thẻ dùng chung; tìm cụm, vòng gian lận và lan truyền rủi ro từ khách bị gắn nhãn (personalised PageRank).',
+          en: 'Customers linked by shared devices and cards; clusters, fraud rings and risk spreading from labelled customers (personalised PageRank).',
         },
-        status: 'IN_DEVELOPMENT',
-      },
-      {
-        id: 'gnn-copilot',
-        title: {
-          vi: 'Đồ thị GNN (GraphSAGE / CARE-GNN) & NoosCopilot',
-          en: 'Graph Neural Networks (TRACE) & NoosCopilot',
-        },
-        detail: {
-          vi: 'Kiến trúc song song lai phát hiện mạng lưới tài khoản trung gian đa tầng kèm trợ lý AI tóm tắt hồ sơ vụ việc có che PII.',
-          en: 'Hybrid parallel GNN architecture for multi-hop mule network discovery plus PII-redacted investigation summarization.',
-        },
-        status: 'ROADMAP',
+        status: 'AVAILABLE',
       },
     ],
     boundaries: [
       {
-        vi: 'Các chỉ số kiểm thử (87,17% accuracy, Macro-F1 0,844) đo trên 600 cửa sổ dữ liệu tổng hợp — không phải tỷ lệ phát hiện gian lận ngân hàng thực.',
-        en: 'Published metrics (87.17% accuracy, 0.844 Macro-F1) come from 600 synthetic test windows and do not represent live banking fraud catch rates.',
+        vi: 'Doanh nghiệp mới chưa có nhãn thì quy tắc và chữ ký quyết định cho tới khi đủ dữ liệu huấn luyện.',
+        en: 'A new business with no labels is decided by rules and signatures until there is enough data to train.',
       },
       {
-        vi: 'AI chỉ phân loại trạng thái cửa sổ hoạt động và gợi ý rà soát; tuyệt đối không tự kết luận cá nhân là tội phạm.',
-        en: 'AI classifies window regimes and recommends human review; it never autonomously convicts an individual user.',
+        vi: 'NoosAI gợi ý; chặn khách hay mở vụ việc từ một cụm luôn cần một người bấm.',
+        en: 'NoosAI suggests; blocking customers or opening a case from a cluster always needs a person to click.',
       },
     ],
     route: '/products/noosai',
@@ -207,75 +157,63 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
     id: 'api',
     slug: 'api',
     name: 'NoosGuard API',
-    tagline: {
-      vi: 'Hạ tầng Tích hợp Doanh nghiệp',
-      en: 'Enterprise Integration Infrastructure',
-    },
+    tagline: { vi: 'Nối vào cổng thanh toán bạn đang dùng', en: 'Works with the payment provider you already use' },
     shortDescription: {
-      vi: 'Hợp đồng REST API, luồng sự kiện bất đồng bộ, quản trị chính sách theo snapshot và kiến trúc webhook tích hợp vào hệ thống hiện hữu.',
-      en: 'Structured REST contracts, idempotent event ingestion, immutable policy snapshots, and webhook architecture for existing enterprise stacks.',
+      vi: 'API /v1, SDK Node, plugin WooCommerce, webhook có chữ ký và trang thanh toán host sẵn. Không thay cổng thanh toán.',
+      en: 'The /v1 API, a Node SDK, a WooCommerce plugin, signed webhooks and hosted pages. It does not replace your payment provider.',
     },
     fullDescription: {
-      vi: 'NoosGuard API đóng vai trò cầu nối giữa ứng dụng web/mobile, nền tảng thương mại điện tử và tầng tin cậy NoosGuard mà không yêu cầu thay thế cổng thanh toán. Giao thức sandbox hiện định nghĩa hợp đồng 6 thao tác cốt lõi cùng kiểm soát trùng lặp HTTP 409, làm nền cho bộ REST API đa tenant và adapter PSP tiền thật.',
-      en: 'NoosGuard API connects web/mobile apps, commerce backends, and enterprise risk workflows to the NoosGuard trust layer without replacing existing PSPs. The current sandbox specification defines a 6-operation REST contract with HTTP 409 idempotency guarantees, establishing the foundation for multi-tenant enterprise endpoints and live PSP adapters.',
+      vi: 'Server của shop mở phiên NoosGuard trước khi thu tiền, nhận ALLOW / HOLD / DENY, rồi gắn mã thanh toán của Stripe hay PayPal vào phiên. Khiếu nại và hoàn tiền từ cổng thanh toán quay về NoosGuard qua connector có chữ ký, thành nhãn và vụ việc. Webhook ký HMAC với xoay vòng khóa có thời gian ân hạn.',
+      en: 'The shop’s server opens a NoosGuard session before charging, gets ALLOW / HOLD / DENY, then attaches the Stripe or PayPal payment id. Disputes and refunds from the payment provider come back through signed connectors and become labels and cases. Webhooks are HMAC-signed with key rotation and a grace period.',
     },
     status: 'AVAILABLE',
     statusNote: {
-      vi: 'Khả dụng ở Sandbox: 6 thao tác, HTTP 409 idempotency, khóa API theo tenant (lưu hash), webhook ký HMAC; đang chạy cùng Amazoo. Adapter PSP tiền thật thuộc Lộ trình.',
-      en: 'Available in sandbox: 6 operations, HTTP 409 idempotency, tenant-scoped API keys (stored hashed), HMAC-signed webhooks — running with Amazoo. Live-money PSP adapters are on the Roadmap.',
+      vi: 'Đang chạy với Amazoo (Stripe), cửa hàng merch (Stripe) và một shop WooCommerce.',
+      en: 'Running with Amazoo (Stripe), the merch store (Stripe) and a WooCommerce shop.',
     },
-    releaseStage: 'v1.0-sandbox · Live PSP Adapters Roadmap',
+    releaseStage: '/v1 · SDK 1.3.0 · WooCommerce',
     intendedAudience: [
-      { vi: 'Kỹ sư Backend & Kiến trúc hệ thống', en: 'Backend & Systems Engineers' },
-      { vi: 'Đối tác Tích hợp & Cổng thanh toán', en: 'Integration Partners & PSPs' },
-      { vi: 'Đội ngũ An ninh Ứng dụng', en: 'Application Security Teams' },
+      { vi: 'Lập trình viên của shop', en: 'Shop developers' },
+      { vi: 'Nền tảng thương mại và PSP', en: 'Commerce platforms and PSPs' },
+      { vi: 'Shop nhỏ dùng WooCommerce', en: 'Small shops on WooCommerce' },
     ],
     capabilities: [
       {
-        id: 'sandbox-contract',
-        title: {
-          vi: 'Hợp đồng Sandbox 6 thao tác & Chống trùng lặp HTTP 409',
-          en: '6-Operation Contract & HTTP 409 Idempotency',
-        },
+        id: 'keys',
+        title: { vi: 'Khóa test và live tách biệt', en: 'Separate test and live keys' },
         detail: {
-          vi: 'Chuẩn hóa thao tác create, enroll, decide, unlink, policy, merchantDecision; trả HTTP 409 khi trùng requestId nhưng khác nội dung.',
-          en: 'Standardizes create, enroll, decide, unlink, policy, and merchantDecision with strict HTTP 409 conflict checks on requestId mismatches.',
+          vi: 'Khóa bí mật chỉ hiện một lần và lưu dưới dạng hash; đổi khóa không làm gián đoạn; giới hạn tốc độ theo khóa.',
+          en: 'Secret keys are shown once and stored hashed; rolling a key causes no downtime; rate limits per key.',
         },
         status: 'AVAILABLE',
       },
       {
-        id: 'policy-snapshot',
-        title: {
-          vi: 'Gắn bản chụp chính sách bất biến theo đơn',
-          en: 'Immutable Order-Level Policy Snapshots',
-        },
+        id: 'connectors',
+        title: { vi: 'Connector Stripe và PayPal', en: 'Stripe and PayPal connectors' },
         detail: {
-          vi: 'Đơn đã tạo giữ nguyên chính sách tại thời điểm khởi tạo ngay cả khi quản trị thay đổi trạng thái chính sách 15 phút sau đó.',
-          en: 'Orders preserve the policy state active at creation time even when administrators approve or revoke a 15-minute policy later.',
+          vi: 'Webhook của cổng thanh toán được kiểm chữ ký trên raw body; khiếu nại thành nhãn gian lận và mở vụ việc.',
+          en: 'Payment-provider webhooks are verified on the raw body; disputes become fraud labels and open cases.',
         },
         status: 'AVAILABLE',
       },
       {
-        id: 'psp-webhooks',
-        title: {
-          vi: 'Adapter PSP tiền thật, Xác minh Webhook Raw-Body & Đối soát',
-          en: 'Live PSP Adapters, Raw-Body Webhooks & Reconciliation',
-        },
+        id: 'developers',
+        title: { vi: 'Công cụ cho lập trình viên', en: 'Developer tools' },
         detail: {
-          vi: 'Bổ sung payment_attempt, provider_event, audit_event, xử lý sự kiện đến sai thứ tự và đối soát tài chính.',
-          en: 'Adds payment_attempt, provider_event, audit_event schemas, out-of-order event handling, and settlement reconciliation.',
+          vi: 'Gọi thử API bằng khóa test 10 phút, xem và gửi lại webhook, giá trị sandbox cho kết quả cố định, checklist go-live.',
+          en: 'An API explorer with a 10-minute test key, webhook inspection and replay, sandbox values for fixed outcomes, a go-live checklist.',
         },
-        status: 'ROADMAP',
+        status: 'AVAILABLE',
       },
     ],
     boundaries: [
       {
-        vi: 'API sandbox không chuyển tiền thật; khóa bí mật chỉ hiển thị một lần và chỉ lưu dưới dạng hash.',
-        en: 'The sandbox API moves no real money; secret keys are shown once and stored only as hashes.',
+        vi: 'NoosGuard không giữ hay chuyển tiền; thu tiền vẫn do cổng thanh toán của bạn.',
+        en: 'NoosGuard never holds or moves money; your payment provider still charges the card.',
       },
       {
-        vi: 'Không thay thế cổng thanh toán hoặc lõi Core Banking của doanh nghiệp.',
-        en: 'Designed strictly as an adjunct intelligence and trust layer, never as a payment processor replacement.',
+        vi: 'Plugin WooCommerce hỗ trợ trang thanh toán cổ điển (shortcode), chưa hỗ trợ checkout dạng block.',
+        en: 'The WooCommerce plugin supports the classic (shortcode) checkout, not the block checkout.',
       },
     ],
     route: '/products/api',
@@ -284,71 +222,62 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
     id: 'noosshield',
     slug: 'noosshield',
     name: 'NoosShield',
-    tagline: {
-      vi: 'Bảo vệ Trang Thanh toán Phía Trình duyệt',
-      en: 'Client-Side Payment Page Security',
-    },
+    tagline: { vi: 'Canh trang thanh toán khỏi script lạ', en: 'Watches the payment page for foreign scripts' },
     shortDescription: {
-      vi: 'Kiến trúc giám sát toàn vẹn DOM/JavaScript 100% phiên thực, phát hiện mã độc đánh cắp thẻ (Magecart / e-Skimming) và kiểm kê script.',
-      en: 'Browser telemetry that inventories payment-page scripts and alerts on injected or changed scripts, foreign form actions and CSP violations (Magecart / e-skimming).',
+      vi: 'Kiểm kê mọi script trên trang thanh toán, báo động khi có script, iframe hay form action mới, và nhận báo cáo CSP.',
+      en: 'Inventories every script on the payment page, alerts on new scripts, iframes or form actions, and receives CSP reports.',
     },
     fullDescription: {
-      vi: 'NoosShield được thiết kế để lấp khoảng trống phía trình duyệt nơi WAF và kiểm tra API máy chủ không thể quan sát hành vi mã JavaScript bên thứ ba. Hệ thống kết hợp cảm biến DOM MutationObserver, phân tích payload phía máy chủ dựa trên Cây Cú pháp Trừu tượng (AST/ML) và tự động hóa kiểm kê script theo định hướng các yêu cầu 6.4.3 và 11.6.1 của PCI DSS v4.0.1.',
-      en: 'NoosShield targets the client-side blind spot where server WAFs cannot observe third-party JavaScript stealing card inputs in the DOM. The planned architecture combines zero-sampling MutationObserver telemetry, server-side AST/ML payload inspection, and script inventory workflows aligned with PCI DSS v4.0.1 requirements 6.4.3 and 11.6.1.',
+      vi: 'Tường lửa trên server không thấy được JavaScript của bên thứ ba đọc số thẻ trong trình duyệt. Cảm biến NoosShield chạy trên trang thanh toán, gửi danh sách script (kèm hash và SRI) và theo dõi thay đổi DOM bằng MutationObserver; script chưa được cấp phép hoặc đổi hash sinh cảnh báo. Báo cáo CSP của trình duyệt cũng về cùng một chỗ.',
+      en: 'A server firewall cannot see third-party JavaScript reading card numbers in the browser. The NoosShield sensor runs on the payment page, reports its scripts (with hash and SRI) and watches DOM changes with a MutationObserver; unauthorised or changed scripts raise alerts. Browser CSP reports land in the same place.',
     },
     status: 'AVAILABLE',
     statusNote: {
-      vi: 'Khả dụng ở Sandbox: cảm biến MutationObserver, kiểm kê & cấp phép script, cảnh báo thay đổi hash và CSP report-only trên trang thẻ của Amazoo. Phân tích AST/ML thuộc Lộ trình; không phải chứng nhận PCI DSS.',
-      en: 'Available in sandbox: MutationObserver sensor, script inventory & authorization, hash-change and CSP report-only alerts on Amazoo’s card page. AST/ML analysis is on the Roadmap; not a PCI DSS certification.',
+      vi: 'Đang chạy trên trang thanh toán của Amazoo, với CSP nonce bắt buộc báo vi phạm về NoosShield.',
+      en: 'Running on Amazoo’s payment pages, with an enforced nonce CSP reporting violations to NoosShield.',
     },
-    releaseStage: 'v1.0-sandbox · AST/ML Analyzer Roadmap',
+    releaseStage: 'Sensor + CSP reports',
     intendedAudience: [
-      { vi: 'Doanh nghiệp Thương mại Điện tử & Bán lẻ', en: 'E-Commerce & Retail Engineering' },
-      { vi: 'Đội ngũ An ninh Ứng dụng & AppSec', en: 'Application Security Teams' },
-      { vi: 'Quản trị Rủi ro Thanh toán Trực tuyến', en: 'Digital Payment Risk Teams' },
+      { vi: 'Shop có trang nhập thẻ', en: 'Shops with a card entry page' },
+      { vi: 'Đội bảo mật và tuân thủ PCI', en: 'Security and PCI compliance teams' },
     ],
     capabilities: [
       {
-        id: 'dom-sensor',
-        title: {
-          vi: 'Cảm biến Trình duyệt 100% Phiên (MutationObserver)',
-          en: 'Zero-Sampling Browser Sensor (MutationObserver)',
-        },
+        id: 'inventory',
+        title: { vi: 'Kiểm kê và cấp phép script', en: 'Script inventory and authorisation' },
         detail: {
-          vi: 'Theo dõi chèn thẻ script trái phép, form giả đè iframe và kênh xuất dữ liệu bất thường (fetch, XHR, WebSocket, sendBeacon).',
-          en: 'Monitors unauthorized DOM script injections, overlay forms, and outbound exfiltration across fetch, XHR, WebSocket, and sendBeacon.',
+          vi: 'Mọi script trên trang thanh toán được ghi lại với nguồn và hash; bạn cấp phép từng script trong dashboard.',
+          en: 'Every script on the payment page is recorded with its source and hash; you authorise each one in the dashboard.',
         },
         status: 'AVAILABLE',
       },
       {
-        id: 'ast-analyzer',
-        title: {
-          vi: 'Phân tích Payload Phía Máy chủ (AST / ML)',
-          en: 'Server-Side Payload Analyzer (AST / ML)',
-        },
+        id: 'tamper',
+        title: { vi: 'Phát hiện thay đổi', en: 'Tamper detection' },
         detail: {
-          vi: 'Lưu trữ bản chụp script phục vụ pháp y số và rà quét mã làm rối đọc trường thanh toán.',
-          en: 'Captures executed script payloads for forensic review and inspects obfuscated card-reading AST patterns.',
+          vi: 'Script mới, script đổi hash, iframe mới, form action bị đổi và listener lạ trên ô nhập đều sinh cảnh báo có mức độ.',
+          en: 'New scripts, changed hashes, new iframes, changed form actions and unexpected input listeners each raise a graded alert.',
         },
-        status: 'ROADMAP',
+        status: 'AVAILABLE',
       },
       {
-        id: 'pci-inventory',
-        title: {
-          vi: 'Kiểm kê & So khớp Hàm băm Script Trang Checkout',
-          en: 'Checkout Script Inventory & Hash-Diff Alerts',
-        },
+        id: 'csp',
+        title: { vi: 'Nhận báo cáo CSP', en: 'CSP report intake' },
         detail: {
-          vi: 'Thiết kế hỗ trợ quy trình kiểm kê, giải trình nghiệp vụ và cảnh báo thay đổi header/script theo định hướng PCI DSS 6.4.3 & 11.6.1.',
-          en: 'Designed to support script justification inventories and header/script diff alerts aligned with PCI DSS 6.4.3 & 11.6.1 workflows.',
+          vi: 'Trình duyệt gửi vi phạm Content-Security-Policy về NoosShield theo khóa công khai của shop.',
+          en: 'Browsers send Content-Security-Policy violations to NoosShield under the shop’s publishable key.',
         },
         status: 'AVAILABLE',
       },
     ],
     boundaries: [
       {
-        vi: 'Telemetry ánh xạ theo tinh thần PCI DSS 6.4.3 & 11.6.1 — NoosShield không tuyên bố đã đạt chứng nhận PCI DSS. Cảm biến hiện theo dõi chèn script, iframe và form action; theo dõi kênh xuất dữ liệu (fetch/XHR/WebSocket) thuộc Lộ trình.',
-        en: 'Telemetry mapped to the intent of PCI DSS 6.4.3 & 11.6.1 — NoosGuard makes no claim of PCI DSS certification. The sensor watches script, iframe and form-action changes; exfiltration-channel monitoring (fetch/XHR/WebSocket) is on the Roadmap.',
+        vi: 'Ánh xạ theo tinh thần PCI DSS 6.4.3 và 11.6.1; NoosShield không phải chứng nhận PCI DSS.',
+        en: 'Mapped to the intent of PCI DSS 6.4.3 and 11.6.1; NoosShield is not a PCI DSS certification.',
+      },
+      {
+        vi: 'Cảm biến cần được nạp trên trang thanh toán; trang không có cảm biến thì không được giám sát.',
+        en: 'The sensor must be loaded on the payment page; pages without it are not watched.',
       },
     ],
     route: '/products/noosshield',
@@ -357,93 +286,66 @@ export const PRODUCT_CATALOG: ProductSpec[] = [
     id: 'noospulse',
     slug: 'noospulse',
     name: 'NoosPulse',
-    tagline: {
-      vi: 'Chống Dò Thẻ Tự động & Bảo vệ Vận tốc BIN',
-      en: 'Card Testing & BIN Velocity Protection',
-    },
+    tagline: { vi: 'Chặn dò thẻ trước khi thu tiền', en: 'Stops card testing before the charge' },
     shortDescription: {
-      vi: 'Lớp chắn tiền cấp phép phát hiện tấn công thử thẻ hàng loạt xoay vòng theo đầu số BIN, phân tích chuỗi hành vi bot và giảm chi phí phí từ chối.',
-      en: 'Pre-authorization velocity guard that blocks devices cycling through cards and steps up bursts on a BIN range before the card reaches the PSP.',
+      vi: 'Đếm theo thiết bị và dải BIN trong cửa sổ trượt; chặn hoặc yêu cầu xác nhận trước khi thẻ được gửi đi ủy quyền.',
+      en: 'Counts by device and BIN range in sliding windows; blocks or asks for confirmation before the card goes for authorisation.',
     },
     fullDescription: {
-      vi: 'Tấn công dò thẻ tự động (Loop Card Checker / Card Testing) né tránh bộ đếm theo từng số thẻ bằng cách xoay vòng hàng trăm thẻ trong cùng một dãy đầu số BIN qua proxy dân cư. NoosPulse đề xuất kiến trúc bộ đếm trượt trên Redis theo dãy BIN và phân bố mã lỗi kết hợp tín hiệu bot để kích hoạt thử thách động hoặc ngắt yêu cầu trước cổng thanh toán.',
-      en: 'Automated card-testing loops bypass per-card velocity rules by rotating hundreds of PANs across a shared BIN range behind residential proxies. NoosPulse outlines a pre-authorization Redis sliding-window architecture tracking BIN velocity and decline-code skew alongside bot telemetry to challenge or drop abusive traffic before PSP fees incur.',
+      vi: 'Bot dò thẻ né quy tắc theo từng số thẻ bằng cách xoay hàng trăm thẻ trong cùng dải BIN. NoosPulse đếm số thẻ khác nhau trên một thiết bị, số lần thử trên một BIN và số lần thanh toán của một thiết bị; vượt ngưỡng thì BLOCK hoặc CHALLENGE (khách xác nhận qua NoosID). Mỗi lần chặn có thể kích hoạt playbook đã duyệt.',
+      en: 'Card-testing bots dodge per-card rules by rotating hundreds of cards across one BIN range. NoosPulse counts distinct cards per device, attempts per BIN and payment attempts per device; above the limit it answers BLOCK or CHALLENGE (the shopper confirms via NoosID). Each block can trigger an approved playbook.',
     },
     status: 'AVAILABLE',
     statusNote: {
-      vi: 'Khả dụng ở Sandbox: cửa sổ trượt theo thiết bị và BIN trên PostgreSQL, chặn hoặc chuyển rà soát qua NoosID trước khi ủy quyền thẻ trên Amazoo. Redis quy mô lớn và chấm điểm bot thuộc Lộ trình.',
-      en: 'Available in sandbox: device and BIN sliding windows on PostgreSQL that block or route to NoosID-backed review before card authorization on Amazoo. Redis at scale and bot scoring are on the Roadmap.',
+      vi: 'Đang chạy cho mọi doanh nghiệp; ngưỡng chỉnh được ở Shield & Pulse; thử tấn công giả lập bằng Sandbox Lab.',
+      en: 'Live for every business; limits are adjustable in Shield & Pulse; try simulated attacks with Sandbox Lab.',
     },
-    releaseStage: 'v1.0-sandbox · Redis & Bot Scoring Roadmap',
+    releaseStage: 'Device + BIN windows',
     intendedAudience: [
-      { vi: 'Cổng Thanh toán & Nền tảng Fintech', en: 'Payment Gateways & Fintech Platforms' },
-      { vi: 'Đội ngũ Vận hành Chống Gian lận', en: 'Fraud Operations Teams' },
-      { vi: 'Đơn vị Chấp nhận Thanh toán Lưu lượng Lớn', en: 'High-Volume Digital Merchants' },
+      { vi: 'Shop bị dò thẻ', en: 'Shops hit by card testing' },
+      { vi: 'Đội vận hành thanh toán', en: 'Payment operations teams' },
     ],
     capabilities: [
       {
-        id: 'bin-velocity',
-        title: {
-          vi: 'Cửa sổ trượt theo Thiết bị & Dãy BIN',
-          en: 'Device & BIN Sliding-Window Velocity',
-        },
+        id: 'windows',
+        title: { vi: 'Cửa sổ trượt theo thiết bị và BIN', en: 'Device and BIN sliding windows' },
         detail: {
-          vi: 'Chặn khi một thiết bị thử nhiều thẻ khác nhau trong cửa sổ thiết bị; chuyển rà soát khi một BIN 6–8 chữ số tăng đột biến. Ngưỡng cấu hình theo tenant; phân bố mã lỗi nhà phát hành thuộc Lộ trình.',
-          en: 'Blocks a device cycling through distinct cards within its window and routes bursts on a 6–8 digit BIN to review. Thresholds are configurable per tenant; issuer decline-code skew is on the Roadmap.',
+          vi: 'Mặc định: 4 thẻ khác nhau trên một thiết bị trong 10 phút thì chặn; 12 lần thử trên một BIN trong 1 phút thì yêu cầu xác nhận. Bạn tự đặt ngưỡng.',
+          en: 'Defaults: 4 distinct cards on one device in 10 minutes blocks; 12 attempts on one BIN in 1 minute asks for confirmation. You set the limits.',
         },
         status: 'AVAILABLE',
       },
       {
-        id: 'device-velocity',
-        title: {
-          vi: 'Tốc độ thiết bị, danh sách chặn & Sandbox Lab',
-          en: 'Device Velocity, Block Lists & Sandbox Lab',
-        },
+        id: 'bots',
+        title: { vi: 'Tốc độ thanh toán của thiết bị', en: 'Device payment velocity' },
         detail: {
-          vi: 'Chặn bot đặt hàng theo tốc độ thiết bị, danh sách chặn thẻ/thiết bị, và phòng thử nghiệm tấn công (card checker, skimmer, ATO) chạy qua API thật ở chế độ Test.',
-          en: 'Device-velocity limits for checkout bots, card and device block lists, and an attack lab (card checker, skimmer, ATO) that runs through the real API in Test mode.',
+          vi: 'Một thiết bị thanh toán quá nhiều lần trong một phút bị yêu cầu xác nhận; gấp đôi giới hạn thì bị chặn.',
+          en: 'A device paying too often within a minute is asked to confirm; twice the limit is blocked.',
         },
         status: 'AVAILABLE',
       },
       {
-        id: 'bot-sequence',
-        title: {
-          vi: 'Chấm điểm Chuỗi & Tín hiệu Bot Tự động',
-          en: 'Sequence Entropy & Automated Bot Scoring',
-        },
+        id: 'lab',
+        title: { vi: 'Playbook và Sandbox Lab', en: 'Playbooks and Sandbox Lab' },
         detail: {
-          vi: 'Kết hợp tốc độ điền biểu mẫu, entropy email/dãy số và tương tác thiết bị để tách bot khỏi khách mua đông hợp lệ.',
-          en: 'Evaluates form cadence, email/card sequence entropy, and interaction signals to separate automated testers from real rush traffic.',
-        },
-        status: 'ROADMAP',
-      },
-      {
-        id: 'early-challenge',
-        title: {
-          vi: 'Thách thức Thích ứng & Ngắt Sớm Tiền Cấp phép',
-          en: 'Adaptive Challenge & Pre-Authorization Early Drop',
-        },
-        detail: {
-          vi: 'Yêu cầu xác thực bổ sung bằng khóa NoosID hoặc chặn trước khi đẩy lệnh qua mạng lưới thẻ.',
-          en: 'Escalates suspicious traffic to cryptographic NoosID step-up or early drop prior to card-network authorization.',
+          vi: 'Lượt chặn có thể tự thêm thiết bị vào danh sách chặn qua playbook đã duyệt; Sandbox Lab giả lập botnet để xem ngưỡng hoạt động ra sao.',
+          en: 'Blocks can add the device to the block list through an approved playbook; Sandbox Lab simulates botnets so you can see how the limits behave.',
         },
         status: 'AVAILABLE',
       },
     ],
     boundaries: [
       {
-        vi: 'Chạy ở Sandbox — chưa có tuyên bố về tỷ lệ chặn trong môi trường thật trước khi có dữ liệu thí điểm chính thức.',
-        en: 'Runs in sandbox — no live production interception rates are claimed before official pilot telemetry.',
+        vi: 'Khi bot và khách thật dùng chung một dải BIN, một phần khách thật có thể bị yêu cầu xác nhận trong lúc bị tấn công.',
+        en: 'When bots and real shoppers share one BIN range, some real shoppers may be asked to confirm during an attack.',
       },
     ],
     route: '/products/noospulse',
   },
 ];
 
-export function getProductById(id: ProductId): ProductSpec {
+export function getProductById(id: ProductSpec['id']): ProductSpec {
   const found = PRODUCT_CATALOG.find((item) => item.id === id);
-  if (!found) {
-    throw new Error(`Unknown product id: ${id}`);
-  }
+  if (!found) throw new Error(`Unknown product id: ${id}`);
   return found;
 }

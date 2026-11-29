@@ -64,6 +64,7 @@ export const ROUTES = {
   opsNoosid: '/ops/noosid',
   opsTransactions: '/ops/transactions',
   opsConnections: '/ops/connections',
+  opsInquiries: '/ops/inquiries',
   opsAudit: '/ops/audit',
   opsSystem: '/ops/system',
   opsTests: '/ops/tests',

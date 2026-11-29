@@ -78,81 +78,7 @@ export interface CommonMessages {
 }
 
 export interface HomeMessages {
-  meta: {
-    title: string;
-    description: string;
-  };
-  hero: {
-    eyebrow: string;
-    headline: string;
-    subheadline: string;
-    primaryCta: string;
-    secondaryCta: string;
-    boundaryPill: string;
-    trustPoints: {
-      label: string;
-      value: string;
-      detail: string;
-    }[];
-    diagram: {
-      title: string;
-      subtitle: string;
-      centralLabel: string;
-      centralSub: string;
-      hint: string;
-      nodes: {
-        id: string;
-        label: string;
-        role: string;
-        status: 'AVAILABLE' | 'IN_DEVELOPMENT' | 'ROADMAP';
-        summary: string;
-        boundary: string;
-      }[];
-    };
-  };
-  problem: {
-    eyebrow: string;
-    title: string;
-    description: string;
-    toggleLabel: string;
-    fragmentedLabel: string;
-    unifiedLabel: string;
-    fragmentedSummary: string;
-    unifiedSummary: string;
-    siloTools: string[];
-    situationsTitle: string;
-    situations: {
-      key: 'normal' | 'review' | 'technical';
-      title: string;
-      description: string;
-      riskIfConfused: string;
-    }[];
-  };
-  approach: {
-    eyebrow: string;
-    title: string;
-    description: string;
-    cards: {
-      id: 'noosid' | 'noosai' | 'api' | 'protection';
-      name: string;
-      valueProp: string;
-      capabilities: string[];
-      status: 'AVAILABLE' | 'IN_DEVELOPMENT' | 'ROADMAP';
-      ctaLabel: string;
-      to: string;
-    }[];
-  };
   deployment: {
-    eyebrow: string;
-    title: string;
-    description: string;
-    nonReplacementNote: string;
-    flowSteps: {
-      layer: string;
-      detail: string;
-    }[];
-    integrationTargetsLabel: string;
-    integrationTargets: string[];
     stagesTitle: string;
     stages: {
       step: string;
@@ -162,73 +88,8 @@ export interface HomeMessages {
       outputs: string;
       modules: string[];
     }[];
-    cta: string;
-  };
-  aiSection: {
-    eyebrow: string;
-    title: string;
-    description: string;
-    centralMessage: string;
-    accountabilityStatement: string;
-    illustrativeBadge: string;
-    inspector: {
-      presetsLabel: string;
-      presets: {
-        id: 'flash_sale_normal' | 'decline_cluster_review' | 'gateway_outage_technical' | 'small_sample_guard';
-        label: string;
-        caption: string;
-      }[];
-      controlsTitle: string;
-      fields: {
-        requests: string;
-        rejected: string;
-        gatewayErrors: string;
-        distinctDevices: string;
-        checkoutEndpoints: string;
-        signedOrders: string;
-      };
-      outputTitle: string;
-      modelVersionTag: string;
-      emptyWarning: string;
-      smallSampleLock: string;
-      probabilitiesLabel: string;
-      topSignalsLabel: string;
-      policyActionTitle: string;
-      policyActionEligible: string;
-      policyActionBlocked: string;
-      datasetBoundaryNote: string;
-    };
-    hitlTitle: string;
-    hitlSteps: {
-      step: string;
-      title: string;
-      actor: string;
-      detail: string;
-    }[];
-  };
-  productsSection: {
-    eyebrow: string;
-    title: string;
-    description: string;
-    audienceLabel: string;
-    learnMore: string;
-  };
-  whoWeServe: {
-    eyebrow: string;
-    title: string;
-    description: string;
-    industries: {
-      id: string;
-      title: string;
-      summary: string;
-      focusAreas: string[];
-      relevantModules: string[];
-    }[];
   };
   ecosystem: {
-    eyebrow: string;
-    title: string;
-    description: string;
     amazooCard: {
       name: string;
       badge: string;
@@ -244,23 +105,10 @@ export interface HomeMessages {
     }[];
   };
   securityPrinciples: {
-    eyebrow: string;
-    title: string;
-    description: string;
     principles: {
       title: string;
       detail: string;
     }[];
-    regulatoryNoteTitle: string;
-    regulatoryNote: string;
-    architectureLink: string;
-    securityLink: string;
-  };
-  finalCta: {
-    title: string;
-    description: string;
-    primaryCta: string;
-    secondaryCta: string;
   };
 }
 
@@ -323,7 +171,10 @@ export interface EnterpriseMessages {
     eyebrow: string;
     title: string;
     description: string;
-    demoBanner: string;
+    privacyNote: string;
+    sending: string;
+    tooMany: string;
+    sendFailed: string;
     errorSummaryTitle: string;
     submitLabel: string;
     resetLabel: string;
@@ -398,21 +249,14 @@ export interface ProductsMessages {
       canonicalFields: string[];
     };
     noosai: {
-      benchmarkTitle: string;
-      benchmarkDisclaimer: string;
-      metricsLabels: {
-        accuracy: string;
-        baseline: string;
-        macroF1: string;
-        precision: string;
-        recall: string;
-        missedBreakdown: string;
-      };
+      pipelineNote: string;
     };
     api: {
       contractTitle: string;
       contractNote: string;
-      operations: { op: string; purpose: string; status: 'AVAILABLE' | 'IN_DEVELOPMENT' | 'ROADMAP' }[];
+      colEndpoint: string;
+      colPurpose: string;
+      colKey: string;
     };
     shieldPulse: {
       roadmapTitle: string;
@@ -475,6 +319,8 @@ export interface PagesMessages {
     title: string;
     description: string;
     boundariesTitle: string;
+    todayLabel: string;
+    limitLabel: string;
     boundaries: { title: string; current: string; target: string }[];
   };
   security: {

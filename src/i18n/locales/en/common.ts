@@ -50,7 +50,7 @@ export const commonEn: CommonMessages = {
           },
           {
             label: 'Transaction Protection',
-            description: 'NoosShield and NoosPulse roadmap for checkout and BIN defense.',
+            description: 'NoosShield and NoosPulse protect the payment page and stop card testing.',
             to: `${ROUTES.platform}#protection`,
           },
         ],
@@ -62,27 +62,27 @@ export const commonEn: CommonMessages = {
         items: [
           {
             label: 'NoosID',
-            description: 'Cryptographic identity & device binding (Sandbox Available).',
+            description: 'Device keys and passkeys that sign each payment.',
             to: ROUTES.productNoosId,
           },
           {
             label: 'NoosAI',
-            description: 'ng-window-v1 window classifier & FraudOps (Sandbox Available).',
+            description: 'Per-business models with explanations, shadow and two-person promotion.',
             to: ROUTES.productNoosAi,
           },
           {
             label: 'NoosGuard API',
-            description: 'REST integration contract & policy snapshots (In Development).',
+            description: '/v1 API, SDK, webhooks, Stripe and PayPal connectors.',
             to: ROUTES.productApi,
           },
           {
             label: 'NoosShield',
-            description: 'Client-side DOM/JS payment page integrity (Roadmap).',
+            description: 'Payment-page script inventory and tamper alerts.',
             to: ROUTES.productNoosShield,
           },
           {
             label: 'NoosPulse',
-            description: 'Pre-auth BIN velocity & card-testing shield (Roadmap).',
+            description: 'Device and BIN velocity against card testing.',
             to: ROUTES.productNoosPulse,
           },
         ],
@@ -104,7 +104,7 @@ export const commonEn: CommonMessages = {
           },
           {
             label: 'E-Commerce & Digital Commerce',
-            description: 'Order authorization, review policies, and checkout shield roadmap.',
+            description: 'Signed orders, held payments, and payment-page protection.',
             to: `${ROUTES.solutions}#ecommerce`,
           },
           {
@@ -130,8 +130,8 @@ export const commonEn: CommonMessages = {
             to: ROUTES.security,
           },
           {
-            label: 'Admin Console (Demo)',
-            description: 'Internal management shell and interactive ng-window-v1 workbench.',
+            label: 'Dashboard',
+            description: 'Reviews, cases, models, network and developer tools for your business.',
             to: ROUTES.admin,
           },
         ],
@@ -148,7 +148,7 @@ export const commonEn: CommonMessages = {
           },
           {
             label: 'NoosGuard Ecosystem',
-            description: 'Partner architecture and Amazoo Sandbox Reference merchant.',
+            description: 'Who connects to NoosGuard, with Amazoo as the large-merchant example.',
             to: ROUTES.ecosystem,
           },
           {
@@ -181,17 +181,17 @@ export const commonEn: CommonMessages = {
       architecture: 'Technical Architecture',
       securityPrinciples: 'Security & Trust Principles',
       solutionsHub: 'Industry Solutions',
-      ecosystem: 'Ecosystem & Amazoo (Sandbox)',
+      ecosystem: 'Ecosystem & Amazoo',
       aboutNoosforge: 'About Noosforge',
       contactTeam: 'Contact Our Team',
-      adminConsole: 'Admin Console (Demo)',
+      adminConsole: 'Dashboard',
       privacy: 'Privacy Policy',
       terms: 'Terms of Service',
       status: 'System status',
     },
     copyright: '© 2026 Noosforge. NoosGuard — Human Centered. AI Powered.',
     boundaryDisclaimer:
-      'NoosGuard is a complementary security and risk-intelligence layer — not a bank, payment gateway, or card network. Synthetic model metrics are explicitly scoped.',
+      'NoosGuard is a complementary security and risk-intelligence layer — not a bank, payment gateway, or card network. Every number shown says what it was computed from.',
   },
   errors: {
     boundaryTitle: 'Unexpected rendering error',

@@ -117,6 +117,13 @@ export function noosidRoutes(db: Db) {
 
   /* ------------------------------------------------------ authenticated */
 
+  /** Signed in or not, without a 401 (the app asks on every open). */
+  app.get('/state', async (c) => {
+    const u = await sessionUser(db, getCookie(c, COOKIE));
+    if (!u) return c.json({ signedIn: false });
+    return c.json({ signedIn: true, profile: { ...(await profile(db, u.id)), recovery: u.recovery } });
+  });
+
   app.use('*', async (c, next) => {
     const u = await sessionUser(db, getCookie(c, COOKIE));
     if (!u) throw unauthorized('Sign in to NoosID with your passkey.');

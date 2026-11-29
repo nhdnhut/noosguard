@@ -16,6 +16,7 @@ import { setLabTransport } from './services/lab/runner';
 import { setApprovalNotifier } from './services/noosid';
 import { statusReport } from './services/monitor';
 import { internalRoutes } from './routes/testruns';
+import { inquiryRoutes } from './routes/inquiries';
 import { payRoutes } from './routes/pay';
 import { connectorRoutes } from './routes/connectors';
 import { holdMessage, notifyTenant } from './services/notify';
@@ -154,6 +155,7 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   });
   // Hosted checkout pages (public, by unguessable page id).
   app.route('/api/public/pay', payRoutes(db));
+  app.route('/api/public/inquiries', inquiryRoutes(db));
   app.route('/api', consoleRoutes(db));
 
   if (opts.serveSpa) {

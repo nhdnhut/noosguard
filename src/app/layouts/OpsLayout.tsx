@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useLocation } from 'react-router-dom';
 import {
   Buildings,
+  EnvelopeSimple,
   Fingerprint,
   GlobeHemisphereEast,
   Heartbeat,
@@ -67,6 +68,7 @@ export function OpsLayout({ children }: { children: ReactNode }) {
         { to: ROUTES.opsAccounts, label: p.nav.accounts, icon: Buildings },
         { to: ROUTES.opsUsers, label: p.nav.users, icon: UserGear },
         { to: ROUTES.opsNoosid, label: p.nav.noosid, icon: Fingerprint },
+        { to: ROUTES.opsInquiries, label: p.nav.inquiries, icon: EnvelopeSimple },
       ],
     },
     {

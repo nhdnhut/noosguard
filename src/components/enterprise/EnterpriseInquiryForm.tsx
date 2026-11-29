@@ -14,8 +14,8 @@ const PRODUCT_OPTIONS: { id: ProductId; name: string }[] = [
   { id: 'noosid', name: 'NoosID' },
   { id: 'noosai', name: 'NoosAI' },
   { id: 'api', name: 'NoosGuard API' },
-  { id: 'noosshield', name: 'NoosShield (Roadmap)' },
-  { id: 'noospulse', name: 'NoosPulse (Roadmap)' },
+  { id: 'noosshield', name: 'NoosShield' },
+  { id: 'noospulse', name: 'NoosPulse' },
 ];
 
 type FieldKey = keyof EnterpriseInquiryInput;
@@ -35,7 +35,7 @@ const INPUT_CLASS =
   'mt-2 min-h-[44px] w-full border border-[var(--ng-border-strong)] bg-[var(--ng-bg-inset)] px-3.5 text-sm text-[var(--ng-text-primary)] placeholder:text-[var(--ng-text-muted)] transition-colors focus:border-[var(--ng-accent)] focus:outline-none focus:ring-2 focus:ring-[#38BDF8]/25';
 
 export function EnterpriseInquiryForm() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { adminTheme } = usePreferences();
   const { inquiry } = t.enterprise;
   const isLight = adminTheme === 'light';
@@ -43,6 +43,9 @@ export function EnterpriseInquiryForm() {
   const [values, setValues] = useState<EnterpriseInquiryInput>(INITIAL_VALUES);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [receipt, setReceipt] = useState<InquirySubmissionReceipt | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const honeypot = useRef<HTMLInputElement>(null);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
   const schema = z.object({
@@ -68,7 +71,7 @@ export function EnterpriseInquiryForm() {
     });
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const result = schema.safeParse(values);
 
@@ -96,11 +99,25 @@ export function EnterpriseInquiryForm() {
       role: values.role.trim(),
       message: values.message.trim(),
     };
-    setReceipt({
-      referenceId: `NG-DEMO-${Date.now().toString(36).toUpperCase()}`,
-      submittedAt: new Date().toISOString(),
-      payload: cleanPayload,
-    });
+    setSending(true);
+    setSendError(null);
+    try {
+      const res = await fetch('/api/public/inquiries', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...cleanPayload, transactionVolume: cleanPayload.transactionVolume || undefined, locale, website: honeypot.current?.value ?? '' }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { reference?: string; receivedAt?: string; error?: { code?: string } };
+      if (!res.ok || !data.reference) {
+        setSendError(res.status === 429 ? inquiry.tooMany : inquiry.sendFailed);
+        return;
+      }
+      setReceipt({ referenceId: data.reference, submittedAt: data.receivedAt ?? new Date().toISOString(), payload: cleanPayload });
+    } catch {
+      setSendError(inquiry.sendFailed);
+    } finally {
+      setSending(false);
+    }
   };
 
   const errorList = Object.entries(errors) as [FieldKey, string][];
@@ -120,7 +137,7 @@ export function EnterpriseInquiryForm() {
     return (
       <CornerFrame className="p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ng-border-subtle)] pb-4">
-          <StatusBadge variant="DEMO" customLabel={inquiry.receipt.badge} />
+          <StatusBadge variant="AVAILABLE" customLabel={inquiry.receipt.badge} />
           <span className="font-mono-tabular text-xs text-[var(--ng-text-muted)]">
             {receipt.submittedAt}
           </span>
@@ -207,7 +224,7 @@ export function EnterpriseInquiryForm() {
 
   return (
     <CornerFrame className="p-6 sm:p-8">
-      <form onSubmit={handleSubmit} noValidate>
+      <form onSubmit={(e) => void handleSubmit(e)} noValidate className="relative">
         {/* Transparent Backend Boundary Notice */}
         <div
           className={`mb-6 flex items-start gap-2.5 border border-l-2 p-4 text-xs leading-relaxed ${
@@ -221,7 +238,7 @@ export function EnterpriseInquiryForm() {
             className={`mt-0.5 shrink-0 ${isLight ? 'text-[#0284C7]' : 'text-sky-300'}`}
             aria-hidden="true"
           />
-          <p>{inquiry.demoBanner}</p>
+          <p>{inquiry.privacyNote}</p>
         </div>
 
         <div className="ng-ascii-console mb-6 p-3">
@@ -535,7 +552,14 @@ export function EnterpriseInquiryForm() {
         </div>
 
         <div className="mt-6">
-          <Button type="submit">{inquiry.submitLabel}</Button>
+          {/* Honeypot: hidden from people, bots fill it. */}
+          <input ref={honeypot} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-px w-px opacity-0" />
+          {sendError && (
+            <p role="alert" className={`mb-3 text-sm font-medium ${isLight ? 'text-rose-700' : 'text-rose-300'}`}>
+              {sendError}
+            </p>
+          )}
+          <Button type="submit" disabled={sending}>{sending ? inquiry.sending : inquiry.submitLabel}</Button>
         </div>
       </form>
     </CornerFrame>

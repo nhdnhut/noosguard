@@ -16,7 +16,7 @@ const FAKE = '00000000-0000-4000-8000-000000000000';
 
 /** Routes anyone may call without a console session. */
 const PUBLIC = [
-  /^\/api\/auth\/(login|login\/2fa|signup|forgot|reset)$/,
+  /^\/api\/auth\/(login|login\/2fa|signup|forgot|reset|state|handoff)$/,
   /^\/api\/public\//,
   /^\/api\/internal\//, // runner token, checked separately
 ];
@@ -121,5 +121,55 @@ describe('authorization matrix', () => {
       if (res.status !== 403) leaks.push(`${r.method} ${r.path} → ${res.status}`);
     }
     expect(leaks).toEqual([]);
+  });
+});
+
+describe('session handoff between console hosts', () => {
+  it('a one-time token carries the session to an allowed host, once', async () => {
+    process.env.NG_CONSOLE_HOSTS = 'dash.ng.test,admin.ng.test';
+    const bad = await app.request('/api/auth/handoff', { method: 'POST', headers: { cookie: cookies.owner, 'content-type': 'application/json', 'x-noosguard-console': '1' }, body: JSON.stringify({ to: 'https://evil.test/ops' }) });
+    expect(bad.status).toBe(400);
+    const r = await app.request('/api/auth/handoff', { method: 'POST', headers: { cookie: cookies.owner, 'content-type': 'application/json', 'x-noosguard-console': '1' }, body: JSON.stringify({ to: 'https://admin.ng.test/ops?x=1' }) });
+    const { url } = await r.json();
+    const u = new URL(url);
+    expect(u.host).toBe('admin.ng.test');
+    const first = await app.request(u.pathname + u.search);
+    expect(first.status).toBe(302);
+    expect(first.headers.get('location')).toBe('/ops?x=1');
+    const sess = first.headers.get('set-cookie')!.split(';')[0];
+    expect((await (await app.request('/api/auth/state', { headers: { cookie: sess } })).json()).user.email).toBe('owner@amazoo.local');
+    const again = await app.request(u.pathname + u.search);
+    expect(again.headers.get('set-cookie')).toBeNull();
+    expect(again.headers.get('location')).toBe('/ops/login');
+    expect((await (await app.request('/api/auth/state')).json()).user).toBeNull();
+  });
+  it('the next path cannot leave the host', async () => {
+    const r = await app.request('/api/auth/handoff?t=' + 'x'.repeat(40) + '&next=' + encodeURIComponent('//evil.test/x'));
+    expect(r.headers.get('location')).toBe('/admin/login');
+  });
+});
+
+describe('public inquiries', () => {
+  const body = { companyName: 'Pacific Shop', businessEmail: 'cto@pacific.example', industry: 'ecommerce', role: 'CTO', integrationInterests: ['noosid'], deploymentRequirements: 'api_sandbox', message: 'We want signed checkout next to Stripe for our shop.', website: '' };
+  const send = (b: unknown, ip: string) => app.request('/api/public/inquiries', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(b) });
+  it('stores a valid inquiry, rejects bots and floods, and only platform staff read it', async () => {
+    process.env.NG_TRUST_PROXY = 'true';
+    const r = await send(body, '198.51.100.7');
+    expect(r.status).toBe(201);
+    const { reference } = await r.json();
+    expect(reference).toMatch(/^NG-\d{6}-[0-9A-F]{6}$/);
+    expect((await send({ ...body, website: 'spam' }, '198.51.100.8')).status).toBe(400);
+    expect((await send({ ...body, message: 'short' }, '198.51.100.9')).status).toBe(400);
+    for (let i = 0; i < 4; i++) await send(body, '198.51.100.10');
+    expect((await send(body, '198.51.100.10')).status).toBe(201);
+    expect((await send(body, '198.51.100.10')).status).toBe(429);
+    expect((await app.request('/api/ops/inquiries', { headers: { cookie: cookies.owner } })).status).toBe(403);
+    const staff = await login('admin@noosguard.local', 'NoosGuard!2026-demo');
+    const list = await (await app.request('/api/ops/inquiries', { headers: { cookie: staff } })).json();
+    const row = list.inquiries.find((x: { reference: string }) => x.reference === reference);
+    expect(row.company).toBe('Pacific Shop');
+    const upd = await app.request(`/api/ops/inquiries/${row.id}`, { method: 'PATCH', headers: { cookie: staff, 'content-type': 'application/json', 'x-noosguard-console': '1' }, body: JSON.stringify({ status: 'CONTACTED', note: 'Replied by email' }) });
+    expect(upd.status).toBe(200);
+    delete process.env.NG_TRUST_PROXY;
   });
 });

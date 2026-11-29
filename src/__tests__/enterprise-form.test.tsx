@@ -1,11 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EnterpriseInquiryForm } from '../components/enterprise/EnterpriseInquiryForm';
 import { I18nProvider } from '../i18n/I18nProvider';
 
 describe('EnterpriseInquiryForm accessibility & validation', () => {
-  it('focuses accessible error summary on invalid submit and produces transparent demo receipt on valid submit', async () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('focuses the error summary on invalid submit and sends a valid inquiry to the server', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ reference: 'NG-261129-ABC123', receivedAt: '2026-11-29T08:00:00.000Z' }), { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     render(
       <I18nProvider initialLocale="en">
@@ -14,7 +17,7 @@ describe('EnterpriseInquiryForm accessibility & validation', () => {
     );
 
     const submitBtn = screen.getByRole('button', {
-      name: /Generate Consultation Summary \(Demo\)/i,
+      name: /Send message/i,
     });
     await user.click(submitBtn);
 
@@ -35,10 +38,11 @@ describe('EnterpriseInquiryForm accessibility & validation', () => {
 
     await user.click(submitBtn);
 
-    expect(
-      await screen.findByText(/Consultation Payload Validated \(Demonstration Mode\)/i),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/NOT TRANSMITTED TO SERVER/i)).toBeInTheDocument();
+    expect(await screen.findByText(/your message reached the team/i)).toBeInTheDocument();
+    expect(screen.getByText('NG-261129-ABC123')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/public/inquiries', expect.objectContaining({ method: 'POST' }));
+    const sent = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(sent).toMatchObject({ companyName: 'Pacific Digital Bank', integrationInterests: ['noosid'], website: '' });
     expect(screen.getByText(/Pacific Digital Bank/i)).toBeInTheDocument();
   });
 });

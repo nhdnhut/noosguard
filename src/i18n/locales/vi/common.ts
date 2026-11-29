@@ -50,7 +50,7 @@ export const commonVi: CommonMessages = {
           },
           {
             label: 'Bảo vệ Giao dịch',
-            description: 'Lộ trình NoosShield và NoosPulse bổ trợ trang thanh toán.',
+            description: 'NoosShield và NoosPulse bảo vệ trang thanh toán và chặn dò thẻ.',
             to: `${ROUTES.platform}#protection`,
           },
         ],
@@ -62,27 +62,27 @@ export const commonVi: CommonMessages = {
         items: [
           {
             label: 'NoosID',
-            description: 'Định danh mật mã & gắn kết khóa thiết bị (Khả dụng Sandbox).',
+            description: 'Khóa thiết bị và passkey ký từng giao dịch.',
             to: ROUTES.productNoosId,
           },
           {
             label: 'NoosAI',
-            description: 'Phân loại cửa sổ ng-window-v1 & FraudOps (Khả dụng Sandbox).',
+            description: 'Mô hình riêng từng doanh nghiệp, có giải thích, shadow và duyệt hai người.',
             to: ROUTES.productNoosAi,
           },
           {
             label: 'NoosGuard API',
-            description: 'Hợp đồng tích hợp REST & chính sách snapshot (Đang phát triển).',
+            description: 'API /v1, SDK, webhook, connector Stripe và PayPal.',
             to: ROUTES.productApi,
           },
           {
             label: 'NoosShield',
-            description: 'Giám sát toàn vẹn DOM/JS chống Card Skimmer (Lộ trình).',
+            description: 'Kiểm kê script trang thanh toán và cảnh báo thay đổi.',
             to: ROUTES.productNoosShield,
           },
           {
             label: 'NoosPulse',
-            description: 'Chắn vận tốc theo dãy BIN chống dò thẻ (Lộ trình).',
+            description: 'Tốc độ theo thiết bị và BIN chống dò thẻ.',
             to: ROUTES.productNoosPulse,
           },
         ],
@@ -104,7 +104,7 @@ export const commonVi: CommonMessages = {
           },
           {
             label: 'Thương mại Điện tử',
-            description: 'Bảo vệ luồng đặt hàng, lộ trình chống skimming và thử thẻ.',
+            description: 'Đơn hàng có chữ ký, giữ đơn để xét và bảo vệ trang thanh toán.',
             to: `${ROUTES.solutions}#ecommerce`,
           },
           {
@@ -130,8 +130,8 @@ export const commonVi: CommonMessages = {
             to: ROUTES.security,
           },
           {
-            label: 'Bảng điều hành Admin (Demo)',
-            description: 'Giao diện quản trị nội bộ và bàn thử mô hình ng-window-v1.',
+            label: 'Dashboard',
+            description: 'Xét duyệt, vụ việc, mô hình, mạng lưới và công cụ lập trình cho doanh nghiệp của bạn.',
             to: ROUTES.admin,
           },
         ],
@@ -148,12 +148,12 @@ export const commonVi: CommonMessages = {
           },
           {
             label: 'Hệ sinh thái & Đối tác',
-            description: 'Mô hình kết nối đối tác và điểm bán tham chiếu Amazoo (Sandbox).',
+            description: 'Ai kết nối với NoosGuard, với Amazoo là ví dụ doanh nghiệp lớn.',
             to: ROUTES.ecosystem,
           },
           {
             label: 'Liên hệ Đội ngũ',
-            description: 'Trao đổi kiến trúc tích hợp và lộ trình thí điểm doanh nghiệp.',
+            description: 'Trao đổi về tích hợp và thí điểm cho doanh nghiệp.',
             to: ROUTES.contact,
           },
         ],
@@ -181,17 +181,17 @@ export const commonVi: CommonMessages = {
       architecture: 'Kiến trúc Kỹ thuật',
       securityPrinciples: 'Nguyên tắc An toàn & Pháp lý',
       solutionsHub: 'Giải pháp Theo Ngành',
-      ecosystem: 'Hệ sinh thái & Amazoo (Sandbox)',
+      ecosystem: 'Hệ sinh thái & Amazoo',
       aboutNoosforge: 'Về Noosforge',
       contactTeam: 'Liên hệ & Tư vấn',
-      adminConsole: 'Admin Console (Demo)',
+      adminConsole: 'Dashboard',
       privacy: 'Chính sách Quyền riêng tư',
       terms: 'Điều khoản Sử dụng',
       status: 'Trạng thái hệ thống',
     },
     copyright: '© 2026 Noosforge. NoosGuard — Human Centered. AI Powered.',
     boundaryDisclaimer:
-      'NoosGuard là lớp hạ tầng bảo mật và trí tuệ rủi ro bổ trợ — không phải ngân hàng, ví điện tử hay cổng thanh toán. Các số liệu kiểm định công bố trên tập tổng hợp được ghi chú rõ phạm vi.',
+      'NoosGuard là lớp hạ tầng bảo mật và trí tuệ rủi ro bổ trợ — không phải ngân hàng, ví điện tử hay cổng thanh toán. Mọi con số hiển thị đều nói rõ được tính từ đâu.',
   },
   errors: {
     boundaryTitle: 'Đã xảy ra sự cố hiển thị ngoài dự kiến',

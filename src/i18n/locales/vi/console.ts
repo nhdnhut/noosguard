@@ -188,6 +188,7 @@ export const consoleVi: ConsoleMessages = {
     },
   },
   account: {
+    codeWrong: 'Mã chưa đúng. Dùng mã 6 số mới nhất, hoặc một mã khôi phục.',
     nav: 'Bảo mật tài khoản',
     title: 'Bảo mật tài khoản',
     subtitle: 'Đăng nhập hai bước, những nơi bạn đang đăng nhập và các lần đăng nhập gần đây.',
@@ -1249,6 +1250,9 @@ export const consoleVi: ConsoleMessages = {
     none: 'Mọi thứ ổn. Không có gì cần xử lý.',
   },
   login: {
+    wrong: 'Email hoặc mật khẩu chưa đúng.',
+    tooMany: 'Thử quá nhiều lần. Hãy đợi vài phút rồi thử lại.',
+    network: 'Không kết nối được NoosGuard. Kiểm tra mạng và thử lại.',
     title: 'Đăng nhập NoosGuard Console',
     subtitle: 'Quyền theo vai trò cho quản trị nền tảng, analyst FraudOps, người duyệt của merchant và kiểm toán viên.',
     email: 'Email',

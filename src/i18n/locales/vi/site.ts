@@ -10,7 +10,7 @@ export const siteVi: SiteMessages = {
     lines: ['Mỗi giao dịch', 'đều được', 'kiểm chứng'],
     sub: 'NoosGuard đứng giữa trang thanh toán và ngân hàng của bạn. Mỗi lần quẹt thẻ được kiểm qua bốn lớp, có lý do rõ ràng, và khoản lớn do chính khách duyệt bằng passkey.',
     primary: 'Tạo tài khoản miễn phí',
-    secondary: 'Xem demo trên Amazoo',
+    secondary: 'Mua thử trên Amazoo',
     boundary: 'Lớp bảo vệ bổ trợ. NoosGuard không phải cổng thanh toán hay ngân hàng.',
   },
   specimen: {
@@ -115,7 +115,7 @@ export const siteVi: SiteMessages = {
     uptime7: '{p} · 7 ngày',
     latency: 'TB {ms} ms',
     updated: 'Cập nhật {when}',
-    note: 'Trong giai đoạn demo, NoosGuard chạy trên một máy duy nhất; gián đoạn hiển thị ở đây là thật.',
+    note: 'Hiện NoosGuard chạy trên một máy duy nhất; gián đoạn hiển thị ở đây là thật.',
   },
   close: {
     title: 'Bảo vệ cửa hàng của bạn ngay hôm nay',

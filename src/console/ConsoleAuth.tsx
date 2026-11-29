@@ -80,9 +80,10 @@ export function ConsoleAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     api
-      .get<MePayload>('/auth/me')
+      .get<MePayload | { user: null }>('/auth/state')
       .then(async (res) => {
-        setMe(res);
+        if (!res.user) return;
+        setMe(res as MePayload);
         await refreshTenants();
       })
       .catch((err) => {

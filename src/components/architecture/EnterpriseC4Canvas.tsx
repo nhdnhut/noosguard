@@ -85,8 +85,6 @@ export function EnterpriseC4Canvas() {
             {architecture.legendTitle}:
           </span>
           <StatusBadge variant="AVAILABLE" />
-          <StatusBadge variant="IN_DEVELOPMENT" />
-          <StatusBadge variant="ROADMAP" />
         </div>
       </div>
 

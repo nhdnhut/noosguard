@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -18,7 +17,6 @@ import { Button } from '../../../components/common/Button';
 import { CornerFrame } from '../../../components/common/CornerFrame';
 import { GlassCard } from '../../../components/common/GlassCard';
 import {
-  AnimatedTabPill,
   RevealSection,
   useEffectiveReducedMotion,
 } from '../../../components/common/MotionPrimitives';
@@ -28,7 +26,7 @@ import { ROUTES } from '../../../config/brand';
 import { PRODUCT_CATALOG } from '../../../config/products';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { ProductId, ProductStatus } from '../../../types/product';
+import type { ProductId } from '../../../types/product';
 
 const ICONS: Record<ProductId, typeof Cpu> = {
   noosid: LockKey,
@@ -41,22 +39,10 @@ const ICONS: Record<ProductId, typeof Cpu> = {
 export default function ProductsHubPage() {
   const { t, pick } = useI18n();
   const { hub, hubMeta } = t.products;
-  const [statusFilter, setStatusFilter] = useState<'ALL' | ProductStatus>('ALL');
   const reduce = useEffectiveReducedMotion();
   const tick = useAsciiTick(true);
 
-  const heroModuleId =
-    statusFilter === 'IN_DEVELOPMENT'
-      ? 'api'
-      : statusFilter === 'ROADMAP'
-        ? 'noosshield'
-        : statusFilter === 'AVAILABLE'
-          ? Math.floor(tick / 12) % 2 === 0
-            ? 'noosid'
-            : 'noosai'
-          : (['noosid', 'noosai', 'api', 'noosshield', 'noospulse'] as const)[
-              Math.floor(tick / 14) % 5
-            ];
+  const heroModuleId = (['noosid', 'noosai', 'api', 'noosshield', 'noospulse'] as const)[Math.floor(tick / 14) % 5];
 
   useDocumentMeta({
     title: hubMeta.title,
@@ -64,10 +50,7 @@ export default function ProductsHubPage() {
     canonicalPath: ROUTES.products,
   });
 
-  const filtered =
-    statusFilter === 'ALL'
-      ? PRODUCT_CATALOG
-      : PRODUCT_CATALOG.filter((item) => item.status === statusFilter);
+  const filtered = PRODUCT_CATALOG;
 
   return (
     <div>
@@ -87,44 +70,6 @@ export default function ProductsHubPage() {
             </div>
           </RevealSection>
 
-          {/* Status Legend & Rounded Pill Filter */}
-          <CornerFrame className="mt-8 flex flex-wrap items-center justify-between gap-4 p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-1 font-mono-tabular text-xs font-semibold text-[var(--ng-text-muted)]">
-                {hub.statusLegendTitle}:
-              </span>
-              <StatusBadge variant="AVAILABLE" />
-              <StatusBadge variant="IN_DEVELOPMENT" />
-              <StatusBadge variant="ROADMAP" />
-            </div>
-
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter products by status">
-              {(['ALL', 'AVAILABLE', 'IN_DEVELOPMENT', 'ROADMAP'] as const).map((status) => {
-                const active = statusFilter === status;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setStatusFilter(status)}
-                    className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold ${
-                      active ? 'cf-keycap-active text-[#061826]' : 'cf-keycap'
-                    }`}
-                  >
-                    {active && (
-                      <AnimatedTabPill
-                        layoutId="ng-products-filter"
-                        className="rounded-full bg-transparent"
-                      />
-                    )}
-                    <span className="relative z-10">
-                      {status === 'ALL' ? hub.filterAll : t.common.statuses[status]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </CornerFrame>
 
           {/* Product Grid */}
           <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">

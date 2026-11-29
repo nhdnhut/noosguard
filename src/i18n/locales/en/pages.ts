@@ -3,147 +3,152 @@ import type { PagesMessages } from '../../../types/i18n';
 export const pagesEn: PagesMessages = {
   platform: {
     meta: {
-      title: 'Platform Overview — NoosGuard | Noosforge',
-      description:
-        'Unified four-pillar trust infrastructure: NoosID, NoosAI, NoosGuard API, and the NoosShield/NoosPulse roadmap.',
+      title: 'Platform — NoosGuard | Noosforge',
+      description: 'NoosID, NoosAI, the NoosGuard API, NoosShield and NoosPulse on one transaction chain.',
     },
-    eyebrow: 'NOOSGUARD PLATFORM OVERVIEW',
-    title: 'A unified trust architecture linking identity, transactions, and risk operations.',
-    description:
-      'Instead of stitching disconnected tools that lose context mid-incident, NoosGuard structures security evidence around one coherent transaction chain.',
+    eyebrow: 'THE PLATFORM',
+    title: 'Identity, payments and risk on one chain of evidence.',
+    description: 'Every payment carries the same record from the device signature to the model score, the review and the dispute, so nobody has to stitch logs together mid-incident.',
     pillars: [
       {
         id: 'security',
-        title: 'Enterprise Security & Architectural Boundaries',
+        title: 'Security boundaries',
         status: 'AVAILABLE',
-        summary: 'Clean separation between device-local keys, server pricing/verification, and operational logs.',
+        summary: 'Keys on the device, amounts on the server, decisions in an audit log.',
         points: [
-          'Private keys remain local; canonical signing payloads bind exact order parameters.',
-          'HTTP 409 idempotency prevents silent payload tampering under reused requestId tokens.',
-          'Order-level policy snapshots ensure policy toggles never retroactively mutate earlier orders.',
+          'Private keys never leave the device; signatures bind the exact order.',
+          'Idempotency stops a replayed request from changing a payment.',
+          'A permission check on every route, tested as a matrix in CI.',
         ],
       },
       {
         id: 'identity',
-        title: 'Identity & Device Trust (NoosID)',
+        title: 'Identity and device trust (NoosID)',
         status: 'AVAILABLE',
-        summary: 'Cryptographic key binding establishing the bridge from browser keys to hardware attestation.',
+        summary: 'Non-extractable device keys and passkeys instead of SMS codes.',
         points: [
-          'Available in sandbox with non-extractable P-256 keys stored in IndexedDB.',
-          'Single active key per account with explicit unlink before re-enrollment.',
-          'Roadmap includes Android StrongBox, Play Integrity, Apple App Attest, and FIDO2/SPC.',
+          'ECDSA P-256 keys (extractable=false) sign each payment.',
+          'The NoosID app approves with passkeys and push notifications.',
+          'Single-use recovery codes, never SMS OTP.',
         ],
       },
       {
         id: 'ai',
-        title: 'AI Risk Intelligence (NoosAI)',
+        title: 'Risk intelligence (NoosAI)',
         status: 'AVAILABLE',
-        summary: '5-minute window triage into Normal, Review, or Technical with interpretable margin signals.',
+        summary: 'A model per business, explained per payment, trained on its own labels.',
         points: [
-          'Calibrated Softmax model ng-window-v1 (T = 1.25) running identically on client and server.',
-          'Blocks policy proposals below 5 signed orders and recomputes evidence server-side.',
-          'Roadmap introduces hybrid GNN (TRACE) mule detection and PII-redacted NoosCopilot.',
+          'Gradient-boosted trees or logistic models with the factors behind every score.',
+          'Shadow scoring, drift monitoring and two-person promotion.',
+          'A transaction network that finds rings of shared devices and cards.',
         ],
       },
       {
         id: 'protection',
-        title: 'Transaction Protection (NoosShield & NoosPulse)',
+        title: 'Payment protection (NoosShield & NoosPulse)',
         status: 'AVAILABLE',
-        summary: 'Sandbox payment-page integrity and pre-authorization velocity protection, running on the Amazoo reference store.',
+        summary: 'The payment page and the card form, watched before authorisation.',
         points: [
-          'NoosShield: script inventory, authorization and tamper / CSP alerts mapped to PCI DSS 6.4.3 / 11.6.1 intent — not a certification.',
-          'NoosPulse: device and BIN sliding windows that block card testing or route bursts to human review.',
-          'Redis scale-out, AST/ML script analysis and bot scoring remain on the Roadmap.',
+          'NoosShield: script inventory, tamper alerts and CSP reports (PCI DSS 6.4.3 / 11.6.1 intent, not a certification).',
+          'NoosPulse: device and BIN windows that block card testing or ask for confirmation.',
+          'Approved playbooks can act on blocks; Sandbox Lab simulates attacks.',
         ],
       },
     ],
   },
   solutions: {
     meta: {
-      title: 'Enterprise Solutions — NoosGuard | Noosforge',
-      description:
-        'How Financial Institutions, Fintechs, E-commerce teams, and Security Operations adopt NoosGuard.',
+      title: 'Solutions — NoosGuard | Noosforge',
+      description: 'How banks, payment platforms, shops and security teams use NoosGuard.',
     },
-    eyebrow: 'ENTERPRISE SOLUTIONS',
-    title: 'Targeted architectural defense for high-trust digital transactions.',
-    description:
-      'Adopt individual modules aligned with your biggest operational bottleneck—without replacing existing gateways or banking cores.',
-    honestyNote:
-      'Transparency notice: NoosGuard publishes zero fabricated customer case studies or invented ROI figures. Solutions below map directly to current and planned capabilities.',
+    eyebrow: 'SOLUTIONS',
+    title: 'Start with the problem that costs you most.',
+    description: 'Each module works on its own and next to your existing gateway; add the others when you need them.',
+    honestyNote: 'No invented case studies or ROI figures: every capability below runs today, and the reference shops (Amazoo, the VYNTA merch store, a WooCommerce shop) are ours.',
     sectors: [
       {
         id: 'financial',
-        title: 'Financial Institutions',
+        title: 'Banks and wallets',
         challenges: [
-          'SMS OTP exposure to AiTM reverse-proxy phishing and social engineering.',
-          'Strict device integrity and human-accountable AI risk management expectations.',
+          'SMS OTP is phished through reverse proxies and social engineering.',
+          'Regulators expect device integrity and human accountability for AI.',
         ],
         noosguardFit: [
-          'NoosID lays the foundation for one-key-one-device binding and dynamic transaction signing.',
-          'NoosAI preserves human authority, evidence snapshots, and small-sample safeguards.',
+          'NoosID binds one key to one device and signs each transaction; passkeys replace SMS.',
+          'NoosAI keeps people in charge: holds, two-person promotion, an exportable audit log.',
         ],
-        modules: ['NoosID', 'NoosAI', 'NoosGuard API'],
-        regulatoryAlignment:
-          'Architecture designed with consideration for SBV Circular 77/2025/TT-NHNN and Circular 53/2026/TT-NHNN (not a regulatory certification claim).',
+        modules: [
+          'NoosID',
+          'NoosAI',
+          'NoosGuard API',
+        ],
+        regulatoryAlignment: 'Designed with SBV Circulars 77/2025 and 53/2026 in mind; not a regulatory approval.',
       },
       {
         id: 'fintech',
-        title: 'Fintech & Payment Platforms',
+        title: 'Payment platforms',
         challenges: [
-          'Distinguishing organic sale surges from card-testing bursts or upstream PSP technical faults.',
-          'High analyst fatigue from opaque risk scores lacking contextual window evidence.',
+          'Telling a sale surge from card testing or a provider outage.',
+          'Analysts tired of scores with no reasons.',
         ],
         noosguardFit: [
-          'ng-window-v1 separates Normal, Review, and Technical regimes with clear margin contributors.',
-          'NoosPulse roadmap introduces pre-gateway BIN velocity filtering.',
+          'NoosPulse blocks card testing by device and BIN before authorisation.',
+          'NoosAI shows the factors behind every score and the network around each customer.',
         ],
-        modules: ['NoosAI', 'NoosGuard API', 'NoosPulse'],
-        regulatoryAlignment:
-          'Designed for incremental PSP adapter webhooks with raw-body verification and audit_event tables.',
+        modules: [
+          'NoosAI',
+          'NoosGuard API',
+          'NoosPulse',
+        ],
+        regulatoryAlignment: 'Stripe and PayPal webhooks are verified on the raw body; disputes become labels and cases.',
       },
       {
         id: 'ecommerce',
-        title: 'E-Commerce & Digital Commerce',
+        title: 'Online shops',
         challenges: [
-          'Third-party JavaScript injection stealing payment inputs directly inside browser DOMs.',
-          'Automated card testing hitting fresh storefronts and escalating gateway dispute fees.',
+          'Injected JavaScript stealing card numbers in the browser.',
+          'Card testing on new shops and the dispute fees that follow.',
         ],
         noosguardFit: [
-          'Time-bounded 15-minute review policies allow merchant admins to intervene cleanly without disrupting valid past orders.',
-          'NoosShield and NoosPulse roadmap address browser skimming and BIN loop abuse.',
+          'NoosShield inventories payment-page scripts and alerts on changes.',
+          'Held orders wait for your team; a WooCommerce plugin and a hosted page for small shops.',
         ],
-        modules: ['NoosID', 'NoosShield', 'NoosPulse'],
-        regulatoryAlignment:
-          'NoosShield roadmap is designed with consideration for PCI DSS v4.0.1 requirements 6.4.3 and 11.6.1.',
+        modules: [
+          'NoosID',
+          'NoosShield',
+          'NoosPulse',
+        ],
+        regulatoryAlignment: 'NoosShield follows the intent of PCI DSS v4.0.1 6.4.3 and 11.6.1; it is not a certification.',
       },
       {
         id: 'secops',
-        title: 'Enterprise Security Operations (SecOps & FraudOps)',
+        title: 'Security and fraud teams',
         challenges: [
-          'Disconnected logs across identity keys, order status, and risk triage.',
-          'Audit gaps when explaining why restrictive transaction controls were activated.',
+          'Device keys, order status and risk spread over different tools.',
+          'No record of why a control was switched on.',
         ],
         noosguardFit: [
-          'Admin Console structures device telemetry, policy snapshots, and 6-role RBAC boundaries.',
-          'Human Centered. AI Powered keeps final accountability firmly with authorized staff.',
+          'One dashboard with cases, evidence packs, the network and an audit log.',
+          'Custom roles, PII masking and two-step sign-in for every team member.',
         ],
-        modules: ['NoosAI', 'NoosID', 'NoosGuard API'],
-        regulatoryAlignment:
-          'Separates immutable audit_event trails from ordinary operational telemetry in the target schema.',
+        modules: [
+          'NoosAI',
+          'NoosID',
+          'NoosGuard API',
+        ],
+        regulatoryAlignment: 'Every change is in an audit log you can filter and export as CSV.',
       },
     ],
   },
   ecosystem: {
     meta: {
-      title: 'Ecosystem & Partners — NoosGuard | Noosforge',
-      description:
-        'Extensible partner architecture for merchants, PSPs, banks, and the Amazoo sandbox reference merchant.',
+      title: 'Ecosystem — NoosGuard | Noosforge',
+      description: 'Who connects to NoosGuard: large merchants, small shops, payment providers and shoppers.',
     },
-    eyebrow: 'NOOSGUARD ECOSYSTEM',
-    title: 'An open partner architecture uniting commerce, payments, and security.',
-    description:
-      'NoosGuard integrates with merchants, payment service providers, financial institutions, and technology partners without claiming to replace core payment networks.',
-    partnerInquiryCta: 'Discuss Ecosystem Partnership',
+    eyebrow: 'ECOSYSTEM',
+    title: 'Shops, payment providers and shoppers on the same trust layer.',
+    description: 'NoosGuard works next to the payment networks; it never replaces them.',
+    partnerInquiryCta: 'Talk to the team',
   },
   about: {
     meta: {
@@ -182,29 +187,27 @@ export const pagesEn: PagesMessages = {
   },
   contact: {
     meta: {
-      title: 'Contact Noosforge — NoosGuard',
-      description:
-        'Connect with the Noosforge engineering and architecture team regarding NoosGuard pilots and integrations.',
+      title: 'Contact — NoosGuard',
+      description: 'Reach the NoosGuard team about integrations, pilots and security.',
     },
-    eyebrow: 'CONTACT NOOSFORGE',
-    title: 'Architecture Discussions & Pilot Coordination',
-    description:
-      'Speak directly with our engineering team about device binding boundaries, explainable window modeling, or incremental enterprise integration.',
+    eyebrow: 'CONTACT',
+    title: 'Talk to the NoosGuard team',
+    description: 'Use the form below; it reaches the team directly and you get a reference number at once.',
     channels: [
       {
-        title: 'Enterprise Architecture',
-        detail: 'architecture@noosforge.dev',
-        note: 'Technical assessment of NoosID, NoosAI, and NoosGuard API boundaries.',
+        title: 'Integrations and pilots',
+        detail: 'The form below',
+        note: 'Describe your checkout and payment provider; we reply by email.',
       },
       {
-        title: 'Security Research',
-        detail: 'security@noosforge.dev',
-        note: 'Threat model questions, cryptography reviews, and coordinated vulnerability disclosure.',
+        title: 'Security reports',
+        detail: 'The form below, “Security”',
+        note: 'Tell us what you found and how to reproduce it; please do not test against other people’s accounts.',
       },
       {
-        title: 'Ecosystem & Partnerships',
-        detail: 'ecosystem@noosforge.dev',
-        note: 'Payment service providers, banks, and technology partner collaborations.',
+        title: 'Service status',
+        detail: '/status',
+        note: 'Live checks of every public address, every five minutes.',
       },
     ],
   },
@@ -212,28 +215,30 @@ export const pagesEn: PagesMessages = {
     meta: {
       title: 'Technical Architecture — NoosGuard | Noosforge',
       description:
-        'Cryptographic boundaries, 10-field canonical signing, order state machine, and 5-layer C4 architecture.',
+        'Cryptographic signing, per-business models and the layers of NoosGuard, with their limits.',
     },
     eyebrow: 'TECHNICAL ARCHITECTURE',
-    title: 'Transparent cryptographic boundaries and layered system design.',
+    title: 'Clear cryptographic boundaries and a layered system.',
     description:
-      'A direct engineering overview contrasting current sandbox reference mechanisms with the production banking roadmap.',
-    boundariesTitle: 'Sandbox Reference vs. Target Production Architecture',
+      'How NoosGuard is built: what each layer does today and the limits it has.',
+    boundariesTitle: 'Each layer: how it works and its limits',
+    todayLabel: 'How it works',
+    limitLabel: 'Limit',
     boundaries: [
       {
-        title: 'Device Identity (NoosID)',
-        current: 'ECDSA P-256 (extractable=false) stored in IndexedDB; single active public key in ng_devices.',
-        target: 'Android StrongBox + Play Integrity API, iOS App Attest, FIDO2/SPC + DBSC, and RASP.',
+        title: 'Device identity (NoosID)',
+        current: 'ECDSA P-256 keys (extractable=false) in the browser sign the canonical transaction; passkeys (WebAuthn) in the NoosID app approve linked customers.',
+        target: 'A browser key is bound to the browser profile, not a hardware chip; clearing browser data means linking again.',
       },
       {
-        title: 'Risk Intelligence (NoosAI)',
-        current: 'ng-window-v1 (3-class Softmax, T = 1.25) over 5 window features; locked below 5 signed orders.',
-        target: 'XGBoost + behavioral biometrics alongside parallel GNN (TRACE) and PII-redacted NoosCopilot.',
+        title: 'Risk intelligence (NoosAI)',
+        current: 'Per-business gradient-boosted trees or logistic models on session features, explained per payment; shadow, two-person promotion, drift monitoring, transaction network.',
+        target: 'A business with no labels yet is decided by rules and signatures until there is enough data to train.',
       },
       {
-        title: 'Integration & Settlement',
-        current: '6-operation REST sandbox, HTTP 409 idempotency, 15-minute policy snapshots, paid_demo completion.',
-        target: 'Multi-tenant RBAC, payment_attempt / provider_event / audit_event tables, raw-body PSP webhooks.',
+        title: 'Integration & settlement',
+        current: '/v1 API with test and live keys, signed webhooks with rotation, Stripe and PayPal connectors on the raw body, hosted pages, audit log for every change.',
+        target: 'NoosGuard never moves money; your payment provider charges the card and settles.',
       },
     ],
   },
@@ -252,17 +257,17 @@ export const pagesEn: PagesMessages = {
       {
         framework: 'SBV Circular 77/2025/TT-NHNN (Effective March 2026)',
         scope: 'Online banking runtime integrity: root/jailbreak/debugger/ADB/hook protections and ISO 30107 L2 PAD.',
-        phrasingNote: 'The NoosID & RASP roadmap is designed with consideration for these technical controls.',
+        phrasingNote: 'NoosID uses device keys and passkeys with these controls in mind; native mobile attestation is not part of NoosGuard.',
       },
       {
         framework: 'SBV Circular 53/2026/TT-NHNN (Effective Nov 2026)',
         scope: 'Banking AI risk management: high-risk classification, auditability, continuous monitoring, and human oversight.',
-        phrasingNote: 'NoosAI’s Human-in-the-Loop approvals, snapshots, and small-sample locks directly embody human accountability.',
+        phrasingNote: 'NoosAI keeps human oversight, monitoring and audit trails: holds, two-person promotion, drift checks, exportable logs.',
       },
       {
         framework: 'PCI DSS v4.0.1 (Requirements 6.4.3 & 11.6.1)',
         scope: 'Payment page script inventory, business justification, integrity verification, and unauthorized tamper alerting.',
-        phrasingNote: 'The planned NoosShield module aligns with these goals—without claiming completed PCI DSS certification.',
+        phrasingNote: 'NoosShield inventories payment-page scripts and alerts on change, in line with these requirements, without claiming PCI DSS certification.',
       },
     ],
   },
@@ -271,32 +276,32 @@ export const pagesEn: PagesMessages = {
     privacyUpdated: 'Reference Update: November 2026',
     privacySections: [
       {
-        heading: '1. Device-Local Keys & Biometrics',
-        body: 'Under NoosID, private signing keys and local biometric unlock material remain on the user device. Servers receive only public keys and cryptographic order signatures.',
+        heading: '1. Keys stay on the device',
+        body: 'Private signing keys and biometric unlock never leave the shopper’s device. NoosGuard receives public keys and signatures only.',
       },
       {
-        heading: '2. Data Handled by This Corporate Website',
-        body: 'This portal persists interface preferences (ng_locale, ng_admin_theme, ng_reduced_motion) locally in browser storage. Enterprise inquiry submissions are validated in-browser and do not transmit data to external backends.',
+        heading: '2. What NoosGuard stores',
+        body: 'For each payment: the business, order reference, amount, customer reference, device key fingerprint, card BIN and last four digits, shopper country and city from the network edge, and the decision. Card numbers are never sent to NoosGuard.',
       },
       {
-        heading: '3. Production Privacy Safeguards',
-        body: 'Target deployments enforce tenant isolation, UUID-scoped order references without owner leakage, PII masking ahead of AI assistants, and separated audit_event logs.',
+        heading: '3. Who can see it',
+        body: 'Only the business that sent the payment, limited by role; people without the PII permission see masked customers. Platform staff access is logged. Inquiries from this site are read by the NoosGuard team only.',
       },
     ],
-    termsTitle: 'Terms of Use — NoosGuard Corporate & Sandbox Showcase',
+    termsTitle: 'Terms of use — NoosGuard',
     termsUpdated: 'Reference Update: November 2026',
     termsSections: [
       {
-        heading: '1. Scope of Product Descriptions',
-        body: 'Product descriptions distinguish Available capabilities, In Development contracts, and Roadmap architectures transparently.',
+        heading: '1. What NoosGuard is',
+        body: 'NoosGuard is security and risk software. It does not hold money, issue cards or settle payments; your payment provider does.',
       },
       {
-        heading: '2. Not a Regulated Financial or Payment Processor',
-        body: 'NoosGuard provides security and risk-intelligence software only. It does not accept deposits, issue cards, or process live financial settlement.',
+        heading: '2. Your decisions',
+        body: 'NoosGuard suggests and enforces the rules you set; you remain responsible for releasing, refunding or blocking payments.',
       },
       {
-        heading: '3. Illustrative Metrics & Synthetic Benchmarks',
-        body: 'All DEMO-labeled Admin records and ng-window-v1 metrics on 600 synthetic test windows are technical demonstrations rather than commercial performance guarantees.',
+        heading: '3. Test and live',
+        body: 'Test mode uses simulated data and Sandbox Lab traffic; numbers in test mode are not results from real shoppers.',
       },
     ],
   },
