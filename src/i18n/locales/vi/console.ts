@@ -1361,6 +1361,12 @@ export const consoleVi: ConsoleMessages = {
     scope: 'Phạm vi trung thực',
   },
   integrations: {
+    webhookUrl: 'Địa chỉ nhận webhook',
+    webhookUrlHint: 'NoosGuard gửi kết quả quyết định và vụ việc tới đây, có chữ ký HMAC.',
+    save: 'Lưu',
+    saved: 'Đã lưu',
+    originsTitle: 'Địa chỉ cửa hàng được phép',
+    originsBody: 'Chỉ các trang này được dùng khóa công khai và noosguard.js. Mỗi dòng một địa chỉ, ví dụ https://shop.example.vn.',
     roll: 'Đổi khóa',
     rollHint: 'Cấp khóa mới ngay; khóa này vẫn dùng được 24 giờ để bạn kịp triển khai khóa mới mà không gián đoạn.',
     expires: 'Hết hạn {when}',

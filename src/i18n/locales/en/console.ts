@@ -1359,6 +1359,12 @@ export const consoleEn = {
     scope: 'Honest scope',
   },
   integrations: {
+    webhookUrl: 'Webhook endpoint',
+    webhookUrlHint: 'NoosGuard posts decisions and case updates here, signed with HMAC.',
+    save: 'Save',
+    saved: 'Saved',
+    originsTitle: 'Allowed shop origins',
+    originsBody: 'Only these pages may use the publishable key and noosguard.js. One per line, e.g. https://shop.example.vn.',
     roll: 'Roll',
     rollHint: 'Issues a new key now; this one keeps working for 24 hours so you can deploy the new one without downtime.',
     expires: 'Expires {when}',

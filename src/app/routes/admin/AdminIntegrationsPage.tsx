@@ -30,13 +30,16 @@ export default function AdminIntegrationsPage() {
   const { t, locale } = useI18n();
   const c = t.console;
   const g = c.integrations;
-  const { tenants, tenantId, allowed } = useConsole();
+  const { tenants, tenantId, allowed, refreshTenants } = useConsole();
   const tp = useTenantPath();
   const tenant = tenants.find((x) => x.id === tenantId);
   const keys = usePoll<{ keys: KeyRow[] }>(tenantId ? `/tenants/${tenantId}/keys` : null, 0);
   const deliveries = usePoll<{ deliveries: Delivery[] }>(tp('/webhooks'), 5000);
   const act = useAction();
   const [label, setLabel] = useState('');
+  const [hook, setHook] = useState<string | null>(null);
+  const [origins, setOrigins] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<{ kind: 'key' | 'secret'; value: string } | null>(null);
 
   useDocumentMeta({ title: `${g.title} | NoosGuard Console`, description: g.subtitle, canonicalPath: ROUTES.adminIntegrations });
@@ -133,7 +136,28 @@ export default function AdminIntegrationsPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={g.webhookTitle}>
-          <p className="break-all font-mono-tabular text-xs text-[var(--ng-admin-text)]">{tenant?.webhook_url ?? '—'}</p>
+          {allowed('manage') && tenantId ? (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act.run('hook', async () => {
+                  await api.patch(`/tenants/${tenantId}`, { webhookUrl: (hook ?? tenant?.webhook_url ?? '').trim() || null });
+                  await refreshTenants();
+                  setHook(null);
+                  setSaved('hook');
+                });
+              }}
+            >
+              <Field label={g.webhookUrl} type="url" placeholder="https://shop.example.vn/api/noosguard/webhook" value={hook ?? tenant?.webhook_url ?? ''} onChange={(e) => setHook(e.target.value)} hint={g.webhookUrlHint} />
+              <div className="flex items-center gap-2">
+                <Btn type="submit" variant="primary" busy={act.busy === 'hook'}>{g.save}</Btn>
+                {saved === 'hook' && <span className="text-xs text-[var(--ng-allow)]">{g.saved}</span>}
+              </div>
+            </form>
+          ) : (
+            <p className="break-all font-mono-tabular text-xs text-[var(--ng-admin-text)]">{tenant?.webhook_url ?? '—'}</p>
+          )}
           {allowed('manage') && tenantId && (
             <div className="mt-3 flex flex-wrap gap-2">
               <Btn
@@ -159,6 +183,42 @@ export default function AdminIntegrationsPage() {
             </div>
           )}
           {allowed('manage') && <p className="mt-2 text-[11px] text-[var(--ng-admin-text-muted)]">{g.rotateHint}</p>}
+        </Panel>
+        <Panel title={g.originsTitle}>
+          <p className="mb-2 text-xs text-[var(--ng-admin-text-muted)]">{g.originsBody}</p>
+          {allowed('manage') && tenantId ? (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act.run('origins', async () => {
+                  const list = (origins ?? (tenant?.allowed_origins ?? []).join('\n'))
+                    .split(/[\s,]+/)
+                    .map((x) => x.trim().replace(/\/$/, ''))
+                    .filter(Boolean);
+                  await api.patch(`/tenants/${tenantId}`, { allowedOrigins: list });
+                  await refreshTenants();
+                  setOrigins(null);
+                  setSaved('origins');
+                });
+              }}
+            >
+              <textarea
+                aria-label={g.originsTitle}
+                rows={3}
+                className="w-full border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] p-2 font-mono-tabular text-xs text-[var(--ng-admin-text)]"
+                placeholder="https://shop.example.vn"
+                value={origins ?? (tenant?.allowed_origins ?? []).join('\n')}
+                onChange={(e) => setOrigins(e.target.value)}
+              />
+              <div className="flex items-center gap-2">
+                <Btn type="submit" variant="primary" busy={act.busy === 'origins'}>{g.save}</Btn>
+                {saved === 'origins' && <span className="text-xs text-[var(--ng-allow)]">{g.saved}</span>}
+              </div>
+            </form>
+          ) : (
+            <p className="font-mono-tabular text-xs">{(tenant?.allowed_origins ?? []).join(', ') || '—'}</p>
+          )}
         </Panel>
         <Panel title={g.sdkTitle}>
           <p className="mb-2 text-xs text-[var(--ng-admin-text-muted)]">{g.sdkBody}</p>
