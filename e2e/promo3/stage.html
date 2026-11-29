@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Chakra+Petch:wght@600;700&display=block" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #050913; }
+body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+#stage { position: absolute; inset: 0; overflow: hidden; }
+/* Background: deep navy, two slow glows and a perspective grid floor. */
+#bg { position: absolute; inset: 0; background: radial-gradient(1400px 800px at 70% 10%, #0f2a5c 0%, transparent 60%), radial-gradient(1000px 700px at 0% 100%, #0a2f4a 0%, transparent 60%), linear-gradient(170deg, #050913 0%, #081429 60%, #050913 100%); }
+.glow { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .55; }
+#g1 { width: 760px; height: 760px; background: #1d4ed8; }
+#g2 { width: 620px; height: 620px; background: #0ea5e9; opacity: .35; }
+#floor { position: absolute; left: -50%; right: -50%; bottom: -380px; height: 900px; transform: perspective(900px) rotateX(72deg); transform-origin: 50% 0; background-image: linear-gradient(rgba(124,196,255,.13) 1.2px, transparent 1.2px), linear-gradient(90deg, rgba(124,196,255,.13) 1.2px, transparent 1.2px); background-size: 80px 80px; mask-image: linear-gradient(to bottom, transparent 0%, #000 35%, #000 70%, transparent 100%); }
+#vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); pointer-events: none; }
+
+/* Screen scenes */
+#world { position: absolute; inset: 0; perspective: 2600px; perspective-origin: 50% 40%; }
+#cam { position: absolute; inset: 0; will-change: transform; }
+#device { position: absolute; transform-style: preserve-3d; will-change: transform; }
+.browser #frame { position: absolute; inset: 0; border-radius: 14px; background: #0c1424; box-shadow: 0 60px 140px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.09); }
+.browser #bar { position: absolute; left: 0; right: 0; top: 0; height: 40px; border-radius: 14px 14px 0 0; background: linear-gradient(#18233a, #121b2e); display: flex; align-items: center; padding: 0 16px; gap: 8px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; }
+#url { margin-left: 16px; height: 25px; min-width: 420px; padding: 0 14px; border-radius: 8px; background: #0a1220; color: #9fb3d1; font: 500 14px/25px 'Be Vietnam Pro'; display: flex; align-items: center; gap: 8px; }
+#url .lock { color: #4ade80; font-size: 12px; }
+#screenwrap { position: absolute; overflow: hidden; background: #fff; }
+.browser #screenwrap { left: 0; right: 0; bottom: 0; top: 40px; border-radius: 0 0 14px 14px; }
+.phone #frame { position: absolute; inset: -18px; border-radius: 64px; background: linear-gradient(145deg, #1f2937, #0b1220 60%); box-shadow: 0 60px 140px rgba(0,0,0,.7), inset 0 0 0 2px #334155, 0 0 0 1px rgba(255,255,255,.08); }
+.phone #screenwrap { inset: 0; border-radius: 46px; }
+.phone #bar { display: none; }
+#notch { display: none; }
+.phone #notch { display: block; position: absolute; left: 50%; top: 10px; width: 110px; height: 30px; margin-left: -55px; border-radius: 20px; background: #000; z-index: 3; }
+#screen { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+#cursor { position: absolute; left: 0; top: 0; width: 26px; height: 34px; z-index: 5; will-change: transform; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+#touch { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.35); border: 2px solid rgba(255,255,255,.95); box-shadow: 0 4px 14px rgba(0,0,0,.35); z-index: 5; }
+.ripple { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2.5px solid rgba(59,130,246,.95); background: rgba(59,130,246,.2); z-index: 4; }
+
+/* Text */
+#head { position: absolute; left: 96px; top: 54px; right: 96px; }
+#kicker { font: 700 18px/1 'Be Vietnam Pro'; letter-spacing: .24em; text-transform: uppercase; color: #7cc4ff; display: flex; align-items: center; gap: 14px; }
+#kicker .bar { width: 36px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #3b82f6, #22d3ee); }
+#title { font: 700 48px/1.1 'Chakra Petch'; letter-spacing: -.02em; margin-top: 12px; max-width: 1300px; }
+#sub { font: 500 21px/1.5 'Be Vietnam Pro'; color: #b7c5de; margin-top: 10px; max-width: 1100px; }
+.side #head { left: 96px; top: 0; bottom: 0; width: 560px; right: auto; display: flex; flex-direction: column; justify-content: center; }
+.side #title { font-size: 54px; }
+#callouts { position: absolute; right: 72px; bottom: 64px; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.call { display: flex; align-items: center; gap: 14px; padding: 14px 20px 14px 16px; border-radius: 16px; background: rgba(9,16,32,.82); border: 1px solid rgba(124,196,255,.28); box-shadow: 0 20px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.04) inset; backdrop-filter: blur(14px); font: 600 21px/1.35 'Be Vietnam Pro'; max-width: 760px; }
+.call .tag { flex: none; font: 800 13px/1 'Be Vietnam Pro'; letter-spacing: .14em; padding: 8px 10px; border-radius: 8px; color: #04121f; }
+.tag.detect { background: #fbbf24; }
+.tag.prevent { background: #34d399; }
+.tag.respond { background: #f87171; }
+.tag.info { background: #7cc4ff; }
+.tag.ai { background: #c4b5fd; }
+#keycap { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; font: 700 22px/1 'Be Vietnam Pro'; color: #e2e8f0; }
+.key { padding: 12px 16px; border-radius: 12px; background: linear-gradient(#1e293b, #0f172a); border: 1px solid #334155; box-shadow: 0 6px 0 #020617, 0 14px 30px rgba(0,0,0,.4); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+/* Cards (title, chapter, stats) */
+#card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+#card .logo { height: 130px; margin-bottom: 26px; }
+#card h1 { font: 700 128px/1 'Chakra Petch'; letter-spacing: -.035em; color: #fff; }
+#card .tag { margin-top: 22px; font: 800 28px/1 'Be Vietnam Pro'; letter-spacing: .3em; color: #7cc4ff; }
+#card .line { margin-top: 26px; font: 500 30px/1.45 'Be Vietnam Pro'; color: #c7d4ea; max-width: 1300px; }
+#card .num { font: 700 140px/1 'Chakra Petch'; letter-spacing: -.04em; color: transparent; -webkit-text-stroke: 2px rgba(124,196,255,.6); }
+#card .ch { margin-top: 14px; font: 700 76px/1.08 'Chakra Petch'; letter-spacing: -.02em; }
+#card .chsub { margin-top: 18px; font: 500 28px/1.4 'Be Vietnam Pro'; color: #b7c5de; }
+.pills { display: flex; gap: 16px; margin-top: 40px; flex-wrap: wrap; justify-content: center; }
+.pill { font: 700 24px/1 'Be Vietnam Pro'; padding: 16px 26px; border-radius: 18px; border: 1px solid; }
+.pill.detect { color: #fde68a; border-color: rgba(251,191,36,.5); background: rgba(251,191,36,.1); }
+.pill.prevent { color: #a7f3d0; border-color: rgba(52,211,153,.5); background: rgba(52,211,153,.1); }
+.pill.respond { color: #fecaca; border-color: rgba(248,113,113,.5); background: rgba(248,113,113,.1); }
+.pill.ok { color: #bfdbfe; border-color: rgba(96,165,250,.5); background: rgba(96,165,250,.1); }
+.stats { display: grid; grid-template-columns: repeat(4, 330px); gap: 22px; margin-top: 46px; }
+.stat { padding: 30px 26px; border-radius: 22px; background: rgba(10,18,36,.8); border: 1px solid rgba(124,196,255,.22); box-shadow: 0 30px 70px rgba(0,0,0,.4); text-align: left; }
+.stat b { display: block; font: 700 66px/1 'Chakra Petch'; letter-spacing: -.03em; color: #fff; }
+.stat span { display: block; margin-top: 12px; font: 600 19px/1.35 'Be Vietnam Pro'; color: #b7c5de; }
+.stat small { display: block; margin-top: 10px; font: 500 14px/1.35 'Be Vietnam Pro'; color: #7c8aa5; }
+#fade { position: absolute; inset: 0; background: #050913; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"><div class="glow" id="g1"></div><div class="glow" id="g2"></div><div id="floor"></div></div>
+  <div id="world"><div id="cam"><div id="device" class="browser">
+    <div id="frame"></div>
+    <div id="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span id="url"><span class="lock">●</span><span id="urltext"></span></span></div>
+    <div id="screenwrap"><img id="screen" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><div id="notch"></div>
+      <svg id="cursor" viewBox="0 0 26 34"><path d="M3 2 L3 26 L9.2 20.4 L13.6 31 L18.2 29 L13.8 18.8 L22 18.6 Z" fill="#fff" stroke="#0b1220" stroke-width="2" stroke-linejoin="round"/></svg>
+      <div id="touch"></div>
+      <div id="ripples"></div>
+    </div>
+  </div></div></div>
+  <div id="head"><div id="kicker"><span class="bar"></span><span id="kickertext"></span></div><div id="title"></div><div id="sub"></div></div>
+  <div id="callouts"></div>
+  <div id="keycap"></div>
+  <div id="card"></div>
+  <div id="vignette"></div>
+  <div id="fade"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3));
+const easeIO = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+let lastSrc = '';
+let lastCard = '';
+let lastHead = '';
+// Everything on screen is a pure function of the state for this frame.
+window.render = async (s) => {
+  // background drift
+  $('g1').style.transform = `translate(${1100 + 160 * Math.sin(s.t / 9)}px, ${-260 + 90 * Math.cos(s.t / 11)}px)`;
+  $('g2').style.transform = `translate(${-120 + 140 * Math.cos(s.t / 13)}px, ${560 + 80 * Math.sin(s.t / 7)}px)`;
+  $('floor').style.backgroundPosition = `0 ${(s.t * 18) % 80}px`;
+  $('fade').style.opacity = s.fade ?? 0;
+
+  // cards
+  const card = $('card');
+  if (s.card) {
+    if (s.card.html !== lastCard) { card.innerHTML = s.card.html; lastCard = s.card.html; }
+    card.style.display = 'flex';
+    const items = card.querySelectorAll('[data-in]');
+    items.forEach((el) => {
+      const d = Number(el.dataset.in);
+      const p = ease((s.card.t - d) / 0.7);
+      el.style.opacity = p;
+      el.style.transform = `translateY(${(1 - p) * 34}px) scale(${0.96 + 0.04 * p})`;
+      el.style.filter = `blur(${(1 - p) * 8}px)`;
+    });
+    const out = s.card.out ?? 0;
+    card.style.opacity = 1 - out;
+    card.style.transform = `scale(${1 + 0.04 * s.card.t / 6 + out * 0.06})`;
+  } else {
+    card.style.display = 'none';
+  }
+
+  // device + screen
+  const world = $('world');
+  if (s.dev) {
+    world.style.display = 'block';
+    const d = $('device');
+    d.className = s.dev.kind;
+    d.style.left = s.dev.x + 'px';
+    d.style.top = s.dev.y + 'px';
+    d.style.width = s.dev.w + 'px';
+    d.style.height = s.dev.h + 'px';
+    d.style.transform = `translate3d(0, ${s.dev.ty}px, ${s.dev.tz}px) rotateX(${s.dev.rx}deg) rotateY(${s.dev.ry}deg) rotateZ(${s.dev.rz}deg)`;
+    d.style.opacity = s.dev.o;
+    $('urltext').textContent = s.dev.url || '';
+    const cam = $('cam');
+    cam.style.transformOrigin = `${s.cam.ox}px ${s.cam.oy}px`;
+    cam.style.transform = `scale(${s.cam.s})`;
+    const img = $('screen');
+    if (s.dev.src && s.dev.src !== lastSrc) {
+      const next = new Image();
+      next.src = s.dev.src;
+      await next.decode().catch(() => {});
+      img.src = next.src;
+      lastSrc = s.dev.src;
+    }
+    const sx = s.dev.screenW / s.dev.vw;
+    const cur = $('cursor');
+    const touch = $('touch');
+    if (s.dev.kind === 'phone') {
+      cur.style.display = 'none';
+      touch.style.display = s.cursor && s.cursor.show ? 'block' : 'none';
+      if (s.cursor) touch.style.transform = `translate(${s.cursor.x * sx}px, ${s.cursor.y * sx}px) scale(${s.cursor.down ? 0.8 : 1})`;
+    } else {
+      touch.style.display = 'none';
+      cur.style.display = s.cursor && s.cursor.show ? 'block' : 'none';
+      if (s.cursor) cur.style.transform = `translate(${s.cursor.x * sx - 3}px, ${s.cursor.y * sx - 2}px) scale(${s.cursor.down ? 0.86 : 1})`;
+    }
+    const rp = $('ripples');
+    rp.innerHTML = (s.ripples || [])
+      .map((r) => {
+        const p = ease(r.age / 0.55);
+        return `<div class="ripple" style="left:${r.x * sx}px;top:${r.y * sx}px;transform:scale(${1 + p * 4.5});opacity:${1 - p}"></div>`;
+      })
+      .join('');
+  } else {
+    world.style.display = 'none';
+  }
+
+  // headline
+  const head = $('head');
+  if (s.head) {
+    const key = s.head.kicker + s.head.title + s.head.sub + s.head.side;
+    if (key !== lastHead) {
+      $('kickertext').textContent = s.head.kicker;
+      $('title').textContent = s.head.title;
+      $('sub').textContent = s.head.sub || '';
+      document.getElementById('stage').className = s.head.side ? 'side' : '';
+      lastHead = key;
+    }
+    head.style.display = '';
+    const p = ease(s.head.p);
+    const q = 1 - ease(s.head.out ?? 0);
+    // Step aside while the camera leans in on the work.
+    head.style.opacity = p * q * (1 - (s.head.zoomFade ?? 0));
+    head.style.transform = `translateX(${(1 - p) * -40}px)`;
+  } else {
+    head.style.display = 'none';
+  }
+
+  // callouts
+  $('callouts').innerHTML = (s.callouts || [])
+    .map((c) => {
+      const p = ease(c.p);
+      const q = 1 - ease(c.out);
+      return `<div class="call" style="opacity:${p * q};transform:translateY(${(1 - p) * 24}px) scale(${0.97 + 0.03 * p})"><span class="tag ${c.kind}">${c.tag}</span><span>${c.text}</span></div>`;
+    })
+    .join('');
+  // keycap
+  const kc = $('keycap');
+  if (s.keycap) {
+    kc.innerHTML = `<span class="key">Ctrl</span><span>+</span><span class="key">V</span>`;
+    const p = ease(s.keycap.p);
+    kc.style.opacity = p * (1 - ease(s.keycap.out));
+    kc.style.transform = `translateX(-50%) translateY(${(1 - p) * 16}px)`;
+  } else kc.innerHTML = '';
+  return true;
+};
+</script>
+</body>
+</html>
