@@ -99,7 +99,7 @@ export const adminVi: AdminMessages = {
   },
   integrations: {
     title: 'Quản lý Tích hợp & Kênh Kết nối',
-    subtitle: 'Giám sát cấu hình REST API, Web SDK, Webhook và lộ trình Mobile SDK.',
+    subtitle: 'Giám sát cấu hình REST API, Web SDK và webhook.',
     securityBoundaryNotice:
       'Nguyên tắc An ninh Bắt buộc: Giao diện frontend tuyệt đối không hiển thị bí mật API sản xuất và không cung cấp nút "tạo API key giả" phía trình duyệt. Mọi bí mật webhook/HMAC phải được cấp phát và quản lý trong KMS/HSM phía máy chủ.',
     environmentAll: 'Tất cả môi trường',

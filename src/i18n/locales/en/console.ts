@@ -18,9 +18,6 @@ export const consoleEn = {
     copy: 'Copy',
     copied: 'Copied',
     forbidden: 'Your role cannot perform this action.',
-    sandboxTitle: 'SANDBOX ENVIRONMENT · LIVE BACKEND',
-    sandboxBody:
-      'Data on this console is real activity from the connected sandbox merchant (Amazoo). No live money moves: payments use sandbox card and PayQR flows. Hardware-MFA admin sign-in remains on the roadmap; this build uses password sessions.',
   },
   nav: {
     overview: 'Overview',

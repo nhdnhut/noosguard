@@ -20,9 +20,6 @@ export const consoleVi: ConsoleMessages = {
     copy: 'Sao chép',
     copied: 'Đã sao chép',
     forbidden: 'Vai trò của bạn không được phép thực hiện thao tác này.',
-    sandboxTitle: 'MÔI TRƯỜNG SANDBOX · BACKEND THẬT',
-    sandboxBody:
-      'Dữ liệu trên console là hoạt động thật từ merchant sandbox đã kết nối (Amazoo). Không có tiền thật được chuyển: thanh toán dùng luồng thẻ và PayQR sandbox. Đăng nhập quản trị bằng MFA phần cứng vẫn thuộc lộ trình; bản này dùng phiên mật khẩu.',
   },
   nav: {
     overview: 'Tổng quan',

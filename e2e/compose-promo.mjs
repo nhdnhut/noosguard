@@ -12,7 +12,8 @@ const WORK = path.join(CLIPS, 'work');
 fs.mkdirSync(WORK, { recursive: true });
 const { marks } = JSON.parse(fs.readFileSync(path.join(CLIPS, 'marks.json'), 'utf8'));
 const FPS = 30;
-const XF = 0.6; // crossfade seconds
+const XF = 0.5; // crossfade seconds
+const PY = process.env.PYTHON ?? 'python3';
 
 /* Layout boxes (1920×1080) where the recorded screen goes. */
 const CROP = { browser: [0, 0, 1280, 720], phone: [0, 0, 390, 844], wide: [0, 0, 1280, 720] };
@@ -60,25 +61,31 @@ body{font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#fff;
 const LOGO = 'https://site.noosguard.workers.dev/noos-mark-sky.png';
 const brand = `<div class="brand"><img src="${LOGO}"><span>NOOSGUARD</span></div>`;
 
-function sceneHtml(s) {
+function sceneHtml(s, part = 'all') {
+  const hideText = part === 'bg';
+  const onlyText = part === 'text';
   const text = `<div class="kicker">${s.kicker}</div><div class="title">${s.title}</div><div class="sub">${s.sub}</div>${
     s.chips ? `<div class="chips">${s.chips.map((c) => `<span class="chip">${c}</span>`).join('')}</div>` : ''
   }`;
   if (s.layout === 'card') return `<div class="grid"></div><div class="card">${s.card}</div>`;
+  if (onlyText) {
+    if (s.layout === 'wide') return `<div class="top"><div><div class="kicker">${s.kicker}</div><div class="title">${s.title}</div></div><div class="sub">${s.sub}</div></div>`;
+    return `<div class="left"${s.layout === 'phone' ? ' style="width:620px"' : ''}>${text}</div>`;
+  }
   if (s.layout === 'browser') {
     const b = BOX.browser;
-    return `<div class="grid"></div>${brand}<div class="left">${text}</div>
+    return `<div class="grid"></div>${brand}${hideText ? '' : `<div class="left">${text}</div>`}
       <div class="win" style="left:${b.x}px;top:${b.y - 44}px;width:${b.w}px;height:${b.h + 44}px">
         <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span>
         <span class="url">🔒 ${s.url}</span></div></div>`;
   }
   if (s.layout === 'phone') {
     const b = BOX.phone;
-    return `<div class="grid"></div>${brand}<div class="left" style="width:620px">${text}</div>
+    return `<div class="grid"></div>${brand}${hideText ? '' : `<div class="left" style="width:620px">${text}</div>`}
       <div class="phone" style="left:${b.x - 16}px;top:${b.y - 16}px;width:${b.w + 32}px;height:${b.h + 32}px"></div>`;
   }
   const b = BOX.wide;
-  return `<div class="grid"></div><div class="top"><div><div class="kicker">${s.kicker}</div><div class="title">${s.title}</div></div><div class="sub">${s.sub}</div></div>
+  return `<div class="grid"></div>${hideText ? '' : `<div class="top"><div><div class="kicker">${s.kicker}</div><div class="title">${s.title}</div></div><div class="sub">${s.sub}</div></div>`}
     <div class="win" style="left:${b.x}px;top:${b.y - 44}px;width:${b.w}px;height:${b.h + 44}px">
       <div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span>
       <span class="url">🔒 ${s.url}</span></div></div>`;
@@ -109,74 +116,74 @@ const ff = (args) => execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error',
 const m = marks;
 const S = [
   {
-    id: 'intro', layout: 'card', dur: 5,
+    id: 'intro', layout: 'card', dur: 4.2,
     card: `<img src="${LOGO}" style="height:120px;margin-bottom:26px"><h1>NoosGuard</h1><div class="tag">HUMAN CENTERED. AI POWERED.</div><div class="line">Hạ tầng niềm tin cho mọi giao dịch số</div>`,
   },
   {
-    id: 'problem', layout: 'card', dur: 6,
+    id: 'problem', layout: 'card', dur: 5,
     card: `<div class="tag" style="margin:0">MỖI NGÀY, CỬA HÀNG ONLINE ĐỐI MẶT VỚI</div>
       <div class="row"><span class="pill">Bot dò thẻ</span><span class="pill">Chiếm tài khoản</span><span class="pill">Script đánh cắp thẻ</span><span class="pill">Bot đặt hàng</span></div>
       <div class="line" style="margin-top:46px">NoosGuard chặn chúng <b style="color:#fff">trước khi tiền bị trừ</b> — và giải thích vì sao.</div>`,
   },
   {
-    id: 'shop', layout: 'browser', clip: 'shop', from: m.shop.home, to: m.shop.waiting_noosid + 2.5, speed: 1.8,
+    id: 'shop', layout: 'browser', clip: 'shop', from: m.shop.home, to: m.shop.waiting_noosid + 2, speed: 2,
     url: 'amazoo.noosguard.workers.dev', kicker: 'Người mua · Amazoo',
     title: 'Mua sắm như thường lệ', sub: 'Trước khi trừ tiền, NoosGuard kiểm tra thiết bị, thẻ và hành vi của giao dịch.',
     chips: ['Khóa thiết bị P-256', 'NoosPulse', 'NoosAI'],
   },
   {
-    id: 'phone', layout: 'phone', clip: 'phone', from: m.phone.request - 0.3, to: m.phone.approved + 2.3, speed: 0.95,
+    id: 'phone', layout: 'phone', clip: 'phone', from: m.phone.request - 0.3, to: m.phone.approved + 2, speed: 1.05,
     kicker: 'NoosID · Điện thoại của bạn', title: 'Duyệt bằng passkey', sub: 'Không mật khẩu, không OTP qua SMS. Khóa bí mật không bao giờ rời thiết bị — bạn thấy rõ mình đang ký gì.',
     chips: ['Face ID / vân tay', 'Chống chiếm tài khoản'],
   },
   {
-    id: 'stripe', layout: 'browser', clip: 'shop', from: m.shop.stripe, to: m.shop.paid + 3, speed: 2,
+    id: 'stripe', layout: 'browser', clip: 'shop', from: m.shop.stripe, to: m.shop.paid + 2.5, speed: 2.2,
     url: 'checkout.stripe.com', kicker: 'Stripe · chế độ test',
     title: 'Được duyệt → thanh toán qua Stripe', sub: 'Thẻ test 4242, không trừ tiền thật. Đơn chuyển sang Đã thanh toán và NoosGuard nhận mã thanh toán.',
   },
   {
-    id: 'decision', layout: 'browser', clip: 'dash', from: m.dash.transactions, to: m.dash.decision_end, speed: 1.3,
+    id: 'decision', layout: 'browser', clip: 'dash', from: m.dash.transactions, to: m.dash.decision_end, speed: 1.45,
     url: 'dash.noosguard.workers.dev/admin', kicker: 'Doanh nghiệp · Dashboard',
     title: 'Mỗi quyết định đều có lời giải thích', sub: 'Từng lớp kiểm tra, điểm rủi ro, lý do. AI đề xuất — con người có tiếng nói cuối cùng.',
     chips: ['Live', 'Không hộp đen'],
   },
   {
-    id: 'shield', layout: 'browser', clip: 'lab', from: m.lab.shield_start + 1.5, to: m.lab.shield_end + 2.5, speed: 1,
+    id: 'shield', layout: 'browser', clip: 'lab', from: m.lab.shield_start + 1.5, to: m.lab.shield_end + 2.5, speed: 1.15,
     url: 'dash.noosguard.workers.dev/admin/lab', kicker: 'NoosShield',
     title: 'Bắt script đánh cắp thẻ', sub: 'Giả lập tấn công Magecart ngay trên trang thanh toán — NoosShield phát hiện và liệt kê mọi thẻ bị lộ để chặn.',
   },
   {
-    id: 'pulse', layout: 'browser', clip: 'lab', from: m.lab.pulse_start + 1.5, to: m.lab.pulse_end + 2.5, speed: 1.2,
+    id: 'pulse', layout: 'browser', clip: 'lab', from: m.lab.pulse_start + 1.5, to: m.lab.pulse_end + 2.5, speed: 1.35,
     url: 'dash.noosguard.workers.dev/admin/lab', kicker: 'NoosPulse',
     title: 'Chặn bot dò thẻ theo thời gian thực', sub: 'Tốc độ theo thiết bị và theo BIN: botnet bị chặn trước khi chạm tới ngân hàng.',
   },
   {
-    id: 'security', layout: 'browser', clip: 'lab', from: m.lab.shield_page, to: m.lab.noosai, speed: 1.2,
+    id: 'security', layout: 'browser', clip: 'lab', from: m.lab.shield_page, to: m.lab.noosai, speed: 1.45,
     url: 'dash.noosguard.workers.dev/admin/security', kicker: 'Shield & Pulse',
     title: 'Cảnh báo và ngưỡng do bạn đặt', sub: 'Mọi phát hiện của NoosShield và lượt chặn của NoosPulse ở một nơi.',
   },
   {
-    id: 'noosai', layout: 'browser', clip: 'lab', from: m.lab.noosai, to: m.lab.map - 2, speed: 1.35,
+    id: 'noosai', layout: 'browser', clip: 'lab', from: m.lab.noosai, to: m.lab.models - 2.2, speed: 1.3,
     url: 'dash.noosguard.workers.dev/admin/noosai', kicker: 'NoosAI',
     title: 'AI học từ chính dữ liệu của bạn', sub: 'Quy trình quyết định với số liệu thật, mô hình champion/shadow, đưa lên chính thức cần hai người duyệt.',
   },
   {
-    id: 'map', layout: 'wide', clip: 'lab', from: m.lab.map + 3, to: m.lab.map_vn + 1, speed: 1.4, crop: [282, 66, 996, 560],
+    id: 'map', layout: 'wide', clip: 'lab', from: m.lab.map + 3, to: m.lab.map_vn + 1, speed: 1.5, crop: [282, 66, 996, 560],
     url: 'dash.noosguard.workers.dev/admin/map', kicker: 'Bản đồ giao dịch',
     title: 'Thấy gian lận trên bản đồ thật', sub: 'Khách ở đâu, thẻ phát hành ở đâu — và nơi nào dùng chung một thẻ.',
   },
   {
-    id: 'network', layout: 'browser', clip: 'lab', from: m.lab.network - 0.3, to: m.lab.network_pick + 5, speed: 1,
+    id: 'network', layout: 'browser', clip: 'lab', from: m.lab.network - 0.3, to: m.lab.network_pick + 4, speed: 1.15,
     url: 'dash.noosguard.workers.dev/admin/network', kicker: 'Mạng lưới giao dịch',
     title: 'Nối các mảnh ghép lại', sub: 'Khách hàng nối với nhau qua thiết bị và thẻ. NoosAI đọc từng cụm và đề xuất hành động — bạn quyết định.',
   },
   {
-    id: 'ops', layout: 'browser', clip: 'ops', from: m.ops.overview, to: m.ops.mail + 4, speed: 1.5,
+    id: 'ops', layout: 'browser', clip: 'ops', from: m.ops.overview, to: m.ops.map + 5, speed: 1.5,
     url: 'admin.noosguard.workers.dev/ops', kicker: 'Quản trị nền tảng',
-    title: 'Vận hành toàn hệ thống', sub: 'Doanh nghiệp, giao dịch toàn cầu, email bảo mật song ngữ — địa chỉ riêng, đăng nhập riêng.',
+    title: 'Vận hành toàn hệ thống', sub: 'Mọi doanh nghiệp, giao dịch toàn cầu và sức khỏe hệ thống — ở địa chỉ riêng, đăng nhập riêng.',
   },
   {
-    id: 'outro', layout: 'card', dur: 6,
+    id: 'outro', layout: 'card', dur: 5.5,
     card: `<img src="${LOGO}" style="height:96px;margin-bottom:22px"><h1 style="font-size:88px">NoosGuard</h1><div class="tag">HUMAN CENTERED. AI POWERED.</div>
       <div class="row"><span class="pill ok">NoosID</span><span class="pill ok">NoosShield</span><span class="pill ok">NoosPulse</span><span class="pill ok">NoosAI</span><span class="pill ok">API</span></div>
       <div class="small">site.noosguard.workers.dev · by Noosforge · mọi cảnh trong video đang chạy thật</div>`,
@@ -187,9 +194,14 @@ const S = [
 const b = await chromium.launch({ executablePath: CHROME });
 const pg = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 for (const s of S) {
-  await pg.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${sceneHtml(s)}</body></html>`, { waitUntil: 'networkidle' });
+  await pg.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${sceneHtml(s, s.layout === 'card' ? 'all' : 'bg')}</body></html>`, { waitUntil: 'networkidle' });
   await pg.evaluate(() => document.fonts.ready);
   await pg.screenshot({ path: path.join(WORK, `bg-${s.id}.png`) });
+  if (s.layout !== 'card') {
+    await pg.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css} html,body{background:transparent!important}</style></head><body>${sceneHtml(s, 'text')}</body></html>`, { waitUntil: 'networkidle' });
+    await pg.evaluate(() => document.fonts.ready);
+    await pg.screenshot({ path: path.join(WORK, `txt-${s.id}.png`), omitBackground: true });
+  }
 }
 await b.close();
 
@@ -214,15 +226,43 @@ for (const s of S) {
     continue;
   }
   const mk = mask(s.layout, box.w, box.h, box.r, s.layout !== 'phone');
+  const txt = path.join(WORK, `txt-${s.id}.png`);
   ff(['-loop', '1', '-t', len.toFixed(2), '-i', bg,
     '-ss', s.from.toFixed(2), '-t', (s.to - s.from).toFixed(2), '-i', file,
     '-loop', '1', '-t', len.toFixed(2), '-i', mk,
+    '-loop', '1', '-t', len.toFixed(2), '-i', txt,
     '-filter_complex',
     `[1:v]setpts=(PTS-STARTPTS)/${s.speed},fps=${FPS},crop=${(s.crop ?? CROP[s.layout])[2]}:${(s.crop ?? CROP[s.layout])[3]}:${(s.crop ?? CROP[s.layout])[0]}:${(s.crop ?? CROP[s.layout])[1]},scale=${box.w}:${box.h}:flags=lanczos,format=yuva420p[c];` +
-      `[2:v]format=gray[m];[c][m]alphamerge[cm];[0:v][cm]overlay=${box.x}:${box.y}:shortest=1,format=yuv420p[v]`,
+      `[2:v]format=gray[m];[c][m]alphamerge,fade=t=in:st=0.15:d=0.45:alpha=1[cm];` +
+      `[3:v]format=rgba,fade=t=in:st=0.1:d=0.5:alpha=1[tx];` +
+      `[0:v][cm]overlay=${box.x}:${box.y}:shortest=1[b1];` +
+      `[b1][tx]overlay=x='-36*max(0,1-t/0.6)':y=0:shortest=1,format=yuv420p[v]`,
     '-map', '[v]', '-t', len.toFixed(2), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-r', String(FPS), out]);
   parts.push({ file: out, dur: len });
 }
+
+/* Where each scene starts in the final cut (crossfades overlap). */
+const starts = [];
+{
+  let at = 0;
+  for (let i = 0; i < parts.length; i++) {
+    starts.push(at);
+    at += parts[i].dur - XF;
+  }
+}
+const events = [];
+S.forEach((s, i) => {
+  if (i > 0) events.push({ t: Math.max(0, starts[i] - 0.3), type: 'whoosh' });
+  if (!s.clip) return;
+  for (const e of marks[s.clip].events ?? []) {
+    if (e.t < s.from || e.t > s.to) continue;
+    const t = starts[i] + (e.t - s.from) / s.speed;
+    // Skip sounds hidden under the crossfade at the end of a scene.
+    if (t > starts[i] + parts[i].dur - XF * 0.6) continue;
+    events.push({ t, type: e.type });
+  }
+});
+fs.writeFileSync(path.join(WORK, 'events.json'), JSON.stringify(events));
 
 /* Crossfade everything together. */
 const inputs = parts.flatMap((p) => ['-i', p.file]);
@@ -237,7 +277,12 @@ for (let i = 1; i < parts.length; i++) {
 }
 const total = parts.reduce((a, p) => a + p.dur, 0) - XF * (parts.length - 1);
 chain += `[vx]fade=t=in:st=0:d=0.6,fade=t=out:st=${(total - 0.9).toFixed(2)}:d=0.9,format=yuv420p[v]`;
-ff([...inputs, '-filter_complex', chain, '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-r', String(FPS), '-movflags', '+faststart',
+const silent = path.join(WORK, 'video.mp4');
+ff([...inputs, '-filter_complex', chain, '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-r', String(FPS), '-movflags', '+faststart', silent]);
+const wav = path.join(WORK, 'soundtrack.wav');
+execFileSync(PY, ['-I', path.join(path.dirname(new URL(import.meta.url).pathname), 'promo-audio.py'), total.toFixed(2), path.join(WORK, 'events.json'), wav], { stdio: 'inherit' });
+ff(['-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart',
   '-metadata', 'title=NoosGuard — Human centered. AI powered.', OUT]);
+console.log('sounds', events.filter((e) => e.type === 'click').length, 'clicks', events.filter((e) => e.type === 'key').length, 'keys');
 console.log('scenes', parts.map((p, i) => `${S[i].id}:${p.dur.toFixed(1)}s`).join(' '));
 console.log('total', total.toFixed(1), 's →', OUT);
