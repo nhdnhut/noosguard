@@ -135,6 +135,9 @@ describe('two-step sign-in', () => {
     expect(good.status).toBe(200);
     cookies.mfa2 = good.headers.get('set-cookie')!.split(';')[0];
 
+    // The same code cannot be used twice.
+    const again = await (await app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'mfa@perm.test', password: pw }) })).json();
+    expect((await app.request('/api/auth/login/2fa', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket: again.ticket, code: totp(setup.secret) }) })).status).toBe(401);
     const s2 = await (await app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'mfa@perm.test', password: pw }) })).json();
     const rec = en.recoveryCodes[0];
     expect((await app.request('/api/auth/login/2fa', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket: s2.ticket, code: rec }) })).status).toBe(200);

@@ -49,7 +49,7 @@ export default function AdminIntegratePage() {
   const { t, locale } = useI18n();
   const g = t.console.integrate;
   const k = g.check;
-  const { tenants, tenantId, mode } = useConsole();
+  const { tenants, tenantId, mode, allowed } = useConsole();
   const tp = useTenantPath();
   const tenant = tenants.find((x) => x.id === tenantId);
   const { data, reload } = usePoll<Payload>(tenantId ? tp('/integration') : null, 10_000);
@@ -119,9 +119,11 @@ export default function AdminIntegratePage() {
       <Panel
         title={k.title}
         aside={
-          <Btn variant="primary" busy={busy} onClick={() => void run()}>
-            {busy ? k.running : k.run}
-          </Btn>
+          allowed('developers.use') ? (
+            <Btn variant="primary" busy={busy} onClick={() => void run()}>
+              {busy ? k.running : k.run}
+            </Btn>
+          ) : undefined
         }
       >
         <ErrorNote error={error} />

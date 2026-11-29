@@ -51,10 +51,18 @@ export function totp(secret: string, at = Date.now(), step = 30) {
   return code.padStart(6, '0');
 }
 
+/** The time step a code belongs to (current or one either side, for clock drift), or null. */
+export function totpStep(secret: string, code: string, at = Date.now()): number | null {
+  if (!/^\d{6}$/.test(code)) return null;
+  for (const d of [-1, 0, 1]) {
+    if (crypto.timingSafeEqual(Buffer.from(totp(secret, at + d * 30_000)), Buffer.from(code))) return Math.floor((at + d * 30_000) / 30_000);
+  }
+  return null;
+}
+
 /** Accepts the current code and one step either side (clock drift). */
 export function verifyTotp(secret: string, code: string, at = Date.now()) {
-  if (!/^\d{6}$/.test(code)) return false;
-  return [-1, 0, 1].some((d) => crypto.timingSafeEqual(Buffer.from(totp(secret, at + d * 30_000)), Buffer.from(code)));
+  return totpStep(secret, code, at) !== null;
 }
 
 export const otpauthUri = (secret: string, account: string, issuer = 'NoosGuard') =>

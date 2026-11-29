@@ -8,7 +8,7 @@ import { type ConsoleUser, isPlatform, type MemberRole, tenantContext } from '..
 import { publish } from '../lib/bus';
 import crypto from 'node:crypto';
 import { decryptSecret, encryptSecret, hashPassword, hmacHex, randomToken, sha256Hex, uuid, verifyPassword } from '../lib/crypto';
-import { newTotpSecret, otpauthUri, verifyTotp } from '../lib/totp';
+import { newTotpSecret, otpauthUri, totpStep, verifyTotp } from '../lib/totp';
 import { validateWebhookUrl } from '../lib/egress';
 import { clientIp, limiter } from '../lib/clientIp';
 import { ApiError, badRequest, conflict, forbidden, notFound, parse, readJson, unauthorized } from '../lib/http';
@@ -192,14 +192,20 @@ export function consoleRoutes(db: Db) {
     const userId = readMfaTicket(body.ticket);
     if (!userId) throw unauthorized('This sign-in expired. Enter your password again.');
     if (mfaAttempts.blocked(userId)) throw new ApiError(429, 'rate_limited', 'Too many wrong codes. Wait a few minutes.');
-    const [u] = await db.query<ConsoleUser & { totp_secret_enc: string | null; recovery_codes: string[]; disabled: boolean }>(
-      `SELECT id, email, name, role, totp_secret_enc, recovery_codes, disabled FROM users WHERE id=$1 AND totp_enabled_at IS NOT NULL`,
+    const [u] = await db.query<ConsoleUser & { totp_secret_enc: string | null; recovery_codes: string[]; disabled: boolean; totp_last_step: string | null }>(
+      `SELECT id, email, name, role, totp_secret_enc, recovery_codes, disabled, totp_last_step FROM users WHERE id=$1 AND totp_enabled_at IS NOT NULL`,
       [userId],
     );
     if (!u || u.disabled || !u.totp_secret_enc) throw unauthorized('Sign in again.');
     const code = body.code.replace(/\s/g, '');
     let how = 'totp';
-    let ok = verifyTotp(decryptSecret(u.totp_secret_enc), code);
+    // Each code works once: a step at or before the last accepted one is a replay.
+    const step = totpStep(decryptSecret(u.totp_secret_enc), code);
+    let ok = step !== null && (u.totp_last_step == null || step > Number(u.totp_last_step));
+    if (ok) {
+      const claimed = await db.query(`UPDATE users SET totp_last_step=$2 WHERE id=$1 AND (totp_last_step IS NULL OR totp_last_step < $2) RETURNING id`, [u.id, step]);
+      ok = claimed.length > 0;
+    }
     if (!ok) {
       const h = sha256Hex(code.toUpperCase());
       if (u.recovery_codes.includes(h)) {
@@ -749,7 +755,7 @@ export function consoleRoutes(db: Db) {
 
   app.post('/integration/check', async (c) => {
     const t = await ctx(c);
-    t.require('read');
+    t.require('developers.use'); // it sends signed test webhooks to the shop
     const key = `${t.tenant.id}:${t.livemode}`;
     const lastRun = checkRuns.get(key) ?? 0;
     if (Date.now() - lastRun < 15_000) throw new ApiError(429, 'rate_limited', 'Wait a few seconds before checking again.');
