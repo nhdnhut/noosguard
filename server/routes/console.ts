@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { qrDataUrl } from '../lib/qr';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import type { Db } from '../db';
@@ -512,7 +513,8 @@ export function consoleRoutes(db: Db) {
     const secret = newTotpSecret();
     await db.query(`UPDATE users SET totp_secret_enc=$2 WHERE id=$1`, [u.id, encryptSecret(secret)]);
     const uri = otpauthUri(secret, u.email);
-    return c.json({ secret, uri, qr: `/sdk/qr.svg?u=${encodeURIComponent(uri)}` });
+    // The QR is drawn here and sent inline: the secret never goes into a URL (logs, caches).
+    return c.json({ secret, uri, qr: qrDataUrl(uri) });
   });
 
   /** Step 2: the first code turns it on and returns ten one-time recovery codes (shown once). */

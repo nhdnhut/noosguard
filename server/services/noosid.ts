@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { qrDataUrl } from '../lib/qr';
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -383,7 +384,8 @@ export async function createLinkCode(q: Queryable, tenant: Tenant, customerRef: 
     [code, tenant.id, tenant.livemode, customerRef, expiresAt],
   );
   const url = `${env.publicUrl}/id/link/${code}`;
-  return { code, url, qrUrl: `${env.publicUrl}/sdk/qr.svg?u=${encodeURIComponent(url)}`, expiresAt: expiresAt.toISOString() };
+  // qrUrl is a data: URL so any shop page shows it, whatever its image policy.
+  return { code, url, qrUrl: qrDataUrl(url), expiresAt: expiresAt.toISOString() };
 }
 
 export async function previewLink(q: Queryable, code: string) {
@@ -490,7 +492,7 @@ export async function attachApproval(q: Queryable, tenant: Tenant, sessionId: st
     linked: true as const,
     approvalId: id,
     approveUrl,
-    qrUrl: `${env.publicUrl}/sdk/qr.svg?u=${encodeURIComponent(approveUrl)}`,
+    qrUrl: qrDataUrl(approveUrl),
     expiresAt: expiresAt.toISOString(),
   };
 }

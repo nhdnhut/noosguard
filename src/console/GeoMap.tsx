@@ -111,7 +111,7 @@ function layersData(d: GeoData) {
       type: 'Feature',
       id: i,
       geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
-      properties: { i, r: 4 + 14 * Math.sqrt(p.sessions / maxP), color: tone(p), deny: p.deny },
+      properties: { i, r: 2.4 + 6.5 * Math.sqrt(p.sessions / maxP), color: tone(p), deny: p.deny },
     })),
   };
   const place = new Map(d.points.map((p) => [`${p.country}|${p.city ?? ''}`, [p.lon, p.lat] as [number, number]]));
@@ -121,14 +121,14 @@ function layersData(d: GeoData) {
     const fp = firstIn(a.from);
     const s = fp ? ([fp.lon, fp.lat] as [number, number]) : CENTROID.get(a.from);
     const e = CENTROID.get(a.to);
-    if (s && e) arcs.push({ type: 'Feature', geometry: arc(s, e), properties: { i, color: a.deny ? C.deny : C.review, w: 1 + 2.5 * Math.min(1, a.sessions / 20) } });
+    if (s && e) arcs.push({ type: 'Feature', geometry: arc(s, e), properties: { i, color: a.deny ? C.deny : C.review, w: 0.7 + 1.1 * Math.min(1, a.sessions / 20) } });
   });
   const maxL = Math.max(1, ...d.links.map((l) => l.shared));
   const links: Feature<LineString>[] = [];
   d.links.forEach((l, i) => {
     const s = place.get(`${l.from_country}|${l.from_city}`) ?? CENTROID.get(l.from_country);
     const e = place.get(`${l.to_country}|${l.to_city}`) ?? CENTROID.get(l.to_country);
-    if (s && e) links.push({ type: 'Feature', geometry: arc(s, e), properties: { i, color: l.deny ? C.deny : l.hold ? C.review : C.link, w: 1 + 3 * Math.sqrt(l.shared / maxL) } });
+    if (s && e) links.push({ type: 'Feature', geometry: arc(s, e), properties: { i, color: l.deny ? C.deny : l.hold ? C.review : C.link, w: 0.6 + 1.4 * Math.sqrt(l.shared / maxL) } });
   });
   return { countries, points, arcs: { type: 'FeatureCollection' as const, features: arcs }, links: { type: 'FeatureCollection' as const, features: links } };
 }
@@ -173,6 +173,7 @@ export function GeoMap({
       m = new maplibregl.Map({
         container: box.current,
         attributionControl: false,
+        canvasContextAttributes: { antialias: true },
         renderWorldCopies: false,
         center: [106, 16],
         zoom: 1.6,
@@ -201,12 +202,12 @@ export function GeoMap({
       m.addSource('points', { type: 'geojson', data: d.points });
       m.addLayer({ id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': C.land } });
       m.addLayer({ id: 'land-heat', type: 'fill', source: 'countries', filter: ['>', ['get', 'k'], 0], paint: { 'fill-color': C.accent, 'fill-opacity': ['get', 'k'] } });
-      m.addLayer({ id: 'land-edge', type: 'line', source: 'countries', paint: { 'line-color': C.landEdge, 'line-width': 0.6 } });
-      m.addLayer({ id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'w'], 'line-opacity': 0.75 } });
-      m.addLayer({ id: 'arcs', type: 'line', source: 'arcs', paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'w'], 'line-opacity': 0.85, 'line-dasharray': [2, 2] } });
-      m.addLayer({ id: 'glow', type: 'circle', source: 'points', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['*', ['get', 'r'], 2.2], 'circle-opacity': 0.18, 'circle-blur': 0.8 } });
-      m.addLayer({ id: 'pulse', type: 'circle', source: 'points', filter: ['>', ['get', 'deny'], 0], paint: { 'circle-color': 'transparent', 'circle-stroke-color': C.deny, 'circle-stroke-width': 1.5, 'circle-radius': ['get', 'r'], 'circle-stroke-opacity': 0.8 } });
-      m.addLayer({ id: 'dots', type: 'circle', source: 'points', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['get', 'r'], 'circle-opacity': 0.92, 'circle-stroke-color': '#0b1220', 'circle-stroke-width': 1.5 } });
+      m.addLayer({ id: 'land-edge', type: 'line', source: 'countries', paint: { 'line-color': C.landEdge, 'line-width': 0.45 } });
+      m.addLayer({ id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'w'], 'line-opacity': 0.6, 'line-blur': 0.4 } });
+      m.addLayer({ id: 'arcs', type: 'line', source: 'arcs', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'w'], 'line-opacity': 0.7, 'line-blur': 0.3, 'line-dasharray': [2, 3] } });
+      m.addLayer({ id: 'glow', type: 'circle', source: 'points', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['*', ['interpolate', ['linear'], ['zoom'], 1, ['*', ['get', 'r'], 0.8], 4, ['*', ['get', 'r'], 1.25], 7, ['*', ['get', 'r'], 1.8]], 2.4], 'circle-opacity': 0.14, 'circle-blur': 1 } });
+      m.addLayer({ id: 'pulse', type: 'circle', source: 'points', filter: ['>', ['get', 'deny'], 0], paint: { 'circle-color': 'transparent', 'circle-stroke-color': C.deny, 'circle-stroke-width': 1, 'circle-radius': ['get', 'r'], 'circle-stroke-opacity': 0.7 } });
+      m.addLayer({ id: 'dots', type: 'circle', source: 'points', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['*', ['get', 'r'], 0.8], 4, ['*', ['get', 'r'], 1.25], 7, ['*', ['get', 'r'], 1.8]], 'circle-opacity': 0.95, 'circle-stroke-color': 'rgba(255,255,255,0.55)', 'circle-stroke-width': 0.8, 'circle-blur': 0.05 } });
       const hover = (kind: 'point' | 'arc' | 'link', layer: string) => {
         m.on('mousemove', layer, (e) => {
           m.getCanvas().style.cursor = kind === 'point' ? 'pointer' : 'default';
@@ -238,13 +239,18 @@ export function GeoMap({
     const tick = () => {
       frame++;
       if (m.getLayer('pulse')) {
-        const t = (frame % 90) / 90;
-        m.setPaintProperty('pulse', 'circle-stroke-opacity', 0.9 * (1 - t));
-        m.setPaintProperty('pulse', 'circle-radius', ['+', ['get', 'r'], 2 + 16 * t]);
+        const t = (frame % 120) / 120;
+        const ease = 1 - (1 - t) ** 3;
+        m.setPaintProperty('pulse', 'circle-stroke-opacity', 0.75 * (1 - t));
+        m.setPaintProperty('pulse', 'circle-radius', ['+', ['get', 'r'], 1 + 9 * ease]);
       }
-      if (m.getLayer('arcs') && frame % 6 === 0) {
-        const step = (frame / 6) % 4;
-        m.setPaintProperty('arcs', 'line-dasharray', [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5]][step] as never);
+      if (m.getLayer('arcs') && frame % 3 === 0) {
+        // Dashes drift along the arc (16 phases of a 2-on/3-off pattern).
+        const ph = ((frame / 3) % 16) / 16 * 5;
+        const on = 2;
+        // One dash of length `on` starting at `ph` in a period of 5, wrapping round.
+        const dash = ph + on <= 5 ? [0, ph, on, 5 - ph - on] : [ph + on - 5, 5 - on, 5 - ph, 0];
+        m.setPaintProperty('arcs', 'line-dasharray', dash.map((v) => Math.max(0, v)) as never);
       }
       if (!touched && m.getProjection()?.type === 'globe' && !m.isMoving()) {
         const c = m.getCenter();

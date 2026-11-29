@@ -11,7 +11,7 @@ import { errorResponse } from './lib/http';
 import { consoleRoutes } from './routes/console';
 import { v1Routes } from './routes/v1';
 import { noosidRoutes } from './routes/noosid';
-import QRCode from 'qrcode';
+import { qrSvg } from './lib/qr';
 import { setLabTransport } from './services/lab/runner';
 import { setApprovalNotifier } from './services/noosid';
 import { statusReport } from './services/monitor';
@@ -105,7 +105,7 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   app.get('/sdk/qr.svg', async (c) => {
     const u = c.req.query('u') ?? '';
     if (!u.startsWith(`${env.publicUrl}/id/`) || u.length > 300) return c.text('Unsupported QR payload.', 400);
-    const svg = await QRCode.toString(u, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0b1b33', light: '#ffffff' } });
+    const svg = qrSvg(u);
     c.header('content-type', 'image/svg+xml');
     c.header('cache-control', 'public, max-age=600');
     c.header('cross-origin-resource-policy', 'cross-origin');

@@ -13,6 +13,9 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
+		# Stop Cloudflare rewriting pages (its email obfuscation injects a script
+		# our CSP blocks, leaving "[email protected]" where an address should be).
+		+Cache-Control "no-transform"
 	}
 	encode zstd gzip
 }
