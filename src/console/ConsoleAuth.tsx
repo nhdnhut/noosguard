@@ -28,7 +28,9 @@ interface ConsoleAuthValue {
   user: ConsoleUser | null;
   memberships: Membership[];
   ready: boolean;
-  login: (email: string, password: string) => Promise<MePayload>;
+  /** Resolves the session, or { mfaRequired, ticket } when the account uses two-step sign-in. */
+  login: (email: string, password: string) => Promise<MePayload | { mfaRequired: true; ticket: string }>;
+  loginMfa: (ticket: string, code: string) => Promise<MePayload>;
   signup: (input: SignupInput) => Promise<string>;
   logout: () => Promise<void>;
   tenants: TenantRow[];
@@ -92,7 +94,7 @@ export function ConsoleAuthProvider({ children }: { children: ReactNode }) {
   const tenant = tenants.find((t) => t.id === tenantId) ?? null;
 
   const value = useMemo<ConsoleAuthValue>(() => {
-    const actions = allowedActions(me?.user.role, tenant?.member_role);
+    const actions = allowedActions(tenant?.permissions);
     return {
       user: me?.user ?? null,
       memberships: me?.memberships ?? [],
@@ -111,7 +113,14 @@ export function ConsoleAuthProvider({ children }: { children: ReactNode }) {
         writeStored(TENANT_KEY, id);
       },
       login: async (email, password) => {
-        const res = await api.post<MePayload>('/auth/login', { email, password });
+        const res = await api.post<MePayload | { mfaRequired: true; ticket: string }>('/auth/login', { email, password });
+        if ('mfaRequired' in res) return res;
+        setMe(res);
+        await refreshTenants();
+        return res;
+      },
+      loginMfa: async (ticket, code) => {
+        const res = await api.post<MePayload>('/auth/login/2fa', { ticket, code });
         setMe(res);
         await refreshTenants();
         return res;

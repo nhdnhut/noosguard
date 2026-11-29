@@ -16,7 +16,8 @@
     "test:server": "npm --prefix sdk/node run -s build && vitest run --root server",
     "demo:traffic": "tsx scripts/demo-traffic.ts",
     "demo": "bash scripts/demo.sh",
-    "test:sdk": "npm --prefix sdk/node run -s build && npm --prefix sdk/node test"
+    "test:sdk": "npm --prefix sdk/node run -s build && npm --prefix sdk/node test",
+    "migrations:lock": "node scripts/lock-migrations.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

@@ -35,7 +35,7 @@ export function settingsRoutes(db: Db) {
 
   app.put('/protection', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('protection.manage');
     const body = parse(
       z.object({
         preset: z.enum(['cautious', 'balanced', 'relaxed', 'custom']).optional(),
@@ -67,7 +67,7 @@ export function settingsRoutes(db: Db) {
 
   app.post('/lists', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('lists.manage');
     const base = parse(
       z.object({ list: z.enum(['allow', 'block']), kind: z.enum(['customer', 'email_domain', 'bin', 'card_country']), value: z.string(), note: z.string().trim().max(200).optional() }),
       await readJson(c),
@@ -88,7 +88,7 @@ export function settingsRoutes(db: Db) {
 
   app.delete('/lists/:entry', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('lists.manage');
     const rows = await db.query<{ kind: string; value: string; list: string }>(
       `DELETE FROM tenant_lists WHERE id=$1 AND tenant_id=$2 RETURNING kind, value, list`,
       [c.req.param('entry'), t.tenant.id],
@@ -111,7 +111,7 @@ export function settingsRoutes(db: Db) {
 
   app.post('/notifications', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('notifications.manage');
     const body = parse(
       z.discriminatedUnion('kind', [
         z.object({ kind: z.literal('telegram'), botToken: z.string().trim().regex(/^\d{5,15}:[A-Za-z0-9_-]{30,60}$/, 'That does not look like a Telegram bot token.'), chatId: z.string().trim().regex(/^-?\d{3,20}$|^@[A-Za-z0-9_]{5,64}$/, 'Enter a numeric chat id or @channel.'), events: z.array(z.enum(NOTIFY_EVENTS)).min(1) }),
@@ -133,7 +133,7 @@ export function settingsRoutes(db: Db) {
 
   app.post('/notifications/:ch/test', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('notifications.manage');
     const [ch] = await db.query<{ id: string; kind: 'telegram' | 'email'; target: string; secret_enc: string | null; events: string[] }>(
       `SELECT id, kind, target, secret_enc, events FROM notification_channels WHERE id=$1 AND tenant_id=$2`,
       [c.req.param('ch'), t.tenant.id],
@@ -145,7 +145,7 @@ export function settingsRoutes(db: Db) {
 
   app.delete('/notifications/:ch', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('notifications.manage');
     const rows = await db.query(`DELETE FROM notification_channels WHERE id=$1 AND tenant_id=$2 RETURNING id`, [c.req.param('ch'), t.tenant.id]);
     if (!rows.length) throw notFound('Channel not found.');
     await audit(db, t.actor, 'settings.notification_removed', { tenantId: t.tenant.id, target: c.req.param('ch') });
@@ -170,7 +170,7 @@ export function settingsRoutes(db: Db) {
 
   app.post('/connectors', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('connectors.manage');
     const body = parse(
       z.discriminatedUnion('provider', [
         z.object({ provider: z.literal('stripe'), signingSecret: z.string().trim().regex(/^whsec_[A-Za-z0-9]{20,}$/, 'Paste the Stripe webhook signing secret (whsec_…).').optional() }),
@@ -207,7 +207,7 @@ export function settingsRoutes(db: Db) {
 
   app.delete('/connectors/:provider', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('connectors.manage');
     await db.query(`DELETE FROM payment_connectors WHERE tenant_id=$1 AND livemode=$2 AND provider=$3`, [t.tenant.id, t.livemode, c.req.param('provider')]);
     await audit(db, t.actor, 'settings.connector_removed', { tenantId: t.tenant.id, target: c.req.param('provider') });
     return c.json({ ok: true });

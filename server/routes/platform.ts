@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '../db';
 import { type ConsoleUser, isPlatform } from '../lib/access';
+import { STAFF_PERMISSIONS, type StaffRole } from '../lib/permissions';
 import { hashPassword, randomToken, uuid } from '../lib/crypto';
 import { badRequest, conflict, forbidden, notFound, parse, readJson } from '../lib/http';
 import fs from 'node:fs';
@@ -239,7 +240,7 @@ export function platformRoutes(db: Db) {
       z.object({
         email: z.string().trim().email(),
         name: z.string().trim().min(2).max(120),
-        role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR']),
+        role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR', 'SUPPORT', 'COMPLIANCE']),
       }),
       await readJson(c),
     );
@@ -292,10 +293,30 @@ export function platformRoutes(db: Db) {
     const actor = admin(c.get('user'));
     const id = c.req.param('id');
     if (id === actor.id) throw badRequest('You cannot change your own role.');
-    const body = parse(z.object({ role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR', 'MERCHANT']) }), await readJson(c));
+    const body = parse(z.object({ role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR', 'SUPPORT', 'COMPLIANCE', 'MERCHANT']) }), await readJson(c));
     await db.query(`UPDATE users SET role=$2 WHERE id=$1`, [id, body.role]);
     await db.query(`DELETE FROM console_sessions WHERE user_id=$1`, [id]);
     await audit(db, actor, 'platform.user_role_changed', { target: id, detail: body });
+    return c.json({ ok: true });
+  });
+
+  /** Ends every console session of this person (stolen laptop, departing employee). */
+  app.post('/users/:id/logout', async (c) => {
+    const actor = admin(c.get('user'));
+    const n = await db.query(`DELETE FROM console_sessions WHERE user_id=$1 RETURNING token_hash`, [c.req.param('id')]);
+    await audit(db, actor, 'platform.user_logged_out', { target: c.req.param('id'), detail: { sessions: n.length } });
+    return c.json({ ok: true, sessions: n.length });
+  });
+
+  /** Lost phone: turn two-step sign-in off so the person can set it up again (they are logged out). */
+  app.post('/users/:id/reset-2fa', async (c) => {
+    const actor = admin(c.get('user'));
+    const id = c.req.param('id');
+    if (id === actor.id) throw badRequest('Ask another platform admin to reset your own two-step sign-in.');
+    const [u] = await db.query(`UPDATE users SET totp_enabled_at=NULL, totp_secret_enc=NULL, recovery_codes='{}' WHERE id=$1 RETURNING id`, [id]);
+    if (!u) throw notFound('User not found.');
+    await db.query(`DELETE FROM console_sessions WHERE user_id=$1`, [id]);
+    await audit(db, actor, 'platform.user_2fa_reset', { target: id });
     return c.json({ ok: true });
   });
 
@@ -560,6 +581,7 @@ export function platformRoutes(db: Db) {
   /* ------------------------------------------------------------ audit */
 
   app.get('/audit', async (c) => {
+    if (!STAFF_PERMISSIONS[c.get('user').role as StaffRole]?.includes('audit.read')) throw forbidden('Your role cannot read the audit log.');
     const p = page(c.req.query('page'));
     const q = like(c.req.query('q'));
     const args: unknown[] = q ? [q] : [];

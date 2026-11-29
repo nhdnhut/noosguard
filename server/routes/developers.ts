@@ -36,7 +36,7 @@ export function developerRoutes(db: Db) {
   /** Runs a real /v1 request in TEST mode with a short-lived key that never leaves the server. */
   app.post('/explorer', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('developers.use');
     if (t.livemode) throw new ApiError(400, 'test_mode_only', 'The API explorer works in test mode only. Switch the dashboard to Test.');
     const body = parse(
       z.object({
@@ -107,7 +107,7 @@ export function developerRoutes(db: Db) {
   /** Sends the same event again (same event id, so the shop can de-duplicate), freshly signed. */
   app.post('/webhooks/:id/replay', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('webhooks.manage');
     const [d] = await db.query<{ id: string; event: string; payload: Record<string, unknown> }>(
       `SELECT id, event, payload FROM webhook_deliveries WHERE id=$1 AND tenant_id=$2 AND livemode=$3`,
       [c.req.param('id'), t.tenant.id, t.livemode],
@@ -130,7 +130,7 @@ export function developerRoutes(db: Db) {
   /** A sample event of any type, marked test: true, to exercise the shop's handler. */
   app.post('/webhooks/test', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('webhooks.manage');
     const body = parse(z.object({ event: z.enum(WEBHOOK_EVENTS.map((e) => e.event) as [string, ...string[]]) }), await readJson(c));
     const sample = WEBHOOK_EVENTS.find((e) => e.event === body.event)!;
     const id = await enqueueWebhook(db, t.tenant, sample.event, { ...sample.data, test: true });

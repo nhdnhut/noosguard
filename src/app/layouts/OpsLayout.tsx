@@ -17,8 +17,7 @@ import {
   Sun,
   UserGear,
   X,
-  type Icon as PhosphorIcon,
-} from '@phosphor-icons/react';
+  type Icon as PhosphorIcon, LockKey } from '@phosphor-icons/react';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { RouteLoader } from '../../components/common/RouteLoader';
 import { ROUTES } from '../../config/brand';
@@ -83,6 +82,7 @@ export function OpsLayout({ children }: { children: ReactNode }) {
         { to: ROUTES.opsAudit, label: p.nav.audit, icon: Scroll },
         { to: ROUTES.opsMap, label: t.console.map.nav, icon: GlobeHemisphereEast },
         { to: ROUTES.opsStatus, label: p.nav.status, icon: Pulse },
+        { to: ROUTES.opsAccount, label: t.console.account.nav, icon: LockKey },
         { to: ROUTES.opsTests, label: p.nav.tests, icon: TestTube },
         { to: ROUTES.opsSystem, label: p.nav.system, icon: Heartbeat },
       ],

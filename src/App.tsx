@@ -30,6 +30,8 @@ const AdminIntegratePage = lazy(() => import('./app/routes/admin/AdminIntegrateP
 const AdminMapPage = lazy(() => import('./app/routes/admin/AdminMapPage'));
 const AdminCasesPage = lazy(() => import('./app/routes/admin/AdminCasesPage'));
 const AdminDevelopersPage = lazy(() => import('./app/routes/admin/AdminDevelopersPage'));
+const AdminAccountPage = lazy(() => import('./app/routes/admin/AdminAccountPage'));
+const AdminTransactionsPage = lazy(() => import('./app/routes/admin/AdminTransactionsPage'));
 const AdminCasePage = lazy(() => import('./app/routes/admin/AdminCasePage'));
 const AdminCaseEvidencePage = lazy(() => import('./app/routes/admin/AdminCaseEvidencePage'));
 const OpsMapPage = lazy(() => import('./app/routes/ops/OpsMapPage').then((m) => ({ default: m.OpsMapPage })));
@@ -255,6 +257,8 @@ export function AppRoutes() {
             <Route path="map" element={<AdminLayout><AdminMapPage /></AdminLayout>} />
             <Route path="cases" element={<AdminLayout><AdminCasesPage /></AdminLayout>} />
             <Route path="developers" element={<AdminLayout><AdminDevelopersPage /></AdminLayout>} />
+            <Route path="account" element={<AdminLayout><AdminAccountPage /></AdminLayout>} />
+            <Route path="transactions" element={<AdminLayout><AdminTransactionsPage /></AdminLayout>} />
             <Route path="cases/:id" element={<AdminLayout><AdminCasePage /></AdminLayout>} />
             <Route path="cases/:id/evidence" element={<AdminLayout><AdminCaseEvidencePage /></AdminLayout>} />
             <Route path="security" element={<AdminLayout><AdminSecurityPage /></AdminLayout>} />
@@ -282,6 +286,7 @@ export function AppRoutes() {
             <Route path="map" element={<OpsLayout><OpsMapPage /></OpsLayout>} />
             <Route path="tests/:id" element={<OpsLayout><OpsTestRunPage /></OpsLayout>} />
             <Route path="status" element={<OpsLayout><OpsStatusPage /></OpsLayout>} />
+            <Route path="account" element={<OpsLayout><AdminAccountPage /></OpsLayout>} />
           </Route>
           <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
           <Route path={ROUTES.adminForgot} element={<ForgotPasswordPage />} />

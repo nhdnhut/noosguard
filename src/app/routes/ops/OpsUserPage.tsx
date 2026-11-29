@@ -11,7 +11,7 @@ import { useI18n } from '../../../i18n/I18nProvider';
 import { ago } from './opsKit';
 import { ResetLink } from './OpsUsersPage';
 
-type Role = 'PLATFORM_ADMIN' | 'FRAUD_ANALYST' | 'AUDITOR' | 'MERCHANT' | 'MERCHANT_APPROVER';
+type Role = 'PLATFORM_ADMIN' | 'FRAUD_ANALYST' | 'AUDITOR' | 'SUPPORT' | 'COMPLIANCE' | 'MERCHANT' | 'MERCHANT_APPROVER';
 interface Detail {
   user: { id: string; email: string; name: string; role: Role; disabled: boolean; created_at: string; last_login_at: string | null };
   memberships: Array<{ tenant_id: string; name: string; slug: string; role: string }>;
@@ -59,6 +59,8 @@ export default function OpsUserPage() {
             ) : (
               <Btn variant="danger" busy={act.busy === 'disable'} onClick={() => void post('disable', `/ops/users/${id}/disable`)}>{u.disable}</Btn>
             )}
+            <Btn busy={act.busy === 'logout'} title={u.logoutHint} onClick={() => void post('logout', `/ops/users/${id}/logout`)}>{u.logout}</Btn>
+            <Btn busy={act.busy === 'reset2fa'} title={u.reset2faHint} onClick={() => void post('reset2fa', `/ops/users/${id}/reset-2fa`)}>{u.reset2fa}</Btn>
             <Btn
               busy={act.busy === 'reset'}
               onClick={() =>
@@ -75,7 +77,7 @@ export default function OpsUserPage() {
                 label={u.role}
                 value={usr.role}
                 onChange={(role) => void post('role', `/ops/users/${id}/role`, { role })}
-                options={(['MERCHANT', 'FRAUD_ANALYST', 'AUDITOR', 'PLATFORM_ADMIN'] as const).map((r) => ({ value: r, label: t.console.roles[r] }))}
+                options={(['MERCHANT', 'FRAUD_ANALYST', 'AUDITOR', 'SUPPORT', 'COMPLIANCE', 'PLATFORM_ADMIN'] as const).map((r) => ({ value: r, label: t.console.roles[r] }))}
               />
             </div>
           </div>

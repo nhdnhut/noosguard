@@ -5,6 +5,8 @@ import {
   ChartLineUp,
   Code,
   Cpu,
+  ListMagnifyingGlass,
+  LockKey,
   Terminal,
   Folders,
   CreditCard,
@@ -63,6 +65,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
         ...(onboardingOpen ? [{ to: ROUTES.adminOnboarding, label: n.setup, icon: RocketLaunch }] : []),
         { to: ROUTES.admin, label: n.overview, icon: SquaresFour, end: true },
         { to: ROUTES.adminAnalytics, label: n.analytics, icon: ChartLineUp },
+        { to: ROUTES.adminTransactions, label: t.console.transactions.nav, icon: ListMagnifyingGlass },
         { to: ROUTES.adminEvents, label: n.events, icon: Pulse },
         { to: ROUTES.adminMap, label: t.console.map.nav, icon: GlobeHemisphereEast },
       ],
@@ -98,6 +101,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
       items: [
         ...(allowed('read') ? [{ to: ROUTES.adminMembers, label: n.members, icon: UsersThree }] : []),
         { to: ROUTES.adminSettings, label: n.settings, icon: SlidersHorizontal },
+        { to: ROUTES.adminAccount, label: t.console.account.nav, icon: LockKey },
       ],
     },
   ];
