@@ -3,9 +3,15 @@ import { streamSSE } from 'hono/streaming';
 import type { Db } from '../db';
 import { type ConsoleUser, tenantContext } from '../lib/access';
 import { recentEvents, subscribe } from '../lib/bus';
-import { notFound } from '../lib/http';
+import { badRequest, notFound, parse, readJson } from '../lib/http';
+import { z } from 'zod';
+import { uuid } from '../lib/crypto';
+import { audit } from '../services/audit';
+import { openManualCase } from '../services/cases';
 import { publicSession } from '../services/trust';
 import { mapData, mapSessions } from '../services/map';
+import { buildGraph } from '../services/graph';
+import { mapAnalysis, pipeline, riskOverview } from '../services/noosai';
 
 /* Read-side of the dashboard: overview, analytics, the unified security-event
    feed, live stream, connection health and entity registries. Every query is
@@ -47,6 +53,78 @@ export function insightsRoutes(db: Db) {
       [t.tenant.id, t.livemode],
     );
     return c.json({ alerts: rows });
+  });
+
+  const days = (v: string | undefined, def = 7) => Math.min(90, Math.max(1, Number(v) || def));
+
+  /** The transaction network: clusters of customers linked by devices and cards, with NoosAI's reading. */
+  app.get('/network', async (c) => {
+    const t = await ctx(c);
+    const g = await buildGraph(db, t.tenant, days(c.req.query('days'), 30), { includeLab: c.req.query('lab') !== '0' });
+    const minSize = Math.max(1, Number(c.req.query('min')) || 2);
+    const onlyRings = c.req.query('rings') === '1';
+    const clusters = g.clusters.filter((k) => k.nodes >= minSize && (!onlyRings || k.ring)).slice(0, 200);
+    const keep = new Set(clusters.map((k) => k.id));
+    const nodes = g.nodes.filter((n) => keep.has(n.cluster)).slice(0, 1500);
+    const ids = new Set(nodes.map((n) => n.id));
+    return c.json({
+      sessions: g.sessions,
+      totals: { clusters: g.clusters.length, rings: g.clusters.filter((k) => k.ring).length, highRisk: g.clusters.filter((k) => k.analysis.level === 'high').length },
+      clusters,
+      nodes,
+      edges: g.edges.filter((e) => ids.has(e.source) && ids.has(e.target)),
+    });
+  });
+
+  /** Act on a cluster: block its customers (lists.manage) or open a case on its latest payment (cases). */
+  app.post('/network/actions', async (c) => {
+    const t = await ctx(c);
+    const b = parse(
+      z.object({ action: z.enum(['block_customers', 'open_case']), customers: z.array(z.string().min(1).max(120)).min(1).max(50), note: z.string().trim().max(500) }),
+      await readJson(c),
+    );
+    // Only references that really are this business's customers (pseudonyms and made-up values are refused).
+    const known = (
+      await db.query<{ customer_ref: string }>(
+        `SELECT DISTINCT customer_ref FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND customer_ref = ANY($3)`,
+        [t.tenant.id, t.livemode, b.customers],
+      )
+    ).map((r) => r.customer_ref);
+    if (!known.length) throw badRequest('None of these customers belong to this business.');
+    if (b.action === 'block_customers') {
+      t.require('lists.manage');
+      let added = 0;
+      for (const ref of known) {
+        const r = await db.query(
+          `INSERT INTO tenant_lists (id, tenant_id, livemode, list, kind, value, note, created_by) VALUES ($1,$2,$3,'block','customer',$4,$5,$6)
+           ON CONFLICT (tenant_id, livemode, kind, value) DO NOTHING RETURNING id`,
+          [uuid(), t.tenant.id, t.livemode, ref, b.note.slice(0, 200), t.actor.label],
+        );
+        added += r.length;
+      }
+      await audit(db, t.actor, 'network.customers_blocked', { tenantId: t.tenant.id, detail: { customers: known.length, added, note: b.note } });
+      return c.json({ blocked: added, alreadyListed: known.length - added });
+    }
+    t.require('cases');
+    const [latest] = await db.query<{ id: string }>(
+      `SELECT id FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND customer_ref = ANY($3) ORDER BY created_at DESC LIMIT 1`,
+      [t.tenant.id, t.livemode, known],
+    );
+    const out = await openManualCase(db, t, latest.id, `Network cluster (${known.length} customers): ${b.note}`);
+    return c.json(out, 201);
+  });
+
+  app.get('/noosai/map', async (c) => {
+    const t = await ctx(c);
+    return c.json(await mapAnalysis(db, t.tenant, days(c.req.query('days'))));
+  });
+  app.get('/noosai/risk', async (c) => {
+    const t = await ctx(c);
+    return c.json(await riskOverview(db, t.tenant, days(c.req.query('days'))));
+  });
+  app.get('/noosai/pipeline', async (c) => {
+    const t = await ctx(c);
+    return c.json(await pipeline(db, t.tenant, days(c.req.query('days'))));
   });
 
   app.get('/map', async (c) => {

@@ -74,6 +74,8 @@ export function AdminTopbar({
     [ROUTES.adminCases]: t.console.cases.nav,
     [ROUTES.adminDevelopers]: t.console.developers.nav,
     [ROUTES.adminAccount]: t.console.account.nav,
+    [ROUTES.adminNetwork]: t.console.network.nav,
+    [ROUTES.adminNoosAi]: t.console.noosai.nav,
   };
 
 

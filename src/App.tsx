@@ -32,6 +32,8 @@ const AdminCasesPage = lazy(() => import('./app/routes/admin/AdminCasesPage'));
 const AdminDevelopersPage = lazy(() => import('./app/routes/admin/AdminDevelopersPage'));
 const AdminAccountPage = lazy(() => import('./app/routes/admin/AdminAccountPage'));
 const AdminTransactionsPage = lazy(() => import('./app/routes/admin/AdminTransactionsPage'));
+const AdminNetworkPage = lazy(() => import('./app/routes/admin/AdminNetworkPage'));
+const AdminNoosAiPage = lazy(() => import('./app/routes/admin/AdminNoosAiPage'));
 const AdminCasePage = lazy(() => import('./app/routes/admin/AdminCasePage'));
 const AdminCaseEvidencePage = lazy(() => import('./app/routes/admin/AdminCaseEvidencePage'));
 const OpsMapPage = lazy(() => import('./app/routes/ops/OpsMapPage').then((m) => ({ default: m.OpsMapPage })));
@@ -259,6 +261,8 @@ export function AppRoutes() {
             <Route path="developers" element={<AdminLayout><AdminDevelopersPage /></AdminLayout>} />
             <Route path="account" element={<AdminLayout><AdminAccountPage /></AdminLayout>} />
             <Route path="transactions" element={<AdminLayout><AdminTransactionsPage /></AdminLayout>} />
+            <Route path="network" element={<AdminLayout><AdminNetworkPage /></AdminLayout>} />
+            <Route path="noosai" element={<AdminLayout><AdminNoosAiPage /></AdminLayout>} />
             <Route path="cases/:id" element={<AdminLayout><AdminCasePage /></AdminLayout>} />
             <Route path="cases/:id/evidence" element={<AdminLayout><AdminCaseEvidencePage /></AdminLayout>} />
             <Route path="security" element={<AdminLayout><AdminSecurityPage /></AdminLayout>} />

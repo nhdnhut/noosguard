@@ -42,6 +42,8 @@ export const ROUTES = {
   adminDevelopers: '/admin/developers',
   adminAccount: '/admin/account',
   adminTransactions: '/admin/transactions',
+  adminNetwork: '/admin/network',
+  adminNoosAi: '/admin/noosai',
   opsAccount: '/ops/account',
   adminOnboarding: '/admin/onboarding',
   adminAnalytics: '/admin/analytics',
