@@ -935,6 +935,7 @@ export const consoleVi: ConsoleMessages = {
     liveOnly: 'Lab chỉ chạy ở chế độ Test, dữ liệu live không bao giờ bị ảnh hưởng.',
     switchToTest: 'Chuyển sang chế độ Test',
     noPermission: 'Vai trò của bạn xem được kết quả Lab nhưng không thể chạy.',
+    staleDataset: 'Bộ dữ liệu Lab này được tạo khi NoosID chạy ở {origin}, nên passkey giả lập của nó không còn dùng được. Hãy tạo lại bộ dữ liệu trước khi chạy kịch bản.',
     dataset: {
       title: 'Thế giới giả lập',
       empty: 'Chưa có dữ liệu Lab. Hãy sinh khách hàng, điện thoại ảo và thẻ để bắt đầu.',

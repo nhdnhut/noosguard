@@ -7,7 +7,7 @@ import { uuid } from '../lib/crypto';
 import { badRequest, conflict, notFound, parse, readJson } from '../lib/http';
 import { audit } from '../services/audit';
 import { generateDataset } from '../services/lab/dataset';
-import { SCENARIOS, startRun, stopRun, TRY_KINDS, type Scenario } from '../services/lab/runner';
+import { SCENARIOS, startRun, stopRun, TRY_KINDS, type Scenario, staleDatasetOrigin } from '../services/lab/runner';
 
 /* Sandbox Lab API (console). Test mode only. Generating data and running
    attacks needs the `lab` permission; blocking cards/devices needs `manage`. */
@@ -49,7 +49,8 @@ export function labRoutes(db: Db) {
        WHERE tenant_id=$1 ORDER BY started_at DESC LIMIT 20`,
       [t.tenant.id],
     );
-    return c.json({ dataset: dataset ?? null, composition, runs, can: { lab: t.can('lab'), manage: t.can('manage') } });
+    const staleOrigin = dataset ? await staleDatasetOrigin(db, t.tenant.id) : null;
+    return c.json({ dataset: dataset ?? null, staleOrigin, composition, runs, can: { lab: t.can('lab'), manage: t.can('manage') } });
   });
 
   app.post('/lab/dataset', async (c) => {

@@ -933,6 +933,7 @@ export const consoleEn = {
     liveOnly: 'The Lab only runs in Test mode, so live data is never touched.',
     switchToTest: 'Switch to Test mode',
     noPermission: 'Your role can view Lab results but not start runs.',
+    staleDataset: 'This Lab dataset was built when NoosID ran on {origin}, so its simulated passkeys no longer work. Generate the dataset again before running scenarios.',
     dataset: {
       title: 'Synthetic world',
       empty: 'No Lab data yet. Generate shoppers, virtual phones and cards to start.',

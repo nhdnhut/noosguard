@@ -250,6 +250,16 @@ describe('NoosAI training loop', () => {
   });
 });
 
+describe('Lab dataset rebuild', () => {
+  it('a second dataset replaces the first, NoosID link codes and all', async () => {
+    expect((await owner('/lab/dataset', { cards: 300, users: 30, noosidShare: 0.3, seed: 8 })).status).toBe(202);
+    const lab = await until(() => owner('/lab'), (r) => ['READY', 'FAILED'].includes(r.data.dataset?.status));
+    expect(lab.data.dataset.error).toBeNull();
+    expect(lab.data.dataset.status).toBe('READY');
+    expect(lab.data.staleOrigin).toBeNull();
+  });
+});
+
 describe('merchant risk overview (/v1/risk/overview)', () => {
   it('gives a merchant admin its queue, protections, model and Lab runs', async () => {
     const res = await app.request('/v1/risk/overview', { headers: { authorization: 'Bearer ngk_sbx_amazoo_local_development_only_key' } });

@@ -1,3 +1,4 @@
+import { webauthn } from '../../env';
 import crypto from 'node:crypto';
 import type { Db } from '../../db';
 import { publish } from '../../lib/bus';
@@ -279,6 +280,11 @@ async function checkout(run: Run, buyer: Buyer, card: LabCard, amount: number, k
     verdict = String(res.data.verdict);
     const got = await run.v1(`/sessions/${session.id}`);
     reasons = (got.data.reasons as string[]) ?? [];
+    if (res.status >= 400 || opt.status >= 400) {
+      // Keep the failure visible in the Lab instead of a silent "denied".
+      const err = (res.status >= 400 ? res : opt).data as { error?: { code?: string; message?: string } };
+      reasons = [`noosid_error:${err?.error?.code ?? (res.status >= 400 ? res.status : opt.status)} ${err?.error?.message ?? ''}`.trim()];
+    }
     layer = action === 'deny' ? 'customer' : 'noosid';
   } else {
     // Browser device-key path: enrol if this account has no key, then sign.
@@ -571,9 +577,23 @@ async function tryOne(run: Run, p: { kind: string; delayMs: number }) {
 
 /* ------------------------------------------------------------------ API */
 
+/** The origin the Lab's simulated passkeys were made for, when it is no longer a NoosID origin. */
+export async function staleDatasetOrigin(db: Db, tenantId: string): Promise<string | null> {
+  const [u] = await db.query<{ authenticator_enc: string }>(
+    `SELECT authenticator_enc FROM lab_users WHERE tenant_id=$1 AND authenticator_enc IS NOT NULL LIMIT 1`,
+    [tenantId],
+  );
+  if (!u) return null;
+  const origin = (JSON.parse(decryptSecret(u.authenticator_enc)) as SoftAuthenticatorState).origin;
+  return webauthn.origins.includes(origin) ? null : origin;
+}
+
 export async function startRun(db: Db, tenant: TenantRow, actor: Actor, scenario: Scenario, rawParams: Record<string, unknown>) {
   const [ds] = await db.query<{ status: string }>(`SELECT status FROM lab_datasets WHERE tenant_id=$1`, [tenant.id]);
   if (ds?.status !== 'READY') throw conflict('Generate the Lab dataset first.');
+  // Simulated passkeys are bound to the address NoosID ran on when the dataset was built.
+  const stale = await staleDatasetOrigin(db, tenant.id);
+  if (stale) throw conflict(`The Lab dataset was built for ${stale}; NoosID now runs on ${webauthn.origins[0]}. Generate the dataset again.`);
   const [busy] = await db.query(`SELECT 1 FROM lab_runs WHERE tenant_id=$1 AND status='RUNNING'`, [tenant.id]);
   if (busy) throw conflict('Another Lab run is in progress. Stop it or wait for it to finish.');
   // Platform-wide cap so many businesses cannot saturate the server together (E-07).
