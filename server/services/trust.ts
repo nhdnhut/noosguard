@@ -208,6 +208,16 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
       JSON.stringify(pulse?.reasons ?? []),
     ],
   );
+  // Returning card on a returning device: this customer already paid successfully with this
+  // card from this device (before now). Used to satisfy a BIN-velocity step-up.
+  if (input.card && input.deviceRef) {
+    const [prev] = await q.query(
+      `SELECT 1 FROM payment_events WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 AND device_ref=$4
+         AND card_fingerprint=$5 AND outcome='approved' LIMIT 1`,
+      [tenant.id, tenant.livemode, input.customerRef, input.deviceRef, input.card.fingerprint],
+    );
+    if (prev) await q.query(`UPDATE tx_sessions SET returning_card=TRUE WHERE id=$1`, [id]);
+  }
   if (emailDomain || card?.country || geo) {
     await q.query(
       `UPDATE tx_sessions SET customer_email_domain=$2, card_country=$3, geo_country=$4, geo_city=$5, geo_lat=$6, geo_lon=$7 WHERE id=$1`,
@@ -332,7 +342,10 @@ async function verdictFor(
   if (lists.allow) notes.push(`list:allowed ${lists.allow.kind} ${lists.allow.value}`);
   else holds.push(...protectionHolds(await getProtection(q, tenant), { amountCents: Number(s.amount_cents), deviceEnrolledAt: authenticatorSince }));
   if (s.pulse_verdict === 'CHALLENGE') {
-    const waived = await waiveChallenge(q, tenant, s.id, s.order_ref, (s as SessionRow & { pulse_reasons?: string[] }).pulse_reasons ?? []);
+    const waived = await waiveChallenge(q, tenant, s.id, s.order_ref, (s as SessionRow & { pulse_reasons?: string[] }).pulse_reasons ?? [], {
+      passkey: okReason.includes('passkey'),
+      returningCard: Boolean((s as SessionRow & { returning_card?: boolean }).returning_card),
+    });
     if (waived) notes.push(waived);
     else holds.push('pulse:CHALLENGE (velocity) — human review required');
   }

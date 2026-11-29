@@ -1182,6 +1182,7 @@ export const consoleEn = {
       cardFirstSeen: 'Card never seen before',
       cardDeclineRate: 'Card decline rate',
       customerAllowed: 'Customer’s past approvals',
+      customerFailed1h: 'Customer failed attempts (1 h)',
       customerSessions1h: 'Customer sessions (1 h)',
       noosidLinked: 'NoosID linked',
       pulseChallenge: 'NoosPulse challenge',

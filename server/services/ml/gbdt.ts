@@ -38,6 +38,8 @@ export interface GbdtOptions {
   /** Minimum loss reduction to split (complexity cost per split). */
   gamma?: number;
   validationShare?: number;
+  /** Per-feature direction: +1 risk may only rise with the feature, -1 only fall, 0 free. */
+  monotone?: number[];
 }
 
 const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
@@ -49,14 +51,25 @@ function candidates(values: number[]) {
   return Array.from({ length: 16 }, (_, k) => u[Math.floor(((k + 1) * u.length) / 17)]);
 }
 
-function build(rows: number[], X: number[][], g: number[], h: number[], depth: number, o: Required<GbdtOptions>, cuts: number[][]): GbdtNode {
+function build(
+  rows: number[],
+  X: number[][],
+  g: number[],
+  h: number[],
+  depth: number,
+  o: Required<GbdtOptions>,
+  cuts: number[][],
+  lo = -Infinity,
+  hi = Infinity,
+): GbdtNode {
   let G = 0;
   let H = 0;
   for (const i of rows) {
     G += g[i];
     H += h[i];
   }
-  const node: GbdtNode = { v: G / (H + o.lambda), n: rows.length };
+  const clamp = (v: number) => Math.max(lo, Math.min(hi, v));
+  const node: GbdtNode = { v: clamp(G / (H + o.lambda)), n: rows.length };
   if (depth === 0 || rows.length < 2 * o.minLeaf) return node;
   const parent = (G * G) / (H + o.lambda);
   let best = { gain: o.gamma, f: -1, t: 0 };
@@ -76,6 +89,13 @@ function build(rows: number[], X: number[][], g: number[], h: number[], depth: n
       if (nL < o.minLeaf || nR < o.minLeaf) continue;
       const GR = G - GL;
       const HR = H - HL;
+      const dir = o.monotone[f] ?? 0;
+      if (dir) {
+        // Monotone constraint: the side with the larger value must not have lower risk (dir +1), or vice versa.
+        const vL = clamp(GL / (HL + o.lambda));
+        const vR = clamp(GR / (HR + o.lambda));
+        if ((vR - vL) * dir < 0) continue;
+      }
       const gain = (GL * GL) / (HL + o.lambda) + (GR * GR) / (HR + o.lambda) - parent;
       if (gain > best.gain) best = { gain, f, t };
     }
@@ -83,7 +103,32 @@ function build(rows: number[], X: number[][], g: number[], h: number[], depth: n
   if (best.f < 0) return node;
   const left = rows.filter((i) => X[i][best.f] <= best.t);
   const right = rows.filter((i) => X[i][best.f] > best.t);
-  return { ...node, f: best.f, t: best.t, l: build(left, X, g, h, depth - 1, o, cuts), r: build(right, X, g, h, depth - 1, o, cuts) };
+  // Children of a monotone split are bounded at the midpoint so deeper splits keep the order.
+  const dir = o.monotone[best.f] ?? 0;
+  let lHi = hi;
+  let rLo = lo;
+  let lLo = lo;
+  let rHi = hi;
+  if (dir) {
+    const sum = (rs: number[]) => rs.reduce((a, i) => [a[0] + g[i], a[1] + h[i]], [0, 0]);
+    const [gl, hl] = sum(left);
+    const [gr, hr] = sum(right);
+    const mid = (clamp(gl / (hl + o.lambda)) + clamp(gr / (hr + o.lambda))) / 2;
+    if (dir > 0) {
+      lHi = Math.min(hi, mid);
+      rLo = Math.max(lo, mid);
+    } else {
+      lLo = Math.max(lo, mid);
+      rHi = Math.min(hi, mid);
+    }
+  }
+  return {
+    ...node,
+    f: best.f,
+    t: best.t,
+    l: build(left, X, g, h, depth - 1, o, cuts, lLo, lHi),
+    r: build(right, X, g, h, depth - 1, o, cuts, rLo, rHi),
+  };
 }
 
 function leafValue(node: GbdtNode, x: number[]): number {
@@ -116,7 +161,7 @@ export function contributionsGbdt(m: GbdtModel, x: number[]) {
 
 export function trainGbdt(classes: string[], featureKeys: string[], data: Example[], opts: GbdtOptions = {}) {
   const minLeaf = Math.max(5, Math.floor(data.length * 0.02));
-  const o: Required<GbdtOptions> = { rounds: 60, lr: 0.15, depth: 2, lambda: 1, minLeaf, gamma: 1, validationShare: 0.25, ...opts };
+  const o: Required<GbdtOptions> = { rounds: 60, lr: 0.15, depth: 2, lambda: 1, minLeaf, gamma: 1, validationShare: 0.25, monotone: [], ...opts };
   const sorted = [...data].sort((a, b) => a.at - b.at);
   const cut = Math.max(1, Math.floor(sorted.length * (1 - o.validationShare)));
   const trainSet = sorted.slice(0, cut);

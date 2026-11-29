@@ -22,5 +22,6 @@
   "021_permissions.sql": "9e7b478fae7b338303d929584fdd63c4b3d8bd346cc669f4a6dacc221b03105e",
   "022_totp_replay.sql": "90b7b0ef399b256add7eaceda0266437986208198add305cb4940f751ac89e49",
   "023_auth_handoff.sql": "5dae83aecc1a11ee7caaa2d5165c2462f06619cc848620759c64b6764bcf273c",
-  "024_inquiries.sql": "27f633cfa499bbf37fcf923835d6f5d5fb1bda9451746c2cf2d1705e666897a6"
+  "024_inquiries.sql": "27f633cfa499bbf37fcf923835d6f5d5fb1bda9451746c2cf2d1705e666897a6",
+  "025_returning_card.sql": "5eca6f7ad6f711c35e9cd0d52921c2bd6e132550968fc9cec0060db57aa0f557"
 }

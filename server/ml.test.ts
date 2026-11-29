@@ -118,6 +118,29 @@ describe('boosted trees', () => {
   });
 });
 
+describe('monotone constraints', () => {
+  // Data where more "good history" (feature 0) goes with fraud: an artefact the model must not learn.
+  const data = Array.from({ length: 400 }, (_, i) => {
+    const history = i % 10;
+    const fraud = history > 6 ? 1 : i % 7 === 0 ? 1 : 0;
+    return { x: [history, (i * 37) % 11], y: fraud, at: i };
+  });
+  it('logistic: a -1 feature never raises risk, whatever the data says', () => {
+    const free = train(['legit', 'fraud'], ['history', 'noise'], data);
+    const mono = train(['legit', 'fraud'], ['history', 'noise'], data, { monotone: [-1, 0] });
+    const lift = (m: typeof free.model) => predict(m, [9, 5])[1] - predict(m, [0, 5])[1];
+    expect(lift(free.model)).toBeGreaterThan(0.2); // unconstrained it learns the artefact
+    expect(lift(mono.model)).toBeLessThanOrEqual(1e-9);
+  });
+  it('boosted trees: risk is non-increasing along a -1 feature', () => {
+    const g = trainGbdt(['legit', 'fraud'], ['history', 'noise'], data, { monotone: [-1, 0] });
+    for (const noise of [0, 5, 10]) {
+      const curve = Array.from({ length: 10 }, (_, h) => predictGbdt(g.model, [h, noise]));
+      for (let h = 1; h < 10; h++) expect(curve[h]).toBeLessThanOrEqual(curve[h - 1] + 1e-9);
+    }
+  });
+});
+
 describe('NoosAI training loop', () => {
   let candidate = '';
 
@@ -195,11 +218,11 @@ describe('NoosAI training loop', () => {
   it('the champion holds the card-checker botnet for human review', async () => {
     const r = await run('card_testing', { attempts: 30, botDevices: 15, legitShare: 40 });
     expect(r.stats.byLayer['held:model']).toBeGreaterThan(5);
-    // Real shoppers on the flooded BINs: low-risk velocity challenges are waived, but under a
-    // botnet their model risk is often mid-range, so some are still held. Measured over seeds
-    // 1–6: 0–55 % held. Target ≤ 20 % (needs graph features: one customer per device). Until
-    // then this guards against regressions beyond the measured level.
-    expect(r.stats.legitFriction ?? 0).toBeLessThanOrEqual(Math.ceil((r.stats.legitOrders ?? 0) * 0.55));
+    // Real shoppers on the flooded BINs. Measured over seeds 1–6 with the step-up rules
+    // (passkey or returning card satisfies a BIN challenge), monotone constraints and the
+    // failed-attempts feature: 6 of 72 held (0–25 % per seed), 175 of 181 attack attempts
+    // stopped. Guard: at most a quarter of real shoppers held on any seed.
+    expect(r.stats.legitFriction ?? 0).toBeLessThanOrEqual(Math.ceil((r.stats.legitOrders ?? 0) * 0.25));
     const held = await owner('/sessions?review=PENDING');
     const byModel = held.data.sessions.filter((x: { reasons: string[] }) => x.reasons.some((r) => r.startsWith('noosai:txn risk')));
     expect(byModel.length).toBeGreaterThan(5);

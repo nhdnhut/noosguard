@@ -1184,6 +1184,7 @@ export const consoleVi: ConsoleMessages = {
       cardFirstSeen: 'Thẻ chưa từng thấy',
       cardDeclineRate: 'Tỷ lệ bị từ chối của thẻ',
       customerAllowed: 'Số lần khách được duyệt trước đây',
+      customerFailed1h: 'Lần thất bại của khách (1 giờ)',
       customerSessions1h: 'Phiên của khách (1 giờ)',
       noosidLinked: 'Đã liên kết NoosID',
       pulseChallenge: 'NoosPulse thử thách',

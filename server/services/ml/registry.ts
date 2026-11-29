@@ -3,7 +3,7 @@ import { publish } from '../../lib/bus';
 import { uuid } from '../../lib/crypto';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/http';
 import { audit, type Actor } from '../audit';
-import { featureVector, TXN_FEATURES, type TxnFeatures } from './features';
+import { featureVector, TXN_FEATURES, type TxnFeatures, monotoneVector } from './features';
 import { binaryMetrics, predict, train, type Example } from './trainer';
 import { trainGbdt, predictGbdt, contributionsGbdt } from './gbdt';
 import { algorithmOf, explainModel, fromVector, riskOf, type ModelParams } from './models';
@@ -161,8 +161,9 @@ export async function trainModel(db: Db, s: Scope, actor: Actor, algorithm: 'log
       `Not enough labelled sessions to train: ${data.length} (${fraud} fraud, ${legit} legit). Need at least ${MIN_EXAMPLES}, with ${MIN_PER_CLASS} of each class.`,
     );
   }
-  const logistic = algorithm === 'logistic' ? train(CLASSES, [...TXN_FEATURES], data) : null;
-  const boosted = algorithm === 'gbdt' ? trainGbdt(CLASSES, [...TXN_FEATURES], data) : null;
+  const monotone = monotoneVector();
+  const logistic = algorithm === 'logistic' ? train(CLASSES, [...TXN_FEATURES], data, { monotone }) : null;
+  const boosted = algorithm === 'gbdt' ? trainGbdt(CLASSES, [...TXN_FEATURES], data, { monotone }) : null;
   const out = (logistic ?? boosted)!;
   const scoreOf = (x: number[]) => (logistic ? predict(logistic.model, x)[1] : predictGbdt(boosted!.model, x));
   const scores = out.validation.map((e) => scoreOf(e.x));
@@ -214,7 +215,7 @@ export async function trainModel(db: Db, s: Scope, actor: Actor, algorithm: 'log
         drift: driftReference(data),
         weights,
       }),
-      JSON.stringify({ examples: data.length, fraud, legit, sources, split: out.split, features: TXN_FEATURES, algorithm: logistic ? 'softmax-sgd-l2+temperature' : `gbdt-depth${boosted!.model.depth}-${boosted!.model.trees.length}trees` }),
+      JSON.stringify({ examples: data.length, fraud, legit, sources, split: out.split, features: TXN_FEATURES, monotone: Object.fromEntries(TXN_FEATURES.map((f, i) => [f, monotone[i]])), algorithm: logistic ? 'softmax-sgd-l2+temperature' : `gbdt-depth${boosted!.model.depth}-${boosted!.model.trees.length}trees` }),
       actor.label,
     ],
   );

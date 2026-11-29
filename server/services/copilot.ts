@@ -44,7 +44,7 @@ const FEATURE_TEXT: Record<string, { vi: (v: number) => string; en: (v: number) 
     vi: (v) => `khách đã có ${Math.round(Math.expm1(v))} giao dịch được cho phép`,
     en: (v) => `customer has ${Math.round(Math.expm1(v))} allowed payments`,
   },
-  customerSessions1h: { vi: (v) => `khách mở ${v} phiên trong 1 giờ`, en: (v) => `customer opened ${v} sessions in 1 h` },
+  customerFailed1h: { vi: (v) => `khách thất bại ${v} lần trong 1 giờ`, en: (v) => `customer failed ${v} times in 1 h` },
   noosidLinked: { vi: (v) => (v ? 'khách đã liên kết NoosID' : 'khách chưa liên kết NoosID'), en: (v) => (v ? 'customer linked NoosID' : 'customer has no NoosID link') },
   deviceSeenForCustomer: { vi: (v) => (v ? 'thiết bị quen của khách' : 'thiết bị lạ với khách'), en: (v) => (v ? 'device known for this customer' : 'device new for this customer') },
 };

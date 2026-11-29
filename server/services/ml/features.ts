@@ -19,7 +19,7 @@ export const TXN_FEATURES = [
   'cardFirstSeen',
   'cardDeclineRate',
   'customerAllowed',
-  'customerSessions1h',
+  'customerFailed1h',
   'noosidLinked',
   'deviceSeenForCustomer',
   // Phase 8: location and behaviour.
@@ -31,10 +31,44 @@ export const TXN_FEATURES = [
   'deviceDeclineRate',
 ] as const;
 export type TxnFeature = (typeof TXN_FEATURES)[number];
+
+/** Known direction of each feature's effect on fraud risk, enforced in training
+ *  (monotone constraints): +1 may only raise risk, -1 may only lower it, 0 is free.
+ *  Without this, a model can learn artefacts such as "customers with more good
+ *  payments are riskier" when attackers reuse customer references. */
+export const MONOTONE: Record<TxnFeature, -1 | 0 | 1> = {
+  logAmount: 0,
+  noDevice: 1,
+  deviceAgeDays: -1,
+  deviceCards10m: 1,
+  deviceAttempts1m: 1,
+  cardFirstSeen: 1,
+  cardDeclineRate: 1,
+  customerAllowed: -1,
+  customerFailed1h: 1,
+  noosidLinked: -1,
+  deviceSeenForCustomer: -1,
+  geoKnown: 0,
+  geoCardMismatch: 1,
+  travelKmh: 1,
+  nightHour: 0,
+  amountZ: 0,
+  deviceDeclineRate: 1,
+};
+export const monotoneVector = () => TXN_FEATURES.map((k) => MONOTONE[k]);
 export type TxnFeatures = Record<TxnFeature, number>;
 
 export function featureVector(f: Partial<TxnFeatures>) {
   return TXN_FEATURES.map((k) => Number(f[k] ?? 0));
+}
+
+async function customerDeclines1h(q: Queryable, t: string, m: boolean, customerRef: string) {
+  const [r] = await q.query<{ n: string }>(
+    `SELECT COUNT(*) AS n FROM payment_events WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3
+       AND outcome='declined' AND created_at > NOW() - interval '1 hour'`,
+    [t, m, customerRef],
+  );
+  return Number(r?.n ?? 0);
 }
 
 export async function computeFeatures(
@@ -79,7 +113,7 @@ export async function computeFeatures(
   }
   const [cust] = await q.query<{ allowed: string; recent: string }>(
     `SELECT COUNT(*) FILTER (WHERE verdict='ALLOW') AS allowed,
-            COUNT(*) FILTER (WHERE created_at > NOW() - interval '1 hour') AS recent
+            COUNT(*) FILTER (WHERE created_at > NOW() - interval '1 hour' AND verdict='DENY') AS recent
      FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3`,
     [t, m, input.customerRef],
   );
@@ -143,7 +177,9 @@ export async function computeFeatures(
     cardFirstSeen: input.card && input.cardFirstSeen ? 1 : 0,
     cardDeclineRate: declineRate,
     customerAllowed: Math.log1p(Number(cust?.allowed ?? 0)),
-    customerSessions1h: Math.min(30, Number(cust?.recent ?? 0)),
+    // Failed attempts in the last hour (denied, or declined by the issuer): card testers fail
+    // often; a shopper who bought several times successfully does not.
+    customerFailed1h: Math.min(30, Number(cust?.recent ?? 0) + (await customerDeclines1h(q, t, m, input.customerRef))),
     noosidLinked: linked ? 1 : 0,
     deviceSeenForCustomer: seenDevice ? 1 : 0,
     geoKnown: g?.country ? 1 : 0,
