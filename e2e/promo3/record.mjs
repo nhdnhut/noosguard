@@ -153,7 +153,10 @@ async function clip(name, { width = 1600, height = 900, scale = 1.2, mobile = fa
     },
     async nav(label, opts = {}) {
       const link = page.locator('aside, nav').getByRole('link', { name: label, exact: true }).first();
-      if (!(await link.count())) throw new Error(`sidebar link not found: ${label}`);
+      if (!(await link.count())) {
+        await link.waitFor({ timeout: 8_000 }).catch(() => {});
+        if (!(await link.count())) throw new Error(`sidebar link not found: ${label} at ${page.url()} — ${(await page.locator('body').innerText()).slice(0, 160)}`);
+      }
       await h.click(link, opts);
       await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
       await h.ready();
@@ -528,6 +531,59 @@ if (want('ops')) {
   ops.mark('audit');
   await ops.sleep(3000);
   await ops.save();
+}
+
+if (want('ai')) {
+  // The AI side of the product, on Amazoo's real (test-mode) data: NoosShield
+  // alerts, NoosPulse decisions, NoosAI reading a fraud ring in the network
+  // graph, and a person deciding held orders with NoosAI's suggestion.
+  const ai = await clip('ai');
+  const xp = ai.page;
+  await ai.go(DASH + '/admin/login');
+  await xp.locator('input[type=email]').fill('owner@amazoo.local');
+  await xp.locator('input[type=password]').fill(OWNER_PW);
+  await xp.locator('button[type=submit]').click();
+  await xp.waitForURL((u) => !/login/.test(u.toString()), { timeout: 30_000 });
+  await ai.settle();
+  await ai.nav('Shield & Pulse');
+  ai.mark('shield');
+  await ai.sleep(900);
+  await ai.point(xp.getByText('DOM_INPUT_LISTENER').first());
+  await ai.sleep(2600);
+  await ai.click(xp.getByRole('tab', { name: /NoosPulse/i }).or(xp.getByRole('button', { name: /^NoosPulse$/i })).first());
+  await ai.settle();
+  ai.mark('pulse');
+  await ai.sleep(3200);
+  await ai.nav('Mạng lưới giao dịch');
+  await xp.locator('svg circle, canvas').first().waitFor({ timeout: 20_000 }).catch(() => {});
+  await ai.sleep(1800);
+  ai.mark('network');
+  await ai.sleep(1600);
+  const ring = xp.getByRole('button', { name: /^#\d+ · \d+ khách/ }).first();
+  await ai.click(ring);
+  ai.mark('ring');
+  await ai.sleep(1500);
+  const panel = xp.getByText('PHÂN TÍCH CỦA NOOSAI', { exact: false }).first();
+  await panel.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' })).catch(() => {});
+  await ai.sleep(1200);
+  ai.mark('ring_read');
+  await ai.sleep(4200);
+  await ai.nav('NoosAI & rà soát');
+  ai.mark('review');
+  await ai.sleep(1600);
+  const row = xp.locator('tbody tr', { has: xp.getByRole('button', { name: /từ chối đơn/i }) }).first();
+  await row.waitFor({ timeout: 15_000 });
+  await ai.point(row.getByText(/noosai/i).first(), { fast: false }).catch(() => ai.point(row));
+  await ai.sleep(1800);
+  ai.mark('decide');
+  await ai.click(row.getByRole('button', { name: /từ chối đơn/i }));
+  await ai.sleep(700);
+  const confirm = xp.getByRole('dialog').getByRole('button', { name: /Từ chối/i });
+  if (await confirm.count()) await ai.click(confirm.first());
+  await ai.settle();
+  ai.mark('decided');
+  await ai.sleep(2600);
+  await ai.save();
 }
 
 fs.writeFileSync(path.join(OUTDIR, 'clips.json'), JSON.stringify({ clips, recordedAt: new Date().toISOString() }));

@@ -54,7 +54,7 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #fff; -webki
 .tag.respond { background: #f87171; }
 .tag.info { background: #7cc4ff; }
 .tag.ai { background: #c4b5fd; }
-#keycap { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; font: 700 22px/1 'Be Vietnam Pro'; color: #e2e8f0; }
+#keycap { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; font: 700 22px/1 'Be Vietnam Pro'; color: #e2e8f0; }
 .key { padding: 12px 16px; border-radius: 12px; background: linear-gradient(#1e293b, #0f172a); border: 1px solid #334155; box-shadow: 0 6px 0 #020617, 0 14px 30px rgba(0,0,0,.4); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 /* Cards (title, chapter, stats) */
@@ -77,6 +77,9 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #fff; -webki
 .stat b { display: block; font: 700 66px/1 'Chakra Petch'; letter-spacing: -.03em; color: #fff; }
 .stat span { display: block; margin-top: 12px; font: 600 19px/1.35 'Be Vietnam Pro'; color: #b7c5de; }
 .stat small { display: block; margin-top: 10px; font: 500 14px/1.35 'Be Vietnam Pro'; color: #7c8aa5; }
+#subtitle { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: 1560px; padding: 9px 22px 11px; border-radius: 10px; background: rgba(4, 8, 18, .72); color: #f8fafc; font: 500 31px/1.4 'Be Vietnam Pro'; text-align: center; white-space: nowrap; }
+.eco .stat b { font-size: 40px; }
+.eco .stat span { font-size: 20px; color: #dbe5f5; }
 #fade { position: absolute; inset: 0; background: #050913; pointer-events: none; }
 </style>
 </head>
@@ -95,6 +98,7 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: #fff; -webki
   <div id="head"><div id="kicker"><span class="bar"></span><span id="kickertext"></span></div><div id="title"></div><div id="sub"></div></div>
   <div id="callouts"></div>
   <div id="keycap"></div>
+  <div id="subtitle"></div>
   <div id="card"></div>
   <div id="vignette"></div>
   <div id="fade"></div>
@@ -210,6 +214,12 @@ window.render = async (s) => {
       return `<div class="call" style="opacity:${p * q};transform:translateY(${(1 - p) * 24}px) scale(${0.97 + 0.03 * p})"><span class="tag ${c.kind}">${c.tag}</span><span>${c.text}</span></div>`;
     })
     .join('');
+  const st = $('subtitle');
+  if (s.subtitle) {
+    if (st.textContent !== s.subtitle.text) st.textContent = s.subtitle.text;
+    st.style.display = '';
+    st.style.opacity = Math.max(0, s.subtitle.o);
+  } else st.style.display = 'none';
   // keycap
   const kc = $('keycap');
   if (s.keycap) {
