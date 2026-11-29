@@ -74,6 +74,8 @@ export async function dispatchWebhooks(db: Db) {
         continue;
       }
       const body = JSON.stringify(d.payload);
+      const signature = signWebhook(decryptSecret(d.webhook_secret_enc), body, undefined, previousSecret(d));
+      let response: string | null = null;
       let code: number | null = null;
       let error: string | null = null;
       const started = Date.now();
@@ -85,12 +87,14 @@ export async function dispatchWebhooks(db: Db) {
           headers: {
             'content-type': 'application/json',
             'x-noosguard-event': d.event,
-            'x-noosguard-signature': signWebhook(decryptSecret(d.webhook_secret_enc), body, undefined, previousSecret(d)),
+            'x-noosguard-signature': signature,
           },
           body,
           signal: AbortSignal.timeout(8000),
         });
         code = res.status;
+        // The first 300 characters of the shop's answer, for its own debugging (Developers → Webhooks).
+        response = (await res.text().catch(() => '')).slice(0, 300) || null;
         if (!res.ok) error = `HTTP ${res.status}`;
       } catch (err) {
         // Generic messages only: raw network errors would turn the delivery log
@@ -106,16 +110,17 @@ export async function dispatchWebhooks(db: Db) {
       });
       if (!error) {
         await db.query(
-          `UPDATE webhook_deliveries SET status='DELIVERED', attempts=$2, last_status_code=$3, last_error=NULL, delivered_at=NOW(), duration_ms=$4 WHERE id=$1`,
-          [d.id, attempts, code, duration],
+          `UPDATE webhook_deliveries SET status='DELIVERED', attempts=$2, last_status_code=$3, last_error=NULL, delivered_at=NOW(), duration_ms=$4,
+             last_signature=$5, last_response=$6 WHERE id=$1`,
+          [d.id, attempts, code, duration, signature, response],
         );
       } else {
         const final = attempts >= 6;
         const backoff = Math.min(600, 5 * 2 ** (attempts - 1));
         await db.query(
           `UPDATE webhook_deliveries SET status=$2, attempts=$3, last_status_code=$4, last_error=$5, duration_ms=$7,
-             next_attempt_at = NOW() + ($6 || ' seconds')::interval WHERE id=$1`,
-          [d.id, final ? 'FAILED' : 'RETRYING', attempts, code, error, String(backoff), duration],
+             next_attempt_at = NOW() + ($6 || ' seconds')::interval, last_signature=$8, last_response=$9 WHERE id=$1`,
+          [d.id, final ? 'FAILED' : 'RETRYING', attempts, code, error, String(backoff), duration, signature, response],
         );
       }
     }

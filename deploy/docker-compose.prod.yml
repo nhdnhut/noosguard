@@ -46,6 +46,8 @@ services:
       NG_SECRETS_KEY: ${NG_SECRETS_KEY:?set NG_SECRETS_KEY}
       # NoosID links/QR codes point here; split-host setups use the id address.
       NG_PUBLIC_URL: ${NG_PUBLIC_URL:-https://${NG_DOMAIN:?set NG_DOMAIN}}
+      # Where hosted checkout pages live (/pay/:id).
+      NG_SITE_URL: https://${NG_HOST_SITE:-${NG_DOMAIN}}
       NG_SDK_ORIGINS: https://${SHOP_DOMAIN:?set SHOP_DOMAIN}
       NG_RP_ID: ${NG_RP_ID:-${NG_DOMAIN}}
       NG_RP_ORIGINS: ${NG_RP_ORIGINS:-https://${NG_DOMAIN}}
@@ -158,6 +160,8 @@ services:
       MERCH_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/merch
       # Local WooCommerce test shop (deploy/wp-test); journey 6 is skipped when unset.
       E2E_WP: ${E2E_WP:-}
+      E2E_MERCH_NG_EMAIL: ${MERCH_NG_OWNER_EMAIL:-}
+      E2E_MERCH_NG_PASSWORD: ${MERCH_NG_OWNER_PASSWORD:-}
       E2E_WP_NG_EMAIL: ${WP_NG_OWNER_EMAIL:-}
       E2E_WP_NG_PASSWORD: ${WP_NG_OWNER_PASSWORD:-}
       E2E_WP_NG_TENANT: ${WP_NG_TENANT_ID:-}

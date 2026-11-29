@@ -38,6 +38,13 @@ const amazooRefs = await withDb(process.env.AMAZOO_DB_URL, async (c) => {
   return rows.map((r) => `user:${r.id}`);
 });
 
+// Hosted-page journey: its sessions carry orderRef E2EPG-<run> (pages cascade).
+await withDb(process.env.NG_DB_URL, async (c) => {
+  const pat = run === '*' ? 'E2EPG-%' : `E2EPG-${run}`;
+  report.hostedPages = (await c.query(`DELETE FROM tx_sessions WHERE order_ref LIKE $1`, [pat])).rowCount;
+  await c.query(`DELETE FROM devices WHERE customer_ref LIKE 'guest:e2e-%'`);
+});
+
 // WooCommerce test shop (optional): its NoosGuard business is a test fixture,
 // so every test-mode checkout session it holds (orderRef WC-…) is e2e data.
 if (process.env.E2E_WP_NG_TENANT) {

@@ -5,6 +5,7 @@ import {
   ChartLineUp,
   Code,
   Cpu,
+  Terminal,
   Folders,
   CreditCard,
   Flask,
@@ -86,6 +87,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
     {
       label: n.connect,
       items: [
+        { to: ROUTES.adminDevelopers, label: t.console.developers.nav, icon: Terminal },
         { to: ROUTES.adminIntegrate, label: t.console.integrate.nav, icon: Plug },
         { to: ROUTES.adminConnections, label: n.connections, icon: PlugsConnected },
         { to: ROUTES.adminIntegrations, label: n.integrations, icon: Code },

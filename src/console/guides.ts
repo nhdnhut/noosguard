@@ -29,7 +29,7 @@ else showDeclined();`;
 
 export function guide(stack: Stack, origin: string, pk: string, mode: 'test' | 'live'): Guide {
   const secretVar = `NOOSGUARD_API_KEY=ngk_${mode}_…   # from API & webhook`;
-  const tgz = `${origin}/sdk/noosguard-node-1.2.0.tgz`;
+  const tgz = `${origin}/sdk/noosguard-node-1.3.0.tgz`;
   if (stack === 'node' || stack === 'next') {
     const route = (name: string, body: string) =>
       stack === 'next'

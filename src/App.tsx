@@ -29,6 +29,7 @@ const AdminIntegrationsPage = lazy(() => import('./app/routes/admin/AdminIntegra
 const AdminIntegratePage = lazy(() => import('./app/routes/admin/AdminIntegratePage'));
 const AdminMapPage = lazy(() => import('./app/routes/admin/AdminMapPage'));
 const AdminCasesPage = lazy(() => import('./app/routes/admin/AdminCasesPage'));
+const AdminDevelopersPage = lazy(() => import('./app/routes/admin/AdminDevelopersPage'));
 const AdminCasePage = lazy(() => import('./app/routes/admin/AdminCasePage'));
 const AdminCaseEvidencePage = lazy(() => import('./app/routes/admin/AdminCaseEvidencePage'));
 const OpsMapPage = lazy(() => import('./app/routes/ops/OpsMapPage').then((m) => ({ default: m.OpsMapPage })));
@@ -66,6 +67,7 @@ const OpsTestsPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m)
 const OpsTestRunPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m) => ({ default: m.OpsTestRunPage })));
 const OpsStatusPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m) => ({ default: m.OpsStatusPage })));
 const StatusPage = lazy(() => import('./app/routes/public/StatusPage'));
+const PayPage = lazy(() => import('./app/routes/public/PayPage'));
 const OpsAuditPage = lazy(() => import('./app/routes/ops/OpsConnectionsPage').then((m) => ({ default: m.OpsAuditPage })));
 
 function ConsoleShell() {
@@ -181,6 +183,7 @@ export function AppRoutes() {
               </PublicLayout>
             }
           />
+          <Route path="/pay/:id" element={<PayPage />} />
           <Route
             path={ROUTES.status}
             element={
@@ -251,6 +254,7 @@ export function AppRoutes() {
             <Route path="integrate" element={<AdminLayout><AdminIntegratePage /></AdminLayout>} />
             <Route path="map" element={<AdminLayout><AdminMapPage /></AdminLayout>} />
             <Route path="cases" element={<AdminLayout><AdminCasesPage /></AdminLayout>} />
+            <Route path="developers" element={<AdminLayout><AdminDevelopersPage /></AdminLayout>} />
             <Route path="cases/:id" element={<AdminLayout><AdminCasePage /></AdminLayout>} />
             <Route path="cases/:id/evidence" element={<AdminLayout><AdminCaseEvidencePage /></AdminLayout>} />
             <Route path="security" element={<AdminLayout><AdminSecurityPage /></AdminLayout>} />

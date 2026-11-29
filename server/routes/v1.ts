@@ -1,3 +1,4 @@
+import { createPage } from '../services/pages';
 import { sessionDetail } from '../services/insight';
 import { explain } from '../services/copilot';
 import { getProtection } from '../services/protection';
@@ -248,6 +249,16 @@ export function v1Routes(db: Db) {
         ],
       )
       .catch(() => undefined);
+  });
+
+  /** Hosted protected checkout page: the shopper signs / approves on NoosGuard's page and comes back signed. */
+  app.post('/checkout/pages', async (c) => {
+    const tenant = c.get('tenant');
+    const body = parse(
+      createSchema.extend({ returnUrl: z.string().url().max(500), cancelUrl: z.string().url().max(500), locale: z.enum(['vi', 'en']).optional() }),
+      await readJson(c),
+    );
+    return c.json(await createPage(db, tenant, body), 201);
   });
 
   app.post('/sessions', async (c) => {

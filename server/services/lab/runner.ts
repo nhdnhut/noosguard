@@ -106,8 +106,19 @@ class Run {
     readonly tenant: TenantRow,
     readonly key: string,
     readonly flag: { stop: boolean },
+    seed?: number,
   ) {
-    this.rand = prng(Number.parseInt(id.slice(0, 8), 16));
+    // A given seed replays the same run (same choices, same order of cards and users).
+    this.seed = seed ?? Number.parseInt(id.slice(0, 8), 16);
+    this.rand = prng(this.seed);
+  }
+  readonly seed: number;
+  private picks = 0;
+  /** Deterministic "random" ordering for SQL picks: derived from the seed, and
+      different for every pick, so separate choices are not correlated. */
+  get order() {
+    this.picks += 1;
+    return `md5(idx::text || '${Math.trunc(this.seed)}:${this.picks}')`;
   }
 
   get short() {
@@ -325,7 +336,7 @@ async function checkout(run: Run, buyer: Buyer, card: LabCard, amount: number, k
 async function loadUsers(run: Run, limit: number, where = 'TRUE') {
   return run.db.query<LabUser>(
     `SELECT idx, name, customer_ref, device_ref, device_key_enc, noosid_user_id, authenticator_enc FROM lab_users
-     WHERE tenant_id=$1 AND ${where} ORDER BY random() LIMIT $2`,
+     WHERE tenant_id=$1 AND ${where} ORDER BY ${run.order} LIMIT $2`,
     [run.tenant.id, limit],
   );
 }
@@ -363,7 +374,7 @@ function botBuyer(label: string, customerRef: string, deviceRef: string): Buyer 
 
 async function ownedCard(run: Run, u: LabUser) {
   const [c] = await run.db.query<LabCard>(
-    `SELECT * FROM lab_cards WHERE tenant_id=$1 AND owner_idx=$2 ORDER BY random() LIMIT 1`,
+    `SELECT * FROM lab_cards WHERE tenant_id=$1 AND owner_idx=$2 ORDER BY ${run.order} LIMIT 1`,
     [run.tenant.id, u.idx],
   );
   return c;
@@ -393,7 +404,7 @@ async function baseline(run: Run, p: { orders: number; delayMs: number }) {
 /** Card checker: a bot validates a bought "dump" of cards with tiny orders. */
 async function cardTesting(run: Run, p: { attempts: number; botDevices: number; legitShare: number; delayMs: number }) {
   const dump = await run.db.query<LabCard>(
-    `SELECT * FROM lab_cards WHERE tenant_id=$1 AND owner_idx IS NULL ORDER BY random() LIMIT $2`,
+    `SELECT * FROM lab_cards WHERE tenant_id=$1 AND owner_idx IS NULL ORDER BY ${run.order} LIMIT $2`,
     [run.tenant.id, p.attempts],
   );
   const bots = Array.from({ length: p.botDevices }, (_, i) =>
@@ -487,7 +498,7 @@ async function cashout(run: Run, p: { fromRun: string; devices: number; delayMs:
 /** Checkout bot: rapid orders from one device across fresh accounts (scalping / reseller fraud). */
 async function autoOrder(run: Run, p: { orders: number; devices: number; delayMs: number }) {
   const cards = await run.db.query<LabCard>(
-    `SELECT * FROM lab_cards WHERE tenant_id=$1 AND owner_idx IS NULL AND condition='good' ORDER BY random() LIMIT 2`,
+    `SELECT * FROM lab_cards WHERE tenant_id=$1 AND owner_idx IS NULL AND condition='good' ORDER BY ${run.order} LIMIT 2`,
     [run.tenant.id],
   );
   const devices = Array.from({ length: p.devices }, (_, i) => `lab-orderbot-${run.short}-${i}`);
@@ -540,7 +551,7 @@ async function tryOne(run: Run, p: { kind: string; delayMs: number }) {
   if (p.kind === 'bot') return cardTesting(run, { attempts: 12, botDevices: 1, legitShare: 0, delayMs: Math.min(p.delayMs, 150) });
   // stolen_card: a fraudster pays with a card reported stolen, from a fresh device.
   const [card] = await run.db.query<LabCard>(
-    `SELECT * FROM lab_cards WHERE tenant_id=$1 AND condition='stolen' ORDER BY random() LIMIT 1`,
+    `SELECT * FROM lab_cards WHERE tenant_id=$1 AND condition='stolen' ORDER BY ${run.order} LIMIT 1`,
     [run.tenant.id],
   );
   if (!card) throw new Error('The Lab dataset has no stolen cards; regenerate it.');
@@ -580,7 +591,8 @@ export async function startRun(db: Db, tenant: TenantRow, actor: Actor, scenario
   await audit(db, actor, 'lab.run.started', { tenantId: tenant.id, target: id, detail: { scenario, params } });
   const flag = { stop: false };
   running.set(id, flag);
-  const run = new Run(db, id, tenant, key.key, flag);
+  const seed = Number.isInteger(rawParams.seed) ? Number(rawParams.seed) : undefined;
+  const run = new Run(db, id, tenant, key.key, flag, seed);
   publish({ id: tenant.id, livemode: false }, 'lab.progress', { runId: id, status: 'RUNNING', scenario });
 
   void (async () => {

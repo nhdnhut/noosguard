@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { test } from 'node:test';
-import { NoosGuard, NoosGuardError, verifyWebhook } from '../dist/esm/index.js';
+import { NoosGuard, NoosGuardError, verifyReturn, verifyWebhook } from '../dist/esm/index.js';
 import cjs from '../dist/cjs/index.cjs';
 
 const sign = (secret, body, t = Math.floor(Date.now() / 1000)) =>
@@ -25,6 +25,17 @@ test('accepts either v1 during a webhook secret rotation, and only those', () =>
   assert.equal(verifyWebhook(body, header, 'whsec_new').event, 'session.released');
   assert.equal(verifyWebhook(body, header, 'whsec_old').event, 'session.released');
   assert.throws(() => verifyWebhook(body, header, 'whsec_other'), NoosGuardError);
+});
+
+test('verifyReturn accepts a genuine hosted-page result and refuses forged or old ones', () => {
+  const secret = 'whsec_page';
+  const t = Math.floor(Date.now() / 1000);
+  const q = (verdict, ts = t, s = secret) => new URLSearchParams({ ng_page: 'pg_abc', ng_session: 's1', ng_verdict: verdict, ng_t: String(ts), ng_sig: crypto.createHmac('sha256', s).update(`pg_abc.s1.${verdict}.${ts}`).digest('hex') });
+  assert.deepEqual(verifyReturn(q('ALLOW'), secret), { pageId: 'pg_abc', sessionId: 's1', verdict: 'ALLOW' });
+  const forged = q('DENY'); forged.set('ng_verdict', 'ALLOW');
+  assert.throws(() => verifyReturn(forged, secret), NoosGuardError);
+  assert.throws(() => verifyReturn(q('ALLOW', t - 2000), secret), NoosGuardError);
+  assert.throws(() => verifyReturn(q('ALLOW', t, 'other'), secret), NoosGuardError);
 });
 
 test('refuses publishable keys on the server', () => {

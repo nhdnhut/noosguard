@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { CheckCircle, DownloadSimple, MinusCircle, Warning, XCircle } from '@phosphor-icons/react';
 import { api, ConsoleApiError } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
+import { CodeBlock } from '../../../console/CodeBlock';
 import { guide, type Stack } from '../../../console/guides';
 import { usePoll } from '../../../console/usePoll';
-import { Btn, Callout, CopyButton, ErrorNote, fill, fmtTime, PageHeader, Panel, Pill, Table, Td, type Tone } from '../../../console/ui';
+import { Btn, Callout, ErrorNote, fill, fmtTime, PageHeader, Panel, Pill, Table, Td, type Tone } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -42,18 +43,7 @@ const COLOR: Record<State, string> = {
   skip: 'text-[var(--ng-admin-text-muted)]',
 };
 
-function Code({ code }: { code: string }) {
-  return (
-    <div className="border border-[var(--ng-admin-border)]">
-      <div className="flex justify-end border-b border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-2 py-1">
-        <CopyButton value={code} />
-      </div>
-      <pre className="max-h-[420px] overflow-auto bg-[var(--ng-admin-elevated)] p-3 font-mono-tabular text-[11.5px] leading-relaxed text-[var(--ng-admin-text)]">
-        {code}
-      </pre>
-    </div>
-  );
-}
+const Code = ({ code }: { code: string }) => <CodeBlock code={code} />;
 
 export default function AdminIntegratePage() {
   const { t, locale } = useI18n();
@@ -168,7 +158,7 @@ export default function AdminIntegratePage() {
       <Panel
         title={g.platform}
         aside={
-          <a href={`${origin}/sdk/noosguard-node-1.2.0.tgz`} className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ng-accent-text)] hover:underline">
+          <a href={`${origin}/sdk/noosguard-node-1.3.0.tgz`} className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ng-accent-text)] hover:underline">
             <DownloadSimple size={14} aria-hidden="true" /> {g.sdkDownload}
           </a>
         }

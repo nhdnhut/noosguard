@@ -1,3 +1,4 @@
+import { sandboxCreate, sandboxDecide } from './sandbox';
 import type { Queryable } from '../db';
 import { canonicalString, type CanonicalAction } from '../lib/canonical';
 import { jwkThumbprint, normaliseJwk, randomToken, uuid, verifyP256, type P256Jwk } from '../lib/crypto';
@@ -160,7 +161,9 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
   }
   if (!geo && input.shopperCountry) geo = { country: input.shopperCountry.toUpperCase(), city: null, lat: null, lon: null };
   const lists = await listMatch(q, tenant, { customerRef: input.customerRef, emailDomain, bin: input.card?.bin, cardCountry: card?.country });
-  const listBlock = lists.block ? `list:blocked ${lists.block.kind} ${lists.block.value}` : null;
+  const listBlock = lists.block
+    ? `list:blocked ${lists.block.kind} ${lists.block.value}`
+    : sandboxCreate(tenant.livemode, input.customerRef);
   const blocked = pulse?.verdict === 'BLOCK' || Boolean(listBlock);
   // Point-in-time features for NoosAI (before this session exists).
   const features = await computeFeatures(q, tenant, {
@@ -318,6 +321,9 @@ async function verdictFor(
     cardCountry: row.card_country,
   });
   if (lists.block) return { verdict: 'DENY', reasons: [`list:blocked ${lists.block.kind} ${lists.block.value}`] };
+  const sandbox = sandboxDecide(tenant.livemode, s.customer_ref, Number(s.amount_cents));
+  if (sandbox.hold) return { verdict: 'HOLD', reasons: [sandbox.hold] };
+  if (sandbox.allow) return { verdict: 'ALLOW', reasons: [okReason, sandbox.allow] };
   const holds = policyHoldReasons(await activePolicies(q, tenant.id, tenant.livemode), {
     amountCents: Number(s.amount_cents),
     deviceEnrolledAt: authenticatorSince,

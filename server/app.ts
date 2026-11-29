@@ -16,6 +16,7 @@ import { setLabTransport } from './services/lab/runner';
 import { setApprovalNotifier } from './services/noosid';
 import { statusReport } from './services/monitor';
 import { internalRoutes } from './routes/testruns';
+import { payRoutes } from './routes/pay';
 import { connectorRoutes } from './routes/connectors';
 import { holdMessage, notifyTenant } from './services/notify';
 import { setHoldNotifier } from './services/trust';
@@ -151,6 +152,8 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
     const [b] = await db.query<{ at: string }>(`SELECT MAX(created_at) AS at FROM ops_backups WHERE kind='restore_check' AND ok`);
     return c.json({ generatedAt: r.generatedAt, targets: r.targets.map(({ url: _u, ...t }) => t), lastVerifiedBackup: b?.at ?? null });
   });
+  // Hosted checkout pages (public, by unguessable page id).
+  app.route('/api/public/pay', payRoutes(db));
   app.route('/api', consoleRoutes(db));
 
   if (opts.serveSpa) {

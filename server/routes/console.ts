@@ -29,6 +29,7 @@ import { opsRoutes } from './ops';
 import { platformRoutes } from './platform';
 import { settingsRoutes } from './settings';
 import { caseRoutes } from './cases';
+import { developerRoutes } from './developers';
 
 /* Console API for the NoosGuard dashboard. Sessions are random tokens stored
    as SHA-256 hashes in HttpOnly SameSite=Strict cookies; mutations also need
@@ -926,6 +927,7 @@ export function consoleRoutes(db: Db) {
   app.route('/', opsRoutes(db));
   app.route('/settings', settingsRoutes(db));
   app.route('/cases', caseRoutes(db));
+  app.route('/dev', developerRoutes(db));
   app.route('/ops', platformRoutes(db));
 
   return app;

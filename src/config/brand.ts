@@ -39,6 +39,7 @@ export const ROUTES = {
   adminIntegrate: '/admin/integrate',
   adminMap: '/admin/map',
   adminCases: '/admin/cases',
+  adminDevelopers: '/admin/developers',
   adminOnboarding: '/admin/onboarding',
   adminAnalytics: '/admin/analytics',
   adminEvents: '/admin/events',
