@@ -108,7 +108,7 @@ export function mlRoutes(db: Db) {
     const t = await ctx(c, 'manage');
     const key = c.req.param('key') as PlaybookKey;
     if (!(key in PLAYBOOKS)) throw notFound('Unknown playbook.');
-    const body = parse(z.object({ enabled: z.boolean(), params: z.record(z.number()).default({}) }), await readJson(c));
+    const body = parse(z.object({ enabled: z.boolean(), params: z.record(z.string(), z.number()).default({}) }), await readJson(c));
     // Weakening a protection (switching it off, or loosening a risk threshold)
     // needs checker rights, so an admin alone cannot undo an approved model (E-14).
     const current = await playbook(db, t.scope, key);

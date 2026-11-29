@@ -29,24 +29,36 @@ final class NoosGuard_Webhook_Signature {
 		if ( null === $header || '' === $header ) {
 			return 'missing_signature';
 		}
-		$parts = array();
+		// During a secret rotation NoosGuard sends one v1 per valid secret: any match is enough.
+		$ts  = null;
+		$v1s = array();
 		foreach ( explode( ',', $header ) as $piece ) {
 			$i = strpos( $piece, '=' );
 			if ( false === $i ) {
 				continue;
 			}
-			$parts[ trim( substr( $piece, 0, $i ) ) ] = trim( substr( $piece, $i + 1 ) );
+			$k = trim( substr( $piece, 0, $i ) );
+			$v = trim( substr( $piece, $i + 1 ) );
+			if ( 't' === $k ) {
+				$ts = $v;
+			} elseif ( 'v1' === $k && ctype_xdigit( $v ) ) {
+				$v1s[] = strtolower( $v );
+			}
 		}
-		if ( ! isset( $parts['t'], $parts['v1'] ) || ! ctype_digit( $parts['t'] ) || ! ctype_xdigit( $parts['v1'] ) ) {
+		if ( null === $ts || ! ctype_digit( $ts ) || ! $v1s ) {
 			return 'malformed_signature';
 		}
-		$t   = (int) $parts['t'];
+		$t   = (int) $ts;
 		$now = $now ?? time();
 		if ( abs( $now - $t ) > $tolerance ) {
 			return 'stale_signature';
 		}
 		$expected = hash_hmac( 'sha256', $t . '.' . $raw_body, $secret );
-		if ( ! hash_equals( $expected, strtolower( $parts['v1'] ) ) ) {
+		$match    = false;
+		foreach ( $v1s as $sig ) {
+			$match = hash_equals( $expected, $sig ) || $match;
+		}
+		if ( ! $match ) {
 			return 'bad_signature';
 		}
 		$event = json_decode( $raw_body, true );

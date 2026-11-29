@@ -35,7 +35,7 @@ export function internalRoutes(db: Db) {
 
   app.post('/tests/:id/complete', async (c) => {
     const body = parse(
-      z.object({ status: z.enum(['PASSED', 'FAILED', 'ERROR']), summary: z.record(z.unknown()).default({}), error: z.string().max(4000).optional() }),
+      z.object({ status: z.enum(['PASSED', 'FAILED', 'ERROR']), summary: z.record(z.string(), z.unknown()).default({}), error: z.string().max(4000).optional() }),
       await readJson(c),
     );
     const rows = await db.query(

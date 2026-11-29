@@ -154,7 +154,7 @@ export function labRoutes(db: Db) {
   app.post('/lab/runs', async (c) => {
     const t = await ctx(c, 'lab');
     testOnly(t);
-    const body = parse(z.object({ scenario: z.enum(SCENARIOS), params: z.record(z.unknown()).default({}) }), await readJson(c));
+    const body = parse(z.object({ scenario: z.enum(SCENARIOS), params: z.record(z.string(), z.unknown()).default({}) }), await readJson(c));
     const row = await tenantRow(t.tenant.id);
     return c.json(await startRun(db, row, t.actor, body.scenario as Scenario, body.params), 201);
   });

@@ -17,7 +17,7 @@ import { dashUrl, mailConfigured, sendMail } from '../services/mail';
 import { issueReset } from '../services/passwords';
 import { runIntegrationCheck } from '../services/integration';
 import { DEFAULT_PULSE } from '../services/pulse';
-import { createTenant, issueApiKey, rotateWebhookSecret } from '../services/tenants';
+import { createTenant, issueApiKey, rollApiKey, rotateWebhookSecret } from '../services/tenants';
 import { merchantDecision, publicSession } from '../services/trust';
 import { sessionDetail } from '../services/insight';
 import { explain, llmEnabled } from '../services/copilot';
@@ -378,7 +378,7 @@ export function consoleRoutes(db: Db) {
         plan: z.enum(['starter', 'business', 'enterprise']).optional(),
         status: z.enum(['ONBOARDING', 'SANDBOX', 'LIVE']).optional(),
         modules: z.object({ noosid: z.boolean(), pulse: z.boolean(), shield: z.boolean(), ai: z.boolean() }).optional(),
-        onboarding: z.record(z.boolean()).optional(),
+        onboarding: z.record(z.string(), z.boolean()).optional(),
         webhookUrl: z.string().url().nullable().optional(),
         allowedOrigins: z.array(z.string().url()).max(20).optional(),
         pulseConfig: z
@@ -471,7 +471,7 @@ export function consoleRoutes(db: Db) {
   app.get('/tenants/:id/keys', async (c) => {
     const t = await ctx(c);
     const rows = await db.query(
-      `SELECT id, label, prefix, livemode, created_at, last_used_at, revoked_at FROM api_keys WHERE tenant_id=$1 ORDER BY created_at DESC`,
+      `SELECT id, label, prefix, livemode, created_at, last_used_at, revoked_at, expires_at FROM api_keys WHERE tenant_id=$1 ORDER BY created_at DESC`,
       [t.tenant.id],
     );
     const [pk] = await db.query<{ publishable_key: string; publishable_key_live: string | null }>(
@@ -504,8 +504,25 @@ export function consoleRoutes(db: Db) {
   app.post('/tenants/:id/webhook-secret', async (c) => {
     const t = await ctx(c);
     t.require('manage');
-    const secret = await db.tx((q) => rotateWebhookSecret(q, t.actor, t.tenant.id));
-    return c.json({ secret, notice: 'Shown once. Configure it as NOOSGUARD_WEBHOOK_SECRET on your server.' });
+    // Default: the old secret keeps signing for 24 h, so a live shop can switch without failed webhooks.
+    const body = parse(z.object({ graceHours: z.number().int().min(0).max(168).default(24) }), await readJson(c).catch(() => ({})));
+    const secret = await db.tx((q) => rotateWebhookSecret(q, t.actor, t.tenant.id, undefined, body.graceHours));
+    return c.json({
+      secret,
+      graceHours: body.graceHours,
+      notice: body.graceHours
+        ? `Shown once. The previous secret keeps signing for ${body.graceHours} h: deploy the new one as NOOSGUARD_WEBHOOK_SECRET before then.`
+        : 'Shown once. The previous secret stopped working now. Configure the new one as NOOSGUARD_WEBHOOK_SECRET on your server.',
+    });
+  });
+
+  app.post('/tenants/:id/keys/:kid/roll', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const body = parse(z.object({ graceHours: z.number().int().min(1).max(168).default(24) }), await readJson(c).catch(() => ({})));
+    const out = await db.tx((q) => rollApiKey(q, t.actor, t.tenant.id, c.req.param('kid'), body.graceHours));
+    if (!out) throw notFound('Key not found, revoked or already expiring.');
+    return c.json({ ...out, notice: `Shown once. The old key keeps working for ${body.graceHours} h; deploy this one before then.` }, 201);
   });
 
   app.post('/tenants/:id/webhook-test', async (c) => {
@@ -728,7 +745,7 @@ export function consoleRoutes(db: Db) {
     const body = parse(
       z.object({
         kind: z.enum(['HOLD_NEW_DEVICES', 'HOLD_ABOVE_AMOUNT']),
-        params: z.record(z.union([z.number(), z.string()])),
+        params: z.record(z.string(), z.union([z.number(), z.string()])),
         rationale: z.string().min(10).max(1000),
       }),
       await readJson(c),

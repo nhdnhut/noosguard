@@ -1,7 +1,7 @@
 import type { Db } from '../db';
 import { decryptSecret, uuid } from '../lib/crypto';
 import { assertPublicDestination, EgressError } from '../lib/egress';
-import { signWebhook } from './webhooks';
+import { previousSecret, signWebhook } from './webhooks';
 
 /* "Check my integration": each item is measured from real data or a real
    request, never assumed. States: pass · warn · fail · skip (cannot be
@@ -43,8 +43,8 @@ async function postPing(url: string, body: string, signature: string) {
 }
 
 export async function runIntegrationCheck(db: Db, tenantId: string, livemode: boolean, userId: string | null) {
-  const [t] = await db.query<{ webhook_url: string | null; webhook_secret_enc: string | null; allowed_origins: string[]; website: string | null }>(
-    `SELECT webhook_url, webhook_secret_enc, allowed_origins, website FROM tenants WHERE id=$1`,
+  const [t] = await db.query<{ webhook_url: string | null; webhook_secret_enc: string | null; webhook_secret_prev_enc: string | null; webhook_secret_prev_until: string | null; allowed_origins: string[]; website: string | null }>(
+    `SELECT webhook_url, webhook_secret_enc, webhook_secret_prev_enc, webhook_secret_prev_until, allowed_origins, website FROM tenants WHERE id=$1`,
     [tenantId],
   );
   const items: CheckItem[] = [];
@@ -113,7 +113,7 @@ export async function runIntegrationCheck(db: Db, tenantId: string, livemode: bo
     items.push({ key: 'webhook', state: 'skip', detail: { reason: 'no_endpoint' } });
   } else {
     const body = JSON.stringify({ id: uuid(), event: 'integration.ping', livemode, created: new Date().toISOString(), data: { check: true } });
-    const good = await postPing(t.webhook_url, body, signWebhook(decryptSecret(t.webhook_secret_enc), body));
+    const good = await postPing(t.webhook_url, body, signWebhook(decryptSecret(t.webhook_secret_enc), body, undefined, previousSecret(t)));
     const bad = good.status && good.status < 300 ? await postPing(t.webhook_url, body, signWebhook('wrong-secret-for-verification-check', body)) : null;
     const verifies = bad ? bad.status !== null && bad.status >= 400 && bad.status < 500 : null;
     items.push({

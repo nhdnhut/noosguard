@@ -1046,6 +1046,10 @@ export const consoleEn = {
     scope: 'Honest scope',
   },
   integrations: {
+    roll: 'Roll',
+    rollHint: 'Issues a new key now; this one keeps working for 24 hours so you can deploy the new one without downtime.',
+    expires: 'Expires {when}',
+    rotateHint: 'Rotating keeps the old secret signing for 24 hours alongside the new one (two v1 signatures). SDK 1.2+, the WooCommerce plugin and the code samples accept either.',
     title: 'Integrations & API',
     subtitle: 'Server API keys, webhook delivery, and the browser SDK snippet for the merchant.',
     keysTitle: 'Secret API keys',

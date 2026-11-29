@@ -143,15 +143,28 @@ and also drop or relax some constraints and indexes, so check before relying on 
 
 ## 4. Backups
 
-Install the nightly job on the server:
+Install the nightly jobs on the server (backup, restore check, edge watchdog):
 
 ```bash
 crontab -e
 15 3 * * * cd ~/noosguard-stack/noosguard/deploy && ./backup.sh >> backup.log 2>&1
+45 3 * * * cd ~/noosguard-stack/noosguard/deploy && ./restore-check.sh >> backup.log 2>&1
+*/3 * * * * cd ~/noosguard-stack/noosguard/deploy && ./edge/watchdog.sh >> edge/watchdog.log 2>&1   # workers.dev + Quick Tunnels only
 ```
 
-`backup.sh` writes `backups/<db>-<UTC stamp>.dump` (pg_dump custom format) for `noosguard` and
-`amazoo`, checks that each archive reads back, and keeps 14 days.
+Cron runs with a minimal `PATH`: add a `PATH=` line with your Node directory (the watchdog runs `npx wrangler`).
+
+`backup.sh` writes `backups/<db>-<UTC stamp>.dump` (pg_dump custom format) for `noosguard`,
+`amazoo` and `merch`, checks that each archive reads back, keeps 14 days, and records the result
+(ok or failed, with sizes) in NoosGuard. `/ops/status` shows the last backup, the last restore check,
+and whether an off-machine copy is configured.
+
+`restore-check.sh` restores the newest dump of each database into a throwaway database, requires a clean
+`pg_restore`, the same number of tables as the live database and every table readable (rows counted),
+drops it, and records the result. "Last verified backup" on the public status page is the last passing check.
+
+`BACKUP_REMOTE` in `.env` (an rclone `remote:path`, or `user@host:dir` for scp) makes `backup.sh` copy each
+night's dumps off the machine and record that too.
 
 **Off-site copy (required for real disaster recovery).** A backup on the VPS disk does not survive
 losing the VPS. Copy `backups/` to object storage in a different provider or region, for example
@@ -208,9 +221,25 @@ docker compose -f docker-compose.prod.yml logs --since=1h caddy    # TLS issuanc
 docker stats --no-stream                                           # CPU / memory per container
 ```
 
-Container logs use the json-file driver with rotation (5 x 20 MB per container). For alerts, point a free
-external uptime check (for example UptimeRobot, 5-minute interval) at `https://<NG_DOMAIN>/healthz` and
-`https://<SHOP_DOMAIN>/`. The research doc lists the next steps (central logs, error tracking).
+Container logs use the json-file driver with rotation (5 x 20 MB per container).
+
+**Operator alerts.**
+- **What is checked:** NoosGuard checks every public address every 5 minutes (`NG_MONITOR_TARGETS`, plus
+  `NG_MONITOR_EXTRA="Name|https://…"`).
+- **When it alerts:** two failures in a row open a "down" alert, and the first good check closes it ("recovered").
+  The edge watchdog records every automatic repair, and a wrangler login that expired.
+- **Where alerts go:** set `NG_OPS_TELEGRAM_TOKEN` and `NG_OPS_TELEGRAM_CHAT` (your own bot and chat), or
+  `NG_OPS_EMAIL` (needs SMTP). Without them, alerts are only listed in `/ops/status`, and the page says so.
+
+Because the monitor runs on the same machine, it cannot report the machine itself being down: an external
+uptime check (for example UptimeRobot) on `https://<site>/healthz` still covers that case.
+
+**Edge watchdog (workers.dev + Quick Tunnels).**
+- **What it does:** every 3 minutes, `edge/watchdog.sh` compares each tunnel's trycloudflare address with
+  the one the Workers were last pointed at, and probes the public hosts for 530/502/1033.
+- **When it acts:** on a change it re-runs `edge/deploy-workers.sh`, at most once every 5 minutes.
+- **Tested:** restarting `tunnel-merch` took the store down with HTTP 530; it was back about 2 minutes
+  after the next watchdog run, with no manual step.
 
 ## 7. Rotating secrets
 
@@ -222,7 +251,8 @@ All secrets live in `deploy/.env` on the server. After editing it, apply with
 | `NG_SEED_PASSWORD`, `AMAZOO_*_PASSWORD` | These are seed values. Change the account passwords in the apps instead. | Editing `.env` alone does not change existing accounts. |
 | `AMAZOO_SESSION_SECRET` | New `openssl rand -hex 32` | Logs out every Amazoo session. |
 | `POSTGRES_PASSWORD` | First `ALTER USER noosguard PASSWORD '<new>'` via `psql`, then update `.env`, then `up -d` | The postgres image reads the variable only on first init, so the ALTER must come first. |
-| Merchant API keys / webhook secret | Rotate in the NoosGuard console (Developers), then update `NG_AMAZOO_*` and Amazoo's settings | Old key stops working at once. |
+| Merchant API keys | API & webhook → **Roll**: a new key now, the old one keeps working for 24 h. Deploy the new key, then the old one expires by itself. | **Revoke** instead stops a key at once (leaked key). |
+| Merchant webhook secret | API & webhook → **Rotate secret**: for 24 h every webhook carries two `v1` signatures (new and old secret). | Verifiers must accept any matching `v1`: `@noosguard/node` ≥ 1.2.0, the WooCommerce plugin, Amazoo and the dashboard code samples do. Older code that reads one `v1` should be updated first. |
 | `NG_SECRETS_KEY` | **Do not rotate in place.** It encrypts tenant webhook secrets in the database. Changing it makes them unreadable. Rotation needs a re-encryption step that does not exist yet. | Track it as a known gap. |
 | SSH keys, provider API tokens | Provider console | n/a |
 
@@ -277,3 +307,26 @@ When the database should move off the VPS (see the research doc, production path
 | `NG_TRUST_PROXY` | compose (`true`) | Trust `X-Forwarded-For` from Caddy for rate limiting. Before adding a CDN in front of Caddy, configure Caddy `trusted_proxies`. |
 | `NG_WEBHOOK_INTERNAL_HOSTS` | compose (`amazoo`) | The only internal hostnames webhooks may reach; every other private/loopback/metadata destination is refused. |
 | `NG_LAB_MAX_CONCURRENT` | optional (default 3) | Platform-wide cap on concurrent Sandbox Lab runs. |
+
+## 11. Your own domain instead of workers.dev (runbook, nothing done automatically)
+
+1. **Add the zone.** Add the domain to Cloudflare, or point its nameservers there.
+2. **Switch to a named tunnel.** Replace Quick Tunnels with one named tunnel (`cloudflared tunnel create noosguard`)
+   whose ingress maps:
+   - `site.<domain>`, `dash.<domain>`, `id.<domain>`, `admin.<domain>` → `http://caddy:80`
+   - `shop.<domain>` → Amazoo
+   - `merch.<domain>` → the store
+
+   Named tunnels keep a fixed address, so the watchdog is no longer needed.
+3. **Set the hosts.** Put the new hostnames in `.env`:
+   - `NG_HOST_SITE`, `NG_HOST_DASH`, `NG_HOST_ID`, `NG_HOST_ADMIN`
+   - `SHOP_DOMAIN`, `MERCH_DOMAIN`
+
+   Then rebuild: `docker compose … up -d --build`. The SPA bakes its hosts in at build time.
+4. **Update dependants:**
+   - merchants' allowed origins and webhook URLs, the Stripe/PayPal webhook endpoints (the store registers
+     its own on start), and passkeys;
+   - NoosID passkeys are bound to the `id.` host's domain, so users enroll again on the new domain.
+5. **Keep the old addresses.** Keep the workers.dev Workers running for a while as redirects, then remove them.
+
+Changing DNS or buying a domain is the owner's decision: none of this happens without it.

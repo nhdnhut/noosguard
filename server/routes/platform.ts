@@ -7,6 +7,7 @@ import { badRequest, conflict, forbidden, notFound, parse, readJson } from '../l
 import fs from 'node:fs';
 import { audit } from '../services/audit';
 import { statusReport } from '../services/monitor';
+import { opsHealth } from '../services/opsAlerts';
 import { mapData, mapSessions } from '../services/map';
 import { issueReset } from '../services/passwords';
 import { artifactFile, queueRun, runnerConfigured } from './testruns';
@@ -553,7 +554,7 @@ export function platformRoutes(db: Db) {
     const [last] = await db.query(
       `SELECT id, status, finished_at, summary->'totals' AS totals FROM test_runs WHERE status IN ('PASSED','FAILED','ERROR') ORDER BY finished_at DESC LIMIT 1`,
     );
-    return c.json({ ...(await statusReport(db)), lastTestRun: last ?? null });
+    return c.json({ ...(await statusReport(db)), lastTestRun: last ?? null, ops: await opsHealth(db) });
   });
 
   /* ------------------------------------------------------------ audit */

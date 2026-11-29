@@ -22,6 +22,19 @@ import { setHoldNotifier } from './services/trust';
 import { openHoldCase } from './services/cases';
 import { notifyUser } from './services/push';
 
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 const SDK_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sdk');
 
 export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
@@ -32,6 +45,12 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
     c.header('x-content-type-options', 'nosniff');
     c.header('referrer-policy', 'strict-origin-when-cross-origin');
     if (!c.req.path.startsWith('/sdk/')) c.header('x-frame-options', 'DENY');
+    // The console, site and NoosID pages load only our own bundles (plus Google
+    // Fonts CSS). Inline styles stay allowed for React style props; inline
+    // scripts never are. Responses that set their own policy keep it.
+    if ((c.res.headers.get('content-type') ?? '').includes('text/html') && !c.res.headers.get('content-security-policy')) {
+      c.header('content-security-policy', CSP);
+    }
   });
 
   app.onError((err, c) => errorResponse(err, c));
@@ -129,7 +148,8 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   app.get('/api/public/status', async (c) => {
     c.header('cache-control', 'public, max-age=60');
     const r = await statusReport(db);
-    return c.json({ generatedAt: r.generatedAt, targets: r.targets.map(({ url: _u, ...t }) => t) });
+    const [b] = await db.query<{ at: string }>(`SELECT MAX(created_at) AS at FROM ops_backups WHERE kind='restore_check' AND ok`);
+    return c.json({ generatedAt: r.generatedAt, targets: r.targets.map(({ url: _u, ...t }) => t), lastVerifiedBackup: b?.at ?? null });
   });
   app.route('/api', consoleRoutes(db));
 

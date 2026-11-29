@@ -81,7 +81,7 @@ export const siteVi: SiteMessages = {
   },
   statusPage: {
     title: 'Trạng thái NoosGuard',
-    subtitle: 'Kiểm tra trực tiếp mọi địa chỉ công khai, mỗi 10 phút từ máy chủ. Số liệu chỉ đến từ các lần kiểm tra đó.',
+    subtitle: 'Kiểm tra trực tiếp mọi địa chỉ công khai, mỗi 5 phút từ máy chủ. Số liệu chỉ đến từ các lần kiểm tra đó.',
     up: 'Hoạt động bình thường',
     down: 'Gián đoạn',
     noData: 'Chưa có dữ liệu',

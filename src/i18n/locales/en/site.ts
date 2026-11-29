@@ -79,7 +79,7 @@ export const siteEn = {
   },
   statusPage: {
     title: 'NoosGuard status',
-    subtitle: 'Live checks of every public address, every 10 minutes from our server. Numbers come only from those checks.',
+    subtitle: 'Live checks of every public address, every 5 minutes from our server. Numbers come only from those checks.',
     up: 'Operational',
     down: 'Disruption',
     noData: 'No data yet',

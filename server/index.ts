@@ -11,6 +11,7 @@ import { monitorTargets, runChecks } from './services/monitor';
 import { autoDecideHeld } from './services/autodecide';
 import { detectAnomalies } from './services/anomaly';
 import { syncCases } from './services/cases';
+import { evaluateUptime } from './services/opsAlerts';
 import { expireStaleRuns, queueRun } from './routes/testruns';
 import { purgeExpired } from './services/retention';
 import { track } from './lib/heartbeat';
@@ -44,8 +45,12 @@ if (role !== 'web') {
   const auto = track('auto-decide', 300_000, () => autoDecideHeld(db));
   timers.push(setInterval(auto, 300_000));
   if (monitorTargets().length) {
-    const monitor = track('uptime-monitor', 600_000, () => runChecks(db));
-    timers.push(setInterval(monitor, 600_000));
+    // Every 5 minutes; two failed checks in a row alert the operators.
+    const monitor = track('uptime-monitor', 300_000, async () => {
+      await runChecks(db);
+      await evaluateUptime(db);
+    });
+    timers.push(setInterval(monitor, 300_000));
     timers.push(setTimeout(monitor, 15_000));
   }
   if (process.env.NG_RUNNER_TOKEN) {

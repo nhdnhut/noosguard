@@ -29,6 +29,6 @@ fi
 # The plugin, exactly as a merchant downloads it from NoosGuard.
 php -r 'copy("http://noosguard:8787/sdk/noosguard-woocommerce-1.0.0.zip", "/tmp/ng.zip") or exit(1);'
 wp plugin install /tmp/ng.zip --force --activate
-wp option update noosguard_wc_settings "{\"enabled\":\"yes\",\"api_base\":\"http://noosguard:8787\",\"script_base\":\"https://site.noosguard.workers.dev\",\"secret_key\":\"$WP_NG_SECRET_KEY\",\"publishable_key\":\"$WP_NG_PK\",\"webhook_secret\":\"$WP_NG_WEBHOOK_SECRET\",\"fail_mode\":\"auto\"}" --format=json --autoload=no
+wp option update noosguard_wc_settings "{\"enabled\":\"yes\",\"api_base\":\"http://noosguard:8787\",\"script_base\":\"https://site.noosguard.workers.dev\",\"secret_key\":\"$WP_NG_SECRET_KEY\",\"publishable_key\":\"$WP_NG_PK\",\"webhook_secret\":\"$WP_NG_WEBHOOK_SECRET\",\"fail_mode\":\"auto\"}" --format=json --autoload=no || echo "[wp-test] NoosGuard settings unchanged"
 wp rewrite structure '/%postname%/' --hard >/dev/null
 echo "[wp-test] ready: http://wp-test (checkout page $CHECKOUT)"

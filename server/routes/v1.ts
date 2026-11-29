@@ -106,6 +106,8 @@ export function routeShape(p: string) {
 }
 
 const deviceLimit = limiter(120, 60_000);
+const perKey = limiter(1200, 60_000);
+const badKeyByIp = limiter(60, 10 * 60_000);
 
 export function v1Routes(db: Db) {
   const app = new Hono<Vars>();
@@ -207,7 +209,21 @@ export function v1Routes(db: Db) {
 
   app.use('*', async (c, next) => {
     const auth = c.req.header('authorization') ?? '';
-    const tenant = await tenantFromApiKey(db, auth.replace(/^Bearer\s+/i, ''));
+    const ip = clientIp(c);
+    if (badKeyByIp.blocked(ip)) return c.json({ error: { code: 'rate_limited', message: 'Too many requests with an invalid API key.' } }, 429);
+    let tenant: Awaited<ReturnType<typeof tenantFromApiKey>>;
+    try {
+      tenant = await tenantFromApiKey(db, auth.replace(/^Bearer\s+/i, ''));
+    } catch (err) {
+      badKeyByIp.hit(ip);
+      throw err;
+    }
+    // Per key: generous for a real shop, a ceiling for a leaked key or a runaway loop.
+    if (perKey.blocked(tenant.keyId)) {
+      c.header('retry-after', '60');
+      return c.json({ error: { code: 'rate_limited', message: 'Too many requests for this API key (1200 per minute). Slow down and retry.' } }, 429);
+    }
+    perKey.hit(tenant.keyId);
     c.set('tenant', tenant);
     c.header('noosguard-mode', tenant.livemode ? 'live' : 'test');
     publish(tenant, 'api.request', { method: c.req.method, path: c.req.path });
@@ -318,7 +334,7 @@ export function v1Routes(db: Db) {
   app.post('/devices/enroll', async (c) => {
     const tenant = c.get('tenant');
     const body = parse(
-      z.object({ customerRef: ref, publicJwk: z.record(z.unknown()), userAgent: z.string().max(300).optional() }),
+      z.object({ customerRef: ref, publicJwk: z.record(z.string(), z.unknown()), userAgent: z.string().max(300).optional() }),
       await readJson(c),
     );
     return c.json(await db.tx((q) => enrollDevice(q, tenant, body)), 201);

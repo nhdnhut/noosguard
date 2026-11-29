@@ -17,6 +17,16 @@ test('verifies NoosGuard webhook signatures and rejects tampering and replays', 
   assert.throws(() => verifyWebhook(body, undefined, secret), /Missing/);
 });
 
+test('accepts either v1 during a webhook secret rotation, and only those', () => {
+  const t = Math.floor(Date.now() / 1000);
+  const body = JSON.stringify({ id: 'evt_r', event: 'session.released', data: {} });
+  const h = (s) => crypto.createHmac('sha256', s).update(`${t}.${body}`).digest('hex');
+  const header = `t=${t},v1=${h('whsec_new')},v1=${h('whsec_old')}`;
+  assert.equal(verifyWebhook(body, header, 'whsec_new').event, 'session.released');
+  assert.equal(verifyWebhook(body, header, 'whsec_old').event, 'session.released');
+  assert.throws(() => verifyWebhook(body, header, 'whsec_other'), NoosGuardError);
+});
+
 test('refuses publishable keys on the server', () => {
   assert.throws(() => new NoosGuard({ apiKey: 'ngp_test_abc' }), /secret key/);
 });

@@ -44,8 +44,8 @@ const credentialJson = z.object({
   id: z.string().max(1400),
   rawId: z.string().max(1400),
   type: z.literal('public-key'),
-  response: z.record(z.unknown()),
-  clientExtensionResults: z.record(z.unknown()).default({}),
+  response: z.record(z.string(), z.unknown()),
+  clientExtensionResults: z.record(z.string(), z.unknown()).default({}),
   authenticatorAttachment: z.enum(['platform', 'cross-platform']).nullish(),
 });
 

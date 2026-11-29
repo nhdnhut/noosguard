@@ -1048,6 +1048,10 @@ export const consoleVi: ConsoleMessages = {
     scope: 'Phạm vi trung thực',
   },
   integrations: {
+    roll: 'Đổi khóa',
+    rollHint: 'Cấp khóa mới ngay; khóa này vẫn dùng được 24 giờ để bạn kịp triển khai khóa mới mà không gián đoạn.',
+    expires: 'Hết hạn {when}',
+    rotateHint: 'Khi đổi, khóa cũ vẫn ký song song với khóa mới trong 24 giờ (hai chữ ký v1). SDK 1.2+, plugin WooCommerce và code mẫu đều chấp nhận chữ ký nào khớp.',
     title: 'Tích hợp & API',
     subtitle: 'Khóa API máy chủ, gửi webhook và đoạn mã SDK trình duyệt cho merchant.',
     keysTitle: 'Khóa API bí mật',

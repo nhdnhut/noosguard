@@ -31,5 +31,6 @@ check( 'rejects a missing header', 'missing_signature' === NoosGuard_Webhook_Sig
 check( 'rejects a malformed header', 'malformed_signature' === NoosGuard_Webhook_Signature::verify( $body, 't=abc,v1=zz', $secret, 300, $now ) );
 check( 'refuses when no secret is configured', 'not_configured' === NoosGuard_Webhook_Signature::verify( $body, $sign( '', $body, $now ), '', 300, $now ) );
 check( 'accepts upper-case hex', is_array( NoosGuard_Webhook_Signature::verify( $body, 't=' . $now . ',v1=' . strtoupper( hash_hmac( 'sha256', $now . '.' . $body, $secret ) ), $secret, 300, $now ) ) );
+check( 'accepts either signature during a rotation', is_array( NoosGuard_Webhook_Signature::verify( $body, $sign( 'new-secret', $body, $now ) . ',v1=' . hash_hmac( 'sha256', $now . '.' . $body, $secret ), $secret, 300, $now ) ) );
 
 exit( $failures ? 1 : 0 );

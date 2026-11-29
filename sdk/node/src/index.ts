@@ -166,7 +166,7 @@ export class NoosGuard {
           headers: {
             authorization: `Bearer ${this.key}`,
             'content-type': 'application/json',
-            'user-agent': 'noosguard-node/1.1.0',
+            'user-agent': 'noosguard-node/1.2.0',
             ...(key ? { 'idempotency-key': key } : {}),
           },
           body: body === undefined ? undefined : JSON.stringify(body),
@@ -292,19 +292,22 @@ export function verifyWebhook<T = Record<string, unknown>>(
 ): WebhookEvent<T> {
   const header = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;
   if (!header || !secret) throw new NoosGuardError(400, 'invalid_signature', 'Missing NoosGuard signature or webhook secret.');
-  const parts = Object.fromEntries(
-    header.split(',').map((p) => {
-      const i = p.indexOf('=');
-      return [p.slice(0, i).trim(), p.slice(i + 1).trim()];
-    }),
-  );
-  const t = Number(parts.t);
-  if (!Number.isFinite(t) || !parts.v1) throw new NoosGuardError(400, 'invalid_signature', 'Malformed NoosGuard signature header.');
+  // During a secret rotation NoosGuard sends one v1 per valid secret: any match is enough.
+  const pairs = header.split(',').map((p) => {
+    const i = p.indexOf('=');
+    return [p.slice(0, i).trim(), p.slice(i + 1).trim()] as const;
+  });
+  const t = Number(pairs.find(([k]) => k === 't')?.[1]);
+  const v1 = pairs.filter(([k]) => k === 'v1').map(([, v]) => v);
+  if (!Number.isFinite(t) || !v1.length) throw new NoosGuardError(400, 'invalid_signature', 'Malformed NoosGuard signature header.');
   if (Math.abs(Date.now() / 1000 - t) > toleranceSec) throw new NoosGuardError(400, 'invalid_signature', 'Webhook timestamp is too old (possible replay).');
   const body = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
   const expected = crypto.createHmac('sha256', secret).update(`${t}.${body}`).digest();
-  const given = Buffer.from(String(parts.v1), 'hex');
-  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+  const matches = v1.some((sig) => {
+    const given = Buffer.from(sig, 'hex');
+    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+  });
+  if (!matches) {
     throw new NoosGuardError(400, 'invalid_signature', 'NoosGuard webhook signature does not match.');
   }
   return JSON.parse(body) as WebhookEvent<T>;

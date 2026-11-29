@@ -21,8 +21,17 @@ export async function enqueueWebhook(
   return payload.id;
 }
 
-export function signWebhook(secret: string, body: string, t = Math.floor(Date.now() / 1000)) {
-  return `t=${t},v1=${hmacHex(secret, `${t}.${body}`)}`;
+/** `t=<unix>,v1=<hmac>[,v1=<hmac with the previous secret>]`: during a rotation's
+    grace period both secrets sign, and verifiers accept any matching v1. */
+export function signWebhook(secret: string, body: string, t = Math.floor(Date.now() / 1000), previous?: string | null) {
+  const v1 = [secret, ...(previous ? [previous] : [])].map((s) => `v1=${hmacHex(s, `${t}.${body}`)}`);
+  return `t=${t},${v1.join(',')}`;
+}
+
+/** The previous secret while its grace period lasts, else null. */
+export function previousSecret(t: { webhook_secret_prev_enc?: string | null; webhook_secret_prev_until?: string | Date | null }) {
+  if (!t.webhook_secret_prev_enc || !t.webhook_secret_prev_until || new Date(t.webhook_secret_prev_until).getTime() < Date.now()) return null;
+  return decryptSecret(t.webhook_secret_prev_enc);
 }
 
 let running = false;
@@ -39,6 +48,8 @@ export async function dispatchWebhooks(db: Db) {
       livemode: boolean;
       webhook_url: string | null;
       webhook_secret_enc: string | null;
+      webhook_secret_prev_enc: string | null;
+      webhook_secret_prev_until: string | null;
       event: string;
     }>(
       // Claim due deliveries with a 60 s lease (SKIP LOCKED), so several app
@@ -50,7 +61,7 @@ export async function dispatchWebhooks(db: Db) {
            WHERE status IN ('PENDING','RETRYING') AND next_attempt_at <= NOW()
            ORDER BY created_at LIMIT 20 FOR UPDATE SKIP LOCKED)
          RETURNING id, payload, attempts, event, tenant_id, livemode)
-       SELECT d.id, d.payload, d.attempts, d.event, d.tenant_id, d.livemode, t.webhook_url, t.webhook_secret_enc
+       SELECT d.id, d.payload, d.attempts, d.event, d.tenant_id, d.livemode, t.webhook_url, t.webhook_secret_enc, t.webhook_secret_prev_enc, t.webhook_secret_prev_until
        FROM claimed d JOIN tenants t ON t.id = d.tenant_id`,
     );
     for (const d of due) {
@@ -74,7 +85,7 @@ export async function dispatchWebhooks(db: Db) {
           headers: {
             'content-type': 'application/json',
             'x-noosguard-event': d.event,
-            'x-noosguard-signature': signWebhook(decryptSecret(d.webhook_secret_enc), body),
+            'x-noosguard-signature': signWebhook(decryptSecret(d.webhook_secret_enc), body, undefined, previousSecret(d)),
           },
           body,
           signal: AbortSignal.timeout(8000),
