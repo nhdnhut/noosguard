@@ -160,6 +160,7 @@ export function GeoMap({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
+  const spinStop = useRef<() => void>(() => undefined);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const latest = useRef({ data, onHover, onPick });
@@ -227,6 +228,10 @@ export function GeoMap({
       });
       setReady(true);
     });
+    // The globe turns slowly until someone touches the map, then stays put.
+    let touched = false;
+    for (const ev of ['mousedown', 'wheel', 'touchstart', 'dragstart'] as const) m.on(ev, () => (touched = true));
+    spinStop.current = () => (touched = true);
     // Deny clusters pulse; arcs flow.
     let frame = 0;
     let raf = 0;
@@ -240,6 +245,10 @@ export function GeoMap({
       if (m.getLayer('arcs') && frame % 6 === 0) {
         const step = (frame / 6) % 4;
         m.setPaintProperty('arcs', 'line-dasharray', [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5]][step] as never);
+      }
+      if (!touched && m.getProjection()?.type === 'globe' && !m.isMoving()) {
+        const c = m.getCenter();
+        m.jumpTo({ center: [c.lng + 0.06, c.lat] });
       }
       raf = requestAnimationFrame(tick);
     };
@@ -272,6 +281,7 @@ export function GeoMap({
   useEffect(() => {
     const m = map.current;
     if (!m || !ready || !focus) return;
+    spinStop.current();
     m.flyTo({ center: [focus.lon, focus.lat], zoom: focus.zoom, speed: 0.9, essential: true });
   }, [focus, ready]);
 

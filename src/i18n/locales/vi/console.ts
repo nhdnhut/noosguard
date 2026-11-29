@@ -308,6 +308,8 @@ export const consoleVi: ConsoleMessages = {
     empty: 'Không có giao dịch nào khớp bộ lọc.',
   },
   network: {
+    showAll: 'Hiện tất cả {n} cụm',
+    showTop: 'Chỉ hiện {n} cụm nổi bật',
     nav: 'Mạng lưới giao dịch',
     title: 'Mạng lưới giao dịch',
     subtitle: 'Khách hàng được nối với nhau qua thiết bị và thẻ dùng chung. Các nhóm tài khoản dùng chung một thiết bị hay một thẻ hiện thành cụm; NoosAI đọc từng cụm từ chính số liệu của nó.',

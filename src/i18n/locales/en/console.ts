@@ -306,6 +306,8 @@ export const consoleEn = {
     empty: 'No payments match these filters.',
   },
   network: {
+    showAll: 'Show all {n} clusters',
+    showTop: 'Show the {n} top clusters only',
     nav: 'Transaction network',
     title: 'Transaction network',
     subtitle: 'Customers linked by the devices and cards they share. Rings of accounts on one device or one card show up as clusters; NoosAI reads each one from its numbers.',
