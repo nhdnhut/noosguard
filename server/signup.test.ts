@@ -9,7 +9,14 @@ vi.mock('./services/mail', () => ({
     sent.push(m);
     return true;
   },
+  deliverMail: async (m: { to: string; subject: string; text: string }) => {
+    if (!mailOn) return { ok: false, error: 'not_configured' };
+    sent.push(m);
+    return { ok: true, messageId: 'test' };
+  },
+  mailStatus: () => ({ configured: mailOn, host: 'smtp.test', from: 'NoosGuard <ng@test>', staffInbox: null }),
   dashUrl: (p: string) => `https://dash.test${p}`,
+  opsUrl: (p: string) => `https://admin.test${p}`,
 }));
 
 const { buildApp } = await import('./app');
@@ -51,7 +58,7 @@ describe('signup', () => {
 describe('forgot password', () => {
   it('says honestly when email cannot be sent, and never reveals whether an account exists', async () => {
     mailOn = false;
-    expect(await (await post('/auth/forgot', { email: 'lan@shop.vn' }, '198.51.100.1')).json()).toEqual({ mail: false });
+    expect(await (await post('/auth/forgot', { email: 'lan@shop.vn' }, '198.51.100.1')).json()).toEqual({ mail: false, queued: true });
     mailOn = true;
     const known = await (await post('/auth/forgot', { email: 'lan@shop.vn' }, '198.51.100.2')).json();
     const unknown = await (await post('/auth/forgot', { email: 'nobody@shop.vn' }, '198.51.100.2')).json();

@@ -1,0 +1,186 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+/* Email: every template renders in both languages with escaped values, sends
+   are logged without bodies, optional kinds can be switched off (security
+   ones cannot), and sign-in alerts fire only for a new device and network. */
+
+const sent: Array<{ to: string; subject: string; text: string; html?: string }> = [];
+vi.mock('./services/mail', () => ({
+  mailConfigured: () => true,
+  sendMail: async (m: { to: string; subject: string; text: string }) => (sent.push(m), true),
+  deliverMail: async (m: { to: string; subject: string; text: string; html?: string }) => {
+    if (m.to.endsWith('@bounce.test')) return { ok: false, error: '550 mailbox unavailable' };
+    sent.push(m);
+    return { ok: true, messageId: `<${sent.length}@test>` };
+  },
+  mailStatus: () => ({ configured: true, host: 'smtp.test:465', from: 'NoosGuard <ng@test>', staffInbox: 'staff@test' }),
+  dashUrl: (p: string) => `https://dash.test${p}`,
+  opsUrl: (p: string) => `https://admin.test${p}`,
+}));
+
+const { buildApp } = await import('./app');
+const { migrate, openDb } = await import('./db');
+const { seed } = await import('./seed');
+const { MAIL_KINDS, renderMail, sampleData } = await import('./services/mailTemplates');
+const { sendTemplate } = await import('./services/mailer');
+
+type Db = Awaited<ReturnType<typeof openDb>>;
+let db: Db;
+let app: ReturnType<typeof buildApp>;
+
+const call = (path: string, init: { method?: string; body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) =>
+  app.request(path, {
+    method: init.method ?? (init.body ? 'POST' : 'GET'),
+    headers: { 'content-type': 'application/json', 'x-noosguard-console': '1', ...(init.cookie ? { cookie: init.cookie } : {}), ...init.headers },
+    body: init.body ? JSON.stringify(init.body) : undefined,
+  });
+async function login(email: string, password: string, headers: Record<string, string> = {}) {
+  const r = await call('/api/auth/login', { body: { email, password }, headers });
+  expect(r.status).toBe(200);
+  return r.headers.get('set-cookie')!.split(';')[0];
+}
+
+beforeAll(async () => {
+  db = await openDb('memory://');
+  await migrate(db);
+  await seed(db, () => undefined);
+  app = buildApp(db);
+  process.env.NG_TRUST_PROXY = 'true';
+  process.env.NG_MAIL_ALLOW_RESERVED = '1';
+});
+
+describe('templates', () => {
+  it('every message renders in Vietnamese and English with a plain-text twin', () => {
+    for (const kind of Object.keys(MAIL_KINDS) as Array<keyof typeof MAIL_KINDS>) {
+      for (const locale of ['vi', 'en'] as const) {
+        const m = renderMail(kind, sampleData(kind, 'https://dash.test') as never, locale);
+        expect(m.subject.length, kind).toBeGreaterThan(5);
+        expect(m.html).toContain(`<html lang="${locale}">`);
+        expect(m.html).toContain('Human centered. AI powered.');
+        expect(m.text.length, kind).toBeGreaterThan(40);
+      }
+    }
+  });
+  it('escapes what people typed and keeps subjects on one line', () => {
+    const m = renderMail('welcome', { name: '<script>alert(1)</script>\nBcc: x@evil.test', company: '"Shop" & <b>', loginUrl: 'https://dash.test/admin' }, 'en');
+    expect(m.html).not.toContain('<script>');
+    expect(m.html).toContain('&lt;script&gt;');
+    expect(m.html).toContain('&quot;Shop&quot; &amp; &lt;b&gt;');
+    expect(m.subject).not.toMatch(/[\r\n]/);
+  });
+  it('buttons only link to http(s)', () => {
+    const m = renderMail('password_reset', { name: 'A', resetUrl: 'javascript:alert(1)', requestedAt: 'now' }, 'en');
+    expect(m.html).not.toContain('javascript:');
+    expect(m.text).not.toContain('javascript:');
+    const ok = renderMail('password_reset', { name: 'A', resetUrl: 'https://dash.test/reset-password?token=abc', requestedAt: 'now' }, 'vi');
+    expect(ok.html).toContain('href="https://dash.test/reset-password?token=abc"');
+    expect(ok.text).toContain('https://dash.test/reset-password?token=abc');
+  });
+});
+
+describe('sending and the log', () => {
+  it('logs sent and failed messages without the body', async () => {
+    expect(await sendTemplate(db, 'test', 'me@test', { to: 'me@test', when: 'now', host: 'smtp.test' })).toBe(true);
+    expect(await sendTemplate(db, 'test', 'x@bounce.test', { to: 'x', when: 'now', host: 'h' })).toBe(false);
+    const rows = await db.query<{ to_email: string; status: string; error: string | null }>(`SELECT to_email, status, error FROM mail_log WHERE kind='test' ORDER BY id`);
+    expect(rows).toEqual([
+      { to_email: 'me@test', status: 'SENT', error: null },
+      { to_email: 'x@bounce.test', status: 'FAILED', error: '550 mailbox unavailable' },
+    ]);
+    const cols = await db.query<{ column_name: string }>(`SELECT column_name FROM information_schema.columns WHERE table_name='mail_log'`);
+    expect(cols.map((c) => c.column_name)).not.toContain('html');
+  });
+
+  it('staff can switch off optional messages but never security ones', async () => {
+    const staff = await login('admin@noosguard.local', 'NoosGuard!2026-demo');
+    expect((await call('/api/ops/mail/kinds/password_reset', { method: 'PATCH', body: { enabled: false }, cookie: staff })).status).toBe(400);
+    expect((await call('/api/ops/mail/kinds/welcome', { method: 'PATCH', body: { enabled: false }, cookie: staff })).status).toBe(200);
+    const before = sent.length;
+    expect(await sendTemplate(db, 'welcome', 'new@test', { name: 'N', company: 'C', loginUrl: 'https://dash.test/admin' })).toBe(false);
+    expect(sent.length).toBe(before);
+    const [row] = await db.query<{ status: string }>(`SELECT status FROM mail_log WHERE kind='welcome' ORDER BY id DESC LIMIT 1`);
+    expect(row.status).toBe('DISABLED');
+    await call('/api/ops/mail/kinds/welcome', { method: 'PATCH', body: { enabled: true }, cookie: staff });
+
+    const page = await (await call('/api/ops/mail', { cookie: staff })).json();
+    expect(page.status.host).toBe('smtp.test:465');
+    expect(JSON.stringify(page)).not.toMatch(/smtps?:\/\/[^"]*@/);
+    expect(page.kinds.find((k: { kind: string }) => k.kind === 'password_reset')).toMatchObject({ required: true, enabled: true });
+    const preview = await (await call('/api/ops/mail/preview/new_signin?locale=vi', { cookie: staff })).json();
+    expect(preview.subject).toContain('Cảnh báo');
+    const test = await call('/api/ops/mail/test', { body: { kind: 'password_changed', locale: 'en' }, cookie: staff });
+    expect(test.status).toBe(200);
+    expect(sent.at(-1)!.to).toBe('admin@noosguard.local');
+  });
+
+  it('a business owner cannot see or change platform email', async () => {
+    const owner = await login('owner@amazoo.local', 'NoosGuard!2026-demo');
+    expect((await call('/api/ops/mail', { cookie: owner })).status).toBe(403);
+    expect((await call('/api/ops/mail/test', { body: { kind: 'test' }, cookie: owner })).status).toBe(403);
+  });
+});
+
+describe('security emails', () => {
+  const lastTo = (email: string, kind: string) => db.query<{ subject: string; locale: string }>(`SELECT subject, locale FROM mail_log WHERE to_email=$1 AND kind=$2 ORDER BY id DESC`, [email, kind]);
+
+  it('signup sends a welcome in the person’s language', async () => {
+    const r = await call('/api/auth/signup', {
+      body: { accountType: 'BUSINESS', company: 'Mail Shop', name: 'Mai', email: 'mai@mail.test', password: 'Mail-shop-pass-2026' },
+      headers: { 'x-forwarded-for': '198.51.100.60', 'x-ng-locale': 'vi' },
+    });
+    expect(r.status).toBe(201);
+    await new Promise((ok) => setTimeout(ok, 50));
+    const [w] = await lastTo('mai@mail.test', 'welcome');
+    expect(w).toMatchObject({ locale: 'vi' });
+    expect(w.subject).toContain('Chào mừng');
+  });
+
+  it('a new device and network gets a sign-in alert; the usual one does not', async () => {
+    const chrome = { 'x-forwarded-for': '198.51.100.61', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36' };
+    await login('mai@mail.test', 'Mail-shop-pass-2026', chrome);
+    await login('mai@mail.test', 'Mail-shop-pass-2026', chrome);
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(await lastTo('mai@mail.test', 'new_signin')).toHaveLength(0);
+    await login('mai@mail.test', 'Mail-shop-pass-2026', { 'x-forwarded-for': '203.0.113.99', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Safari/604.1' });
+    await new Promise((ok) => setTimeout(ok, 50));
+    const alerts = await lastTo('mai@mail.test', 'new_signin');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].subject).toContain('Safari · iOS');
+  });
+
+  it('changing the password sends a security notice', async () => {
+    const cookie = await login('mai@mail.test', 'Mail-shop-pass-2026', { 'x-forwarded-for': '198.51.100.61', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36' });
+    const r = await call('/api/auth/password', { body: { current: 'Mail-shop-pass-2026', next: 'Mail-shop-pass-2027!' }, cookie });
+    expect(r.status).toBe(200);
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(await lastTo('mai@mail.test', 'password_changed')).toHaveLength(1);
+  });
+});
+
+describe('preview page', () => {
+  it('is staff-only, script-free and frameable only by our own pages', async () => {
+    const staff = await login('admin@noosguard.local', 'NoosGuard!2026-demo');
+    const r = await call('/api/ops/mail/preview/welcome/page?locale=en', { cookie: staff });
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'self'");
+    expect(r.headers.get('content-security-policy')).toContain('sandbox');
+    expect(r.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+    expect(await r.text()).toContain('Welcome');
+    expect((await call('/api/ops/mail/preview/welcome/page')).status).toBe(401);
+  });
+});
+
+describe('reserved addresses', () => {
+  it('never sends to example.com or .test addresses, and logs why', async () => {
+    const { undeliverable } = await import('./services/mailer');
+    delete process.env.NG_MAIL_ALLOW_RESERVED;
+    expect(['e2e-1-x@example.com', 'a@blocked.e2e.test', 'b@shop.example', 'c@x.localhost'].every(undeliverable)).toBe(true);
+    expect(['contact.noosforgelab@gmail.com', 'cto@pacific.vn', 'a@example.co'].some(undeliverable)).toBe(false);
+    const before = sent.length;
+    expect(await sendTemplate(db, 'test', 'probe@example.com', { to: 'x', when: 'now', host: 'h' })).toBe(false);
+    expect(sent.length).toBe(before);
+    const [row] = await db.query<{ status: string; error: string }>(`SELECT status, error FROM mail_log WHERE to_email='probe@example.com'`);
+    expect(row).toEqual({ status: 'DISABLED', error: 'reserved_domain' });
+    process.env.NG_MAIL_ALLOW_RESERVED = '1';
+  });
+});

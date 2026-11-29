@@ -71,7 +71,9 @@ services:
       # Email (optional): password resets and welcome mail. Empty = not configured.
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      NG_STAFF_EMAIL: ${NG_STAFF_EMAIL:-}
       NG_DASH_URL: https://${NG_HOST_DASH:-${NG_DOMAIN}}
+      NG_ADMIN_URL: https://${NG_HOST_ADMIN:-${NG_HOST_DASH:-${NG_DOMAIN}}}
       # Phase 5: end-to-end runner (shared token) and uptime monitoring.
       NG_RUNNER_TOKEN: ${NG_RUNNER_TOKEN:-}
       NG_E2E_ARTIFACTS: /app/e2e-artifacts

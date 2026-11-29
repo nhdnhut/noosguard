@@ -11,6 +11,14 @@ export class ConsoleApiError extends Error {
   }
 }
 
+function currentLocale() {
+  try {
+    return window.localStorage.getItem('ng_locale') === 'en' ? 'en' : 'vi';
+  } catch {
+    return 'vi';
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
@@ -18,6 +26,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     headers: {
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(method === 'GET' ? {} : { 'x-noosguard-console': '1' }),
+      // Lets the server write email in the language this person uses.
+      'x-ng-locale': currentLocale(),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

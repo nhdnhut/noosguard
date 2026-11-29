@@ -3,9 +3,15 @@ import { z } from 'zod';
 import type { Db } from '../db';
 import { type ConsoleUser, isPlatform } from '../lib/access';
 import { STAFF_PERMISSIONS, type StaffRole } from '../lib/permissions';
-import { hashPassword, randomToken, uuid } from '../lib/crypto';
-import { badRequest, conflict, forbidden, notFound, parse, readJson } from '../lib/http';
+import { dashUrl, mailStatus, opsUrl } from '../services/mail';
+import { LOGO_PATH, MAIL_KINDS, renderMail, sampleData, type MailKind } from '../services/mailTemplates';
 import fs from 'node:fs';
+
+let logoData: string | null = null;
+const previewLogo = () => (logoData ??= `data:image/png;base64,${fs.readFileSync(LOGO_PATH).toString('base64')}`);
+import { fmtWhen, sendTemplate } from '../services/mailer';
+import { hashPassword, randomToken, uuid } from '../lib/crypto';
+import { ApiError, badRequest, conflict, forbidden, notFound, parse, readJson } from '../lib/http';
 import { audit } from '../services/audit';
 import { statusReport } from '../services/monitor';
 import { opsHealth } from '../services/opsAlerts';
@@ -313,10 +319,20 @@ export function platformRoutes(db: Db) {
     const actor = admin(c.get('user'));
     const id = c.req.param('id');
     if (id === actor.id) throw badRequest('Ask another platform admin to reset your own two-step sign-in.');
-    const [u] = await db.query(`UPDATE users SET totp_enabled_at=NULL, totp_secret_enc=NULL, recovery_codes='{}' WHERE id=$1 RETURNING id`, [id]);
+    const [u] = await db.query<{ id: string; email: string; name: string; role: string; locale: string | null }>(
+      `UPDATE users SET totp_enabled_at=NULL, totp_secret_enc=NULL, recovery_codes='{}' WHERE id=$1 RETURNING id, email, name, role, locale`,
+      [id],
+    );
     if (!u) throw notFound('User not found.');
     await db.query(`DELETE FROM console_sessions WHERE user_id=$1`, [id]);
     await audit(db, actor, 'platform.user_2fa_reset', { target: id });
+    void sendTemplate(
+      db,
+      'twofa_reset',
+      u.email,
+      { name: u.name, when: fmtWhen(), by: c.get('user').email, accountUrl: u.role === 'MERCHANT' ? dashUrl('/admin/account') : opsUrl('/ops/account') },
+      { locale: u.locale, userId: u.id, triggeredBy: actor.id },
+    );
     return c.json({ ok: true });
   });
 
@@ -603,6 +619,101 @@ export function platformRoutes(db: Db) {
     if (!row) throw notFound('No such inquiry.');
     await audit(db, actor, 'platform.inquiry_updated', { target: row.reference, detail: { status: b.status } });
     return c.json({ ok: true });
+  });
+
+  /* ------------------------------------------------------------ email */
+
+  app.get('/mail', async (c) => {
+    const status = c.req.query('status');
+    const kind = c.req.query('kind');
+    const q = like(c.req.query('q'));
+    const args: unknown[] = [];
+    const w: string[] = [];
+    if (status && ['SENT', 'FAILED', 'NOT_CONFIGURED', 'DISABLED'].includes(status)) w.push(`l.status=$${args.push(status)}`);
+    if (kind && kind in MAIL_KINDS) w.push(`l.kind=$${args.push(kind)}`);
+    if (q) w.push(`(l.to_email ILIKE $${args.push(q)} OR l.subject ILIKE $${args.length})`);
+    const log = await db.query(
+      `SELECT l.id, l.kind, l.to_email, l.subject, l.locale, l.status, l.error, l.created_at, t.email AS triggered_by_email
+       FROM mail_log l LEFT JOIN users t ON t.id=l.triggered_by ${w.length ? `WHERE ${w.join(' AND ')}` : ''}
+       ORDER BY l.created_at DESC LIMIT 200`,
+      args,
+    );
+    const stats = await db.query<{ status: string; d1: string; d7: string }>(
+      `SELECT status, COUNT(*) FILTER (WHERE created_at > NOW() - interval '1 day') AS d1, COUNT(*) AS d7
+       FROM mail_log WHERE created_at > NOW() - interval '7 days' GROUP BY status`,
+    );
+    const settings = await db.query<{ kind: string; enabled: boolean; updated_at: string; email: string | null }>(
+      `SELECT s.kind, s.enabled, s.updated_at, u.email FROM mail_settings s LEFT JOIN users u ON u.id=s.updated_by`,
+    );
+    const last = await db.query<{ kind: string; at: string }>(`SELECT kind, MAX(created_at) AS at FROM mail_log WHERE status='SENT' GROUP BY kind`);
+    const kinds = (Object.keys(MAIL_KINDS) as MailKind[]).map((k) => {
+      const s = settings.find((x) => x.kind === k);
+      return {
+        kind: k,
+        ...MAIL_KINDS[k],
+        enabled: MAIL_KINDS[k].required || (s ? s.enabled : true),
+        changedBy: s?.email ?? null,
+        changedAt: s?.updated_at ?? null,
+        lastSentAt: last.find((x) => x.kind === k)?.at ?? null,
+      };
+    });
+    return c.json({
+      status: mailStatus(),
+      stats: Object.fromEntries(stats.map((s) => [s.status, { day: Number(s.d1), week: Number(s.d7) }])),
+      kinds,
+      log,
+    });
+  });
+
+  /** The real template, filled with example data, as HTML (shown in a sandboxed frame). */
+  app.get('/mail/preview/:kind', async (c) => {
+    const kind = c.req.param('kind') as MailKind;
+    if (!(kind in MAIL_KINDS)) throw notFound('No such email.');
+    const m = renderMail(kind, sampleData(kind, dashUrl('')) as never, c.req.query('locale') === 'en' ? 'en' : 'vi', previewLogo());
+    return c.json({ subject: m.subject, html: m.html, text: m.text });
+  });
+
+  /** The same preview as its own page, for the console's preview frame: no scripts,
+      nothing loaded from elsewhere, framed only by our own pages. */
+  app.get('/mail/preview/:kind/page', async (c) => {
+    const kind = c.req.param('kind') as MailKind;
+    if (!(kind in MAIL_KINDS)) throw notFound('No such email.');
+    const m = renderMail(kind, sampleData(kind, dashUrl('')) as never, c.req.query('locale') === 'en' ? 'en' : 'vi', previewLogo());
+    c.header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; sandbox");
+    c.header('x-frame-options', 'SAMEORIGIN');
+    c.header('cache-control', 'no-store');
+    return c.html(m.html);
+  });
+
+  app.patch('/mail/kinds/:kind', async (c) => {
+    const actor = admin(c.get('user'));
+    const kind = c.req.param('kind') as MailKind;
+    if (!(kind in MAIL_KINDS)) throw notFound('No such email.');
+    if (MAIL_KINDS[kind].required) throw badRequest('Security and password emails cannot be turned off.');
+    const b = parse(z.object({ enabled: z.boolean() }), await readJson(c));
+    await db.query(
+      `INSERT INTO mail_settings (kind, enabled, updated_by, updated_at) VALUES ($1,$2,$3,NOW())
+       ON CONFLICT (kind) DO UPDATE SET enabled=EXCLUDED.enabled, updated_by=EXCLUDED.updated_by, updated_at=NOW()`,
+      [kind, b.enabled, actor.id],
+    );
+    await audit(db, actor, 'platform.mail_kind_updated', { target: kind, detail: { enabled: b.enabled } });
+    return c.json({ ok: true });
+  });
+
+  /** Sends one template with example data to the signed-in admin's own address. */
+  app.post('/mail/test', async (c) => {
+    const actor = admin(c.get('user'));
+    const me = c.get('user');
+    const b = parse(z.object({ kind: z.string().max(40).default('test'), locale: z.enum(['vi', 'en']).default('vi') }), await readJson(c));
+    const kind = b.kind as MailKind;
+    if (!(kind in MAIL_KINDS)) throw notFound('No such email.');
+    if (!mailStatus().configured) throw new ApiError(409, 'mail_not_configured', 'Email is not configured on this deployment.');
+    const data = kind === 'test' ? { to: me.email, when: fmtWhen(), host: mailStatus().host ?? '-' } : sampleData(kind, dashUrl(''));
+    // Logged like any send; the on/off switch does not block a test.
+    const ok = await sendTemplate(db, kind, me.email, data as never, { locale: b.locale, triggeredBy: actor.id, force: true });
+    await audit(db, actor, 'platform.mail_test_sent', { target: kind });
+    if (!ok) throw new ApiError(502, 'mail_failed', 'The SMTP server did not accept the message. See the log below.');
+    return c.json({ ok: true, to: me.email });
   });
 
   /* ------------------------------------------------------------ audit */

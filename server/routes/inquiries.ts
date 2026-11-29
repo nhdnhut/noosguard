@@ -4,7 +4,8 @@ import type { Db } from '../db';
 import { uuid } from '../lib/crypto';
 import { clientIp, limiter } from '../lib/clientIp';
 import { ApiError, badRequest, parse, readJson } from '../lib/http';
-import { sendMail } from '../services/mail';
+import { opsUrl } from '../services/mail';
+import { sendTemplate } from '../services/mailer';
 
 /* Public contact / enterprise inquiries (site → /api/public/inquiries).
    Stored for platform staff (Ops → Inquiries) and, when mail is set up,
@@ -42,12 +43,28 @@ export function inquiryRoutes(db: Db) {
     );
     const to = process.env.NG_STAFF_EMAIL;
     const mailed = to
-      ? await sendMail({
+      ? await sendTemplate(
+          db,
+          'inquiry_staff',
           to,
-          subject: `[NoosGuard] Inquiry ${reference} from ${b.companyName}`,
-          text: `${b.companyName} (${b.role}) <${b.businessEmail}>\nIndustry: ${b.industry}\nVolume: ${b.transactionVolume || '-'}\nModules: ${b.integrationInterests.join(', ')}\nFocus: ${b.deploymentRequirements}\n\n${b.message}\n\nOpen it in Ops → Inquiries.`,
-        }).catch(() => false)
+          {
+            company: b.companyName,
+            email: b.businessEmail,
+            role: b.role,
+            industry: b.industry,
+            volume: b.transactionVolume || '—',
+            modules: b.integrationInterests.join(', ') || '—',
+            focus: b.deploymentRequirements,
+            message: b.message,
+            reference,
+            opsUrl: opsUrl('/ops/inquiries'),
+          },
+          { locale: 'vi', replyTo: b.businessEmail },
+        )
       : false;
+    // Receipt to the sender: reference only, never their message text (so the
+    // form cannot be used to send arbitrary content to arbitrary addresses).
+    void sendTemplate(db, 'inquiry_receipt', b.businessEmail, { company: b.companyName.slice(0, 80), reference, message: '' }, { locale: b.locale === 'en' ? 'en' : 'vi' });
     return c.json({ reference, receivedAt: new Date().toISOString(), emailed: mailed }, 201);
   });
   return app;

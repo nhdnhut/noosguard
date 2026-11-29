@@ -717,7 +717,7 @@ export const consoleEn = {
       subtitle: 'Enter the email you sign in with. We will email a link to choose a new password.',
       submit: 'Send reset link',
       sent: 'If an account uses {email}, a reset link is on its way. It works for 24 hours. Check spam too.',
-      noMail: 'This deployment cannot send email yet. Write to {contact} from the account’s email and NoosGuard staff will send you a one-time link.',
+      noMail: 'Request received. If this email has an account, NoosGuard staff will confirm it is you and send a one-time link to it. In a hurry? Write to {contact} from that address.',
       back: 'Back to sign in',
     },
     noAccount: 'New to NoosGuard?',

@@ -3,7 +3,8 @@ import type { TenantContext } from '../lib/access';
 import { uuid } from '../lib/crypto';
 import { badRequest, conflict, forbidden, notFound } from '../lib/http';
 import { audit, SYSTEM, type Actor } from './audit';
-import { dashUrl, mailConfigured, sendMail } from './mail';
+import { dashUrl, mailConfigured } from './mail';
+import { sendTemplate } from './mailer';
 import { addLabel } from './ml/registry';
 import { notifyTenant } from './notify';
 import { merchantDecision, type Tenant } from './trust';
@@ -151,8 +152,10 @@ export async function syncCases(db: Db) {
     await event(db, o.id, SYSTEM, 'overdue');
     const k = `${o.tenant_id}|${o.livemode}`;
     groups.set(k, [...(groups.get(k) ?? []), o]);
-    const text = `Case #${o.number}: ${o.title}\n${dashUrl(`/admin/cases/${o.id}`)}`;
-    if (o.email && mailConfigured()) void sendMail({ to: o.email, subject: `Case #${o.number} is overdue`, text }).catch(() => undefined);
+    if (o.email && mailConfigured()) {
+      const [r] = await db.query<{ id: string; locale: string | null }>(`SELECT id, locale FROM users WHERE email=$1`, [o.email]);
+      void sendTemplate(db, 'case_overdue', o.email, { number: o.number, title: o.title, caseUrl: dashUrl(`/admin/cases/${o.id}`) }, { locale: r?.locale, userId: r?.id });
+    }
   }
   for (const list of groups.values()) {
     const { tenant_id, livemode } = list[0];
@@ -282,7 +285,8 @@ export async function addNote(db: Db, t: TenantContext, id: string, body: string
   if (mailConfigured()) {
     for (const v of valid) {
       if (v.id === t.user.id) continue;
-      void sendMail({ to: v.email, subject: `You were mentioned on case #${c.number}`, text: `${t.user.email}: ${body}\n\n${dashUrl(`/admin/cases/${id}`)}` }).catch(() => undefined);
+      const [r] = await db.query<{ locale: string | null }>(`SELECT locale FROM users WHERE id=$1`, [v.id]);
+      void sendTemplate(db, 'case_mention', v.email, { number: String(c.number), author: t.user.email, body, caseUrl: dashUrl(`/admin/cases/${id}`) }, { locale: r?.locale, userId: v.id, triggeredBy: t.user.id });
     }
   }
   return { mentioned: valid.map((v) => v.email), emailed: mailConfigured() };
