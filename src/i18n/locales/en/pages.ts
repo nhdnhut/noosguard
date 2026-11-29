@@ -64,7 +64,7 @@ export const pagesEn: PagesMessages = {
     eyebrow: 'SOLUTIONS',
     title: 'Start with the problem that costs you most.',
     description: 'Each module works on its own and next to your existing gateway; add the others when you need them.',
-    honestyNote: 'No invented case studies or ROI figures: every capability below runs today, and the reference shops (Amazoo, the VYNTA merch store, a WooCommerce shop) are ours.',
+    honestyNote: 'No invented case studies or ROI figures: every capability below runs today, and the reference shops (Amazoo, the test merch store, a WooCommerce shop) are ours.',
     sectors: [
       {
         id: 'financial',

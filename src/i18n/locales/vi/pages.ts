@@ -64,7 +64,7 @@ export const pagesVi: PagesMessages = {
     eyebrow: 'GIẢI PHÁP',
     title: 'Bắt đầu từ vấn đề tốn kém nhất của bạn.',
     description: 'Mỗi mô-đun chạy độc lập và bên cạnh cổng thanh toán hiện tại; thêm các mô-đun khác khi cần.',
-    honestyNote: 'Không bịa câu chuyện khách hàng hay số liệu ROI: mọi năng lực dưới đây đang chạy, và các shop tham chiếu (Amazoo, cửa hàng merch VYNTA, một shop WooCommerce) là của chúng tôi.',
+    honestyNote: 'Không bịa câu chuyện khách hàng hay số liệu ROI: mọi năng lực dưới đây đang chạy, và các shop tham chiếu (Amazoo, cửa hàng merch thử nghiệm, một shop WooCommerce) là của chúng tôi.',
     sectors: [
       {
         id: 'financial',

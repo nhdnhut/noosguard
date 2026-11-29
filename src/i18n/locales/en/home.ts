@@ -65,7 +65,7 @@ export const homeEn: HomeMessages = {
       {
         type: 'Small shops',
         description: 'A WooCommerce plugin or the hosted page, with defaults that work out of the box.',
-        readiness: 'Live: VYNTA merch store, WooCommerce',
+        readiness: 'Live: test merch store, WooCommerce',
       },
       {
         type: 'Payment providers',

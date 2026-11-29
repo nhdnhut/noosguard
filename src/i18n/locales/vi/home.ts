@@ -65,7 +65,7 @@ export const homeVi: HomeMessages = {
       {
         type: 'Shop nhỏ',
         description: 'Plugin WooCommerce hoặc trang host sẵn, với cài đặt mặc định dùng được ngay.',
-        readiness: 'Đang chạy: cửa hàng merch VYNTA, WooCommerce',
+        readiness: 'Đang chạy: cửa hàng merch thử nghiệm, WooCommerce',
       },
       {
         type: 'Cổng thanh toán',
