@@ -750,6 +750,13 @@ export function consoleRoutes(db: Db) {
       body.platform,
     ]);
     await db.query(`UPDATE tenants SET onboarding = onboarding || '{"site": true}'::jsonb WHERE id=$1`, [t.tenant.id]);
+    // The shop's own page may use the publishable key and noosguard.js (HTTPS only;
+    // localhost keeps its plain-HTTP origin for development).
+    const origin = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(domain) ? `http://${domain}` : `https://${domain}`;
+    await db.query(
+      `UPDATE tenants SET allowed_origins = array_append(COALESCE(allowed_origins, '{}'), $2) WHERE id=$1 AND NOT ($2 = ANY(COALESCE(allowed_origins, '{}')))`,
+      [t.tenant.id, origin],
+    );
     await audit(db, t.actor, 'site.created', { tenantId: t.tenant.id, target: domain });
     return c.json({ id }, 201);
   });
