@@ -3,7 +3,7 @@ import { ArrowRight } from '@phosphor-icons/react';
 import type { WindowCounts, WindowPrediction } from '../../../console/api';
 import { useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
-import { fill, LoadState, PageHeader, Panel, Pill, Stat, verdictTone } from '../../../console/ui';
+import { Callout, fill, LoadState, PageHeader, Panel, Pill, Stat, verdictTone } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -61,6 +61,7 @@ export default function AdminDashboardPage() {
   const c = t.console;
   const tp = useTenantPath();
   const { data, error, loading, reload } = usePoll<Overview>(tp('/overview'), 4000);
+  const cases = usePoll<{ counts: { overdue: number } }>(tp('/cases?status=active'), 60_000);
 
   useDocumentMeta({ title: `${c.dashboard.title} | NoosGuard Console`, description: c.dashboard.subtitle, canonicalPath: ROUTES.admin });
 
@@ -72,6 +73,12 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={c.dashboard.title} subtitle={c.dashboard.subtitle} aside={<Pill tone="info">{c.common.live}</Pill>} />
+      {(cases.data?.counts.overdue ?? 0) > 0 && (
+        <Callout tone="bad">
+          {fill(c.cases.overdueBanner, { n: cases.data!.counts.overdue })}{' '}
+          <Link to={`${ROUTES.adminCases}`} className="font-semibold underline">{c.cases.viewCases}</Link>
+        </Callout>
+      )}
       {!data && <LoadState loading={loading} error={error} onRetry={reload} />}
       {data && (
         <>

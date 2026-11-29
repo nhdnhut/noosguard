@@ -94,12 +94,26 @@ export async function riskHold(q: Queryable, s: Scope, sessionId: string, orderR
     customer signed with their own device, and the champion model scores the
     payment as low risk, the hold is waived. Device and watch-list challenges
     are never waived, and nothing is waived without a champion model. */
-export async function waiveChallenge(q: Queryable, s: Scope, sessionId: string, orderRef: string, pulseReasons: string[]) {
+export async function waiveChallenge(
+  q: Queryable,
+  s: Scope,
+  sessionId: string,
+  orderRef: string,
+  pulseReasons: string[],
+  stepUp: { passkey: boolean; returningCard: boolean } = { passkey: false, returningCard: false },
+) {
   if (!pulseReasons.length || !pulseReasons.every((r) => r.startsWith('BIN '))) return null;
-  const pb = await playbook(q, s, 'waive_low_risk_challenge');
-  if (!pb.enabled) return null;
+  // The challenge asks for step-up; a NoosID passkey approval is that step-up, and so is a
+  // card this customer already paid with from this same device. Device-level velocity
+  // (a device cycling cards) is never waived.
   const [row] = await q.query<{ scores: { champion?: { p: number; version: string } } }>(`SELECT scores FROM tx_features WHERE session_id=$1`, [sessionId]);
   const c = row?.scores?.champion;
+  const riskOk = !c || c.p < 0.5;
+  if (riskOk && (stepUp.passkey || stepUp.returningCard)) {
+    return stepUp.passkey ? 'pulse:CHALLENGE satisfied — approved with a NoosID passkey' : 'pulse:CHALLENGE satisfied — returning card on this customer’s own device';
+  }
+  const pb = await playbook(q, s, 'waive_low_risk_challenge');
+  if (!pb.enabled) return null;
   if (!c || c.p > pb.params.maxRisk) return null;
   await fired(q, s, 'waive_low_risk_challenge', orderRef, { p: Math.round(c.p * 1000) / 1000, version: c.version, sessionId });
   return `pulse:CHALLENGE waived — low risk ${c.p.toFixed(2)} ≤ ${pb.params.maxRisk} (${c.version})`;

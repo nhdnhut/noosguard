@@ -5,10 +5,17 @@ import {
   ChartLineUp,
   Code,
   Cpu,
+  FlowArrow,
+  Graph,
+  ListMagnifyingGlass,
+  LockKey,
+  Terminal,
+  Folders,
   CreditCard,
   Flask,
   IdentificationCard,
   type Icon as PhosphorIcon,
+  GlobeHemisphereEast,
   Plug,
   PlugsConnected,
   Plus,
@@ -60,12 +67,17 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
         ...(onboardingOpen ? [{ to: ROUTES.adminOnboarding, label: n.setup, icon: RocketLaunch }] : []),
         { to: ROUTES.admin, label: n.overview, icon: SquaresFour, end: true },
         { to: ROUTES.adminAnalytics, label: n.analytics, icon: ChartLineUp },
+        { to: ROUTES.adminTransactions, label: t.console.transactions.nav, icon: ListMagnifyingGlass },
         { to: ROUTES.adminEvents, label: n.events, icon: Pulse },
+        { to: ROUTES.adminMap, label: t.console.map.nav, icon: GlobeHemisphereEast },
+        { to: ROUTES.adminNetwork, label: t.console.network.nav, icon: Graph },
       ],
     },
     {
       label: n.protect,
       items: [
+        { to: ROUTES.adminCases, label: t.console.cases.nav, icon: Folders },
+        { to: ROUTES.adminNoosAi, label: t.console.noosai.nav, icon: FlowArrow },
         { to: ROUTES.adminAi, label: n.ai, icon: Cpu },
         { to: ROUTES.adminModels, label: n.models, icon: Brain },
         { to: ROUTES.adminSecurity, label: n.shield, icon: ShieldCheck },
@@ -82,6 +94,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
     {
       label: n.connect,
       items: [
+        { to: ROUTES.adminDevelopers, label: t.console.developers.nav, icon: Terminal },
         { to: ROUTES.adminIntegrate, label: t.console.integrate.nav, icon: Plug },
         { to: ROUTES.adminConnections, label: n.connections, icon: PlugsConnected },
         { to: ROUTES.adminIntegrations, label: n.integrations, icon: Code },
@@ -92,6 +105,7 @@ export function AdminSidebar({ mobileOpen, onCloseMobile, adminTheme }: AdminSid
       items: [
         ...(allowed('read') ? [{ to: ROUTES.adminMembers, label: n.members, icon: UsersThree }] : []),
         { to: ROUTES.adminSettings, label: n.settings, icon: SlidersHorizontal },
+        { to: ROUTES.adminAccount, label: t.console.account.nav, icon: LockKey },
       ],
     },
   ];

@@ -6,10 +6,12 @@ import { env } from '../env';
 import { DEMO_ACCOUNTS, SEED_USERS } from '../seed';
 import { type ConsoleUser, isPlatform, type MemberRole, tenantContext } from '../lib/access';
 import { publish } from '../lib/bus';
-import { hashPassword, randomToken, sha256Hex, uuid, verifyPassword } from '../lib/crypto';
+import crypto from 'node:crypto';
+import { decryptSecret, encryptSecret, hashPassword, hmacHex, randomToken, sha256Hex, uuid, verifyPassword } from '../lib/crypto';
+import { newTotpSecret, otpauthUri, totpStep, verifyTotp } from '../lib/totp';
 import { validateWebhookUrl } from '../lib/egress';
 import { clientIp, limiter } from '../lib/clientIp';
-import { ApiError, badRequest, forbidden, notFound, parse, readJson, unauthorized } from '../lib/http';
+import { ApiError, badRequest, conflict, forbidden, notFound, parse, readJson, unauthorized } from '../lib/http';
 import { evaluateWindow } from '../../src/modules/ai/windowModel';
 import { createManualProposal, decideProposal, loadProposal, submitProposal, windowCounts } from '../services/ai';
 import { audit } from '../services/audit';
@@ -17,7 +19,7 @@ import { dashUrl, mailConfigured, sendMail } from '../services/mail';
 import { issueReset } from '../services/passwords';
 import { runIntegrationCheck } from '../services/integration';
 import { DEFAULT_PULSE } from '../services/pulse';
-import { createTenant, issueApiKey, rotateWebhookSecret } from '../services/tenants';
+import { createTenant, issueApiKey, rollApiKey, rotateWebhookSecret } from '../services/tenants';
 import { merchantDecision, publicSession } from '../services/trust';
 import { sessionDetail } from '../services/insight';
 import { explain, llmEnabled } from '../services/copilot';
@@ -27,6 +29,13 @@ import { labRoutes } from './lab';
 import { mlRoutes } from './ml';
 import { opsRoutes } from './ops';
 import { platformRoutes } from './platform';
+import { settingsRoutes } from './settings';
+import { caseRoutes } from './cases';
+import { maskDeep, maskText, PII_KEYS_RE } from '../lib/pii';
+import { type BuiltinMemberRole, MEMBER_PERMISSIONS, OWNER_ONLY, STAFF_PERMISSIONS, type StaffRole } from '../lib/permissions';
+import { developerRoutes } from './developers';
+import { teamRoutes } from './team';
+import { transactionRoutes } from './transactions';
 
 /* Console API for the NoosGuard dashboard. Sessions are random tokens stored
    as SHA-256 hashes in HttpOnly SameSite=Strict cookies; mutations also need
@@ -82,11 +91,27 @@ function slugify(name: string) {
   );
 }
 
-async function startSession(db: Db, c: Parameters<typeof setCookie>[0], userId: string) {
+const MFA_TTL_MS = 5 * 60_000;
+const mfaKey = () => `mfa-ticket:${process.env.NG_SECRETS_KEY ?? 'dev'}`;
+/** Short-lived proof that the password step succeeded (no session yet). */
+function mfaTicket(userId: string) {
+  const exp = Date.now() + MFA_TTL_MS;
+  return `${userId}.${exp}.${hmacHex(mfaKey(), `${userId}.${exp}`)}`;
+}
+function readMfaTicket(ticket: string) {
+  const [userId, exp, sig] = ticket.split('.');
+  if (!userId || !exp || !sig || Number(exp) < Date.now()) return null;
+  const want = hmacHex(mfaKey(), `${userId}.${exp}`);
+  return want.length === sig.length && crypto.timingSafeEqual(Buffer.from(want), Buffer.from(sig)) ? userId : null;
+}
+const mfaAttempts = limiter(5, 10 * 60_000);
+
+async function startSession(db: Db, c: Parameters<typeof setCookie>[0], userId: string, mfa = false) {
   const token = randomToken(32);
   await db.query(
-    `INSERT INTO console_sessions (token_hash, user_id, expires_at) VALUES ($1,$2,NOW() + ($3 || ' hours')::interval)`,
-    [sha256Hex(token), userId, String(SESSION_HOURS)],
+    `INSERT INTO console_sessions (token_hash, user_id, expires_at, id, ip, user_agent, last_seen_at, mfa)
+     VALUES ($1,$2,NOW() + ($3 || ' hours')::interval, $4, $5, $6, NOW(), $7)`,
+    [sha256Hex(token), userId, String(SESSION_HOURS), uuid(), clientIp(c as never), (c.req.header('user-agent') ?? '').slice(0, 200), mfa],
   );
   setCookie(c, COOKIE, token, {
     httpOnly: true,
@@ -138,21 +163,72 @@ export function consoleRoutes(db: Db) {
     if (loginByAccountIp.blocked(`${key}|${ip}`) || loginByIp.blocked(ip)) {
       return c.json({ error: { code: 'rate_limited', message: 'Too many failed attempts. Try again in a few minutes.' } }, 429);
     }
-    const [u] = await db.query<ConsoleUser & { password_hash: string; disabled: boolean }>(
-      `SELECT id, email, name, role, password_hash, disabled FROM users WHERE email=$1`,
+    const [u] = await db.query<ConsoleUser & { password_hash: string; disabled: boolean; totp_enabled_at: string | null }>(
+      `SELECT id, email, name, role, password_hash, disabled, totp_enabled_at FROM users WHERE email=$1`,
       [key],
     );
+    const ua = (c.req.header('user-agent') ?? '').slice(0, 200);
     if (!u || u.disabled || !verifyPassword(body.password, u.password_hash)) {
       loginByAccountIp.hit(`${key}|${ip}`);
       loginByIp.hit(ip);
+      await db.query(`INSERT INTO login_events (user_id, email, ok, reason, ip, user_agent) VALUES ($1,$2,false,$3,$4,$5)`, [u?.id ?? null, key, !u ? 'unknown_account' : u.disabled ? 'disabled' : 'bad_password', ip, ua]);
       throw unauthorized('Email or password is incorrect.');
     }
     loginByAccountIp.reset(`${key}|${ip}`);
+    if (u.totp_enabled_at) {
+      // Password is right; the session starts only after the authenticator code.
+      await db.query(`INSERT INTO login_events (user_id, email, ok, reason, ip, user_agent) VALUES ($1,$2,true,'password_ok_awaiting_2fa',$3,$4)`, [u.id, key, ip, ua]);
+      return c.json({ mfaRequired: true, ticket: mfaTicket(u.id) });
+    }
+    await db.query(`INSERT INTO login_events (user_id, email, ok, reason, ip, user_agent) VALUES ($1,$2,true,'password',$3,$4)`, [u.id, key, ip, ua]);
     await startSession(db, c, u.id);
     await db.query(`UPDATE users SET last_login_at=NOW() WHERE id=$1`, [u.id]);
     await audit(db, { id: u.id, label: `${u.email} (${u.role})` }, 'console.login');
     return c.json(await mePayload(db, u));
   });
+  /** Second step of sign-in: the authenticator code (or a one-time recovery code). */
+  app.post('/auth/login/2fa', async (c) => {
+    const body = parse(z.object({ ticket: z.string().max(300), code: z.string().trim().max(20) }), await readJson(c));
+    const userId = readMfaTicket(body.ticket);
+    if (!userId) throw unauthorized('This sign-in expired. Enter your password again.');
+    if (mfaAttempts.blocked(userId)) throw new ApiError(429, 'rate_limited', 'Too many wrong codes. Wait a few minutes.');
+    const [u] = await db.query<ConsoleUser & { totp_secret_enc: string | null; recovery_codes: string[]; disabled: boolean; totp_last_step: string | null }>(
+      `SELECT id, email, name, role, totp_secret_enc, recovery_codes, disabled, totp_last_step FROM users WHERE id=$1 AND totp_enabled_at IS NOT NULL`,
+      [userId],
+    );
+    if (!u || u.disabled || !u.totp_secret_enc) throw unauthorized('Sign in again.');
+    const code = body.code.replace(/\s/g, '');
+    let how = 'totp';
+    // Each code works once: a step at or before the last accepted one is a replay.
+    const step = totpStep(decryptSecret(u.totp_secret_enc), code);
+    let ok = step !== null && (u.totp_last_step == null || step > Number(u.totp_last_step));
+    if (ok) {
+      const claimed = await db.query(`UPDATE users SET totp_last_step=$2 WHERE id=$1 AND (totp_last_step IS NULL OR totp_last_step < $2) RETURNING id`, [u.id, step]);
+      ok = claimed.length > 0;
+    }
+    if (!ok) {
+      const h = sha256Hex(code.toUpperCase());
+      if (u.recovery_codes.includes(h)) {
+        await db.query(`UPDATE users SET recovery_codes = array_remove(recovery_codes, $2) WHERE id=$1`, [u.id, h]);
+        ok = true;
+        how = 'recovery_code';
+      }
+    }
+    const ip = clientIp(c);
+    const ua = (c.req.header('user-agent') ?? '').slice(0, 200);
+    if (!ok) {
+      mfaAttempts.hit(userId);
+      await db.query(`INSERT INTO login_events (user_id, email, ok, reason, ip, user_agent) VALUES ($1,$2,false,'bad_2fa_code',$3,$4)`, [u.id, u.email, ip, ua]);
+      throw unauthorized('That code is not right. Use the 6-digit code from your authenticator app.');
+    }
+    mfaAttempts.reset(userId);
+    await db.query(`INSERT INTO login_events (user_id, email, ok, reason, ip, user_agent) VALUES ($1,$2,true,$3,$4,$5)`, [u.id, u.email, how, ip, ua]);
+    await startSession(db, c, u.id, true);
+    await db.query(`UPDATE users SET last_login_at=NOW() WHERE id=$1`, [u.id]);
+    await audit(db, { id: u.id, label: `${u.email} (${u.role})` }, 'console.login', { detail: { twoFactor: how } });
+    return c.json(await mePayload(db, u));
+  });
+
 
   /** Self-serve signup: a business owner creates an account and a business. */
   app.post('/auth/signup', async (c) => {
@@ -263,6 +339,36 @@ export function consoleRoutes(db: Db) {
 
   /* ----------------------------------------------------- authenticated */
 
+  /** Who is signed in on this host, without a 401 when nobody is (the console asks on every load). */
+  app.get('/auth/state', async (c) => {
+    const token = getCookie(c, COOKIE);
+    if (!token) return c.json({ user: null });
+    const [u] = await db.query<ConsoleUser>(
+      `SELECT u.id, u.email, u.name, u.role FROM console_sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND NOT u.disabled`,
+      [sha256Hex(token)],
+    );
+    return c.json(u ? await mePayload(db, u) : { user: null });
+  });
+
+  /** Target host: trades a one-time handoff token for a session here, then goes to `next`. */
+  app.get('/auth/handoff', async (c) => {
+    const t = c.req.query('t') ?? '';
+    const next = c.req.query('next') ?? '/';
+    const safeNext = /^\/(?!\/)[A-Za-z0-9/_\-?=&%.]*$/.test(next) ? next : '/';
+    const [h] = /^[A-Za-z0-9_-]{30,80}$/.test(t)
+      ? await db.query<{ user_id: string; mfa: boolean; target: string }>(
+          `UPDATE auth_handoffs SET used_at=NOW() WHERE token_hash=$1 AND used_at IS NULL AND expires_at > NOW() RETURNING user_id, mfa, target`,
+          [sha256Hex(t)],
+        )
+      : [];
+    // One-time and 60 seconds; the intended host is kept for the audit trail.
+    if (!h) return c.redirect(safeNext.startsWith('/ops') ? '/ops/login' : '/admin/login', 302);
+    await audit(db, { id: h.user_id, label: 'session handoff' }, 'console.session_handoff', { detail: { to: h.target } });
+    await startSession(db, c, h.user_id, h.mfa);
+    return c.redirect(safeNext, 302);
+  });
+
   app.use('*', async (c, next) => {
     const token = getCookie(c, COOKIE);
     if (!token) throw unauthorized();
@@ -272,6 +378,9 @@ export function consoleRoutes(db: Db) {
       [sha256Hex(token)],
     );
     if (!u) throw unauthorized('Session expired. Please sign in again.');
+    void db
+      .query(`UPDATE console_sessions SET last_seen_at=NOW() WHERE token_hash=$1 AND (last_seen_at IS NULL OR last_seen_at < NOW() - interval '5 minutes')`, [sha256Hex(token)])
+      .catch(() => undefined);
     if (c.req.method !== 'GET' && c.req.header('x-noosguard-console') !== '1') {
       throw forbidden('Missing console request header.');
     }
@@ -282,6 +391,25 @@ export function consoleRoutes(db: Db) {
       throw forbidden('This shared demo account cannot change passwords, members, API keys, webhooks or business status. Create your own business to try these.');
     }
     await next();
+    // Customer identities only for people with customers.pii (see lib/pii.ts).
+    if (!(c.res.headers.get('content-type') ?? '').includes('application/json') || c.req.path.includes('/auth/')) return;
+    const text = await c.res.clone().text();
+    if (!PII_KEYS_RE.test(text)) return;
+    let pii = false;
+    if (isPlatform(u) && /\/ops\//.test(c.req.path)) pii = STAFF_PERMISSIONS[u.role as StaffRole].includes('customers.pii');
+    else {
+      try {
+        pii = (await tenantContext(db, c, u)).can('customers.pii');
+      } catch {
+        pii = false;
+      }
+    }
+    if (pii) return;
+    const refs = new Map<string, string>();
+    const masked = maskText(JSON.stringify(maskDeep(JSON.parse(text), refs)), refs);
+    const headers = new Headers(c.res.headers);
+    headers.delete('content-length');
+    c.res = new Response(masked, { status: c.res.status, headers });
   });
 
   app.post('/auth/logout', async (c) => {
@@ -292,6 +420,98 @@ export function consoleRoutes(db: Db) {
   });
 
   app.get('/auth/me', async (c) => c.json(await mePayload(db, c.get('user'))));
+
+  /** Origin host: a one-time token (60 s) to carry this session to another console host. */
+  app.post('/auth/handoff', async (c) => {
+    const body = parse(z.object({ to: z.string().url().max(500) }), await readJson(c));
+    const target = new URL(body.to);
+    const allowed = (process.env.NG_CONSOLE_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+    if (target.protocol !== 'https:' || !allowed.includes(target.host.toLowerCase())) throw badRequest('Unknown console address.');
+    const token = getCookie(c, COOKIE);
+    const [cur] = await db.query<{ mfa: boolean }>(`SELECT mfa FROM console_sessions WHERE token_hash=$1`, [token ? sha256Hex(token) : '']);
+    const raw = randomToken(32).replace(/[^A-Za-z0-9_-]/g, 'x');
+    await db.query(`INSERT INTO auth_handoffs (token_hash, user_id, mfa, target, expires_at) VALUES ($1,$2,$3,$4, NOW() + interval '60 seconds')`, [
+      sha256Hex(raw), c.get('user').id, Boolean(cur?.mfa), target.host.toLowerCase(),
+    ]);
+    await db.query(`DELETE FROM auth_handoffs WHERE expires_at < NOW() - interval '1 hour'`);
+    const next = `${target.pathname}${target.search}`;
+    return c.json({ url: `${target.origin}/api/auth/handoff?t=${raw}&next=${encodeURIComponent(next)}` });
+  });
+
+  /* ------------------------------------------------ account security */
+
+  app.get('/auth/2fa', async (c) => {
+    const [u] = await db.query<{ totp_enabled_at: string | null; codes: number }>(
+      `SELECT totp_enabled_at, COALESCE(array_length(recovery_codes, 1), 0) AS codes FROM users WHERE id=$1`,
+      [c.get('user').id],
+    );
+    return c.json({ enabled: Boolean(u.totp_enabled_at), enabledAt: u.totp_enabled_at, recoveryCodesLeft: Number(u.codes) });
+  });
+
+  /** Step 1: a new secret for the authenticator app (not active until a code confirms it). */
+  app.post('/auth/2fa/setup', async (c) => {
+    const u = c.get('user');
+    const [cur] = await db.query<{ totp_enabled_at: string | null }>(`SELECT totp_enabled_at FROM users WHERE id=$1`, [u.id]);
+    if (cur.totp_enabled_at) throw conflict('Two-step sign-in is already on. Turn it off first to change the app.');
+    const secret = newTotpSecret();
+    await db.query(`UPDATE users SET totp_secret_enc=$2 WHERE id=$1`, [u.id, encryptSecret(secret)]);
+    const uri = otpauthUri(secret, u.email);
+    return c.json({ secret, uri, qr: `/sdk/qr.svg?u=${encodeURIComponent(uri)}` });
+  });
+
+  /** Step 2: the first code turns it on and returns ten one-time recovery codes (shown once). */
+  app.post('/auth/2fa/enable', async (c) => {
+    const u = c.get('user');
+    const body = parse(z.object({ code: z.string().trim().regex(/^\d{6}$/) }), await readJson(c));
+    const [row] = await db.query<{ totp_secret_enc: string | null; totp_enabled_at: string | null }>(`SELECT totp_secret_enc, totp_enabled_at FROM users WHERE id=$1`, [u.id]);
+    if (row.totp_enabled_at) throw conflict('Two-step sign-in is already on.');
+    if (!row.totp_secret_enc || !verifyTotp(decryptSecret(row.totp_secret_enc), body.code)) throw badRequest('That code is not right. Check the time on your phone and try the newest code.');
+    const codes = Array.from({ length: 10 }, () => randomToken(8).replace(/[^A-Za-z0-9]/g, '').slice(0, 10).toUpperCase());
+    await db.query(`UPDATE users SET totp_enabled_at=NOW(), recovery_codes=$2 WHERE id=$1`, [u.id, codes.map((x) => sha256Hex(x))]);
+    // Other sessions were opened without the second step: end them.
+    const token = getCookie(c, COOKIE);
+    await db.query(`DELETE FROM console_sessions WHERE user_id=$1 AND token_hash <> $2`, [u.id, token ? sha256Hex(token) : '']);
+    await db.query(`UPDATE console_sessions SET mfa=true WHERE user_id=$1`, [u.id]);
+    await audit(db, { id: u.id, label: u.email }, 'account.2fa_enabled');
+    return c.json({ recoveryCodes: codes });
+  });
+
+  app.post('/auth/2fa/disable', async (c) => {
+    const u = c.get('user');
+    const body = parse(z.object({ password: z.string().min(1).max(200), code: z.string().trim().max(20) }), await readJson(c));
+    const [row] = await db.query<{ password_hash: string; totp_secret_enc: string | null }>(`SELECT password_hash, totp_secret_enc FROM users WHERE id=$1`, [u.id]);
+    if (!verifyPassword(body.password, row.password_hash) || !row.totp_secret_enc || !verifyTotp(decryptSecret(row.totp_secret_enc), body.code)) {
+      throw badRequest('Password or code is not right.');
+    }
+    const [req] = await db.query(
+      `SELECT 1 FROM tenant_members m JOIN tenants t ON t.id=m.tenant_id WHERE m.user_id=$1 AND t.require_2fa LIMIT 1`,
+      [u.id],
+    );
+    if (req) throw conflict('A business you belong to requires two-step sign-in, so it cannot be turned off.');
+    await db.query(`UPDATE users SET totp_enabled_at=NULL, totp_secret_enc=NULL, recovery_codes='{}' WHERE id=$1`, [u.id]);
+    await audit(db, { id: u.id, label: u.email }, 'account.2fa_disabled');
+    return c.json({ ok: true });
+  });
+
+  app.get('/auth/sessions', async (c) => {
+    const token = getCookie(c, COOKIE);
+    const rows = await db.query(
+      `SELECT id, ip, user_agent, created_at, last_seen_at, expires_at, mfa, (token_hash = $2) AS current
+       FROM console_sessions WHERE user_id=$1 AND expires_at > NOW() ORDER BY created_at DESC`,
+      [c.get('user').id, token ? sha256Hex(token) : ''],
+    );
+    const logins = await db.query(
+      `SELECT ok, reason, ip, user_agent, created_at FROM login_events WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20`,
+      [c.get('user').id],
+    );
+    return c.json({ sessions: rows, logins });
+  });
+
+  app.post('/auth/sessions/:id/revoke', async (c) => {
+    const n = await db.query(`DELETE FROM console_sessions WHERE id=$1 AND user_id=$2 RETURNING id`, [c.req.param('id'), c.get('user').id]);
+    if (!n.length) throw notFound('Session not found.');
+    return c.json({ ok: true });
+  });
 
   app.post('/auth/password', async (c) => {
     const u = c.get('user');
@@ -312,17 +532,27 @@ export function consoleRoutes(db: Db) {
     const rows = await db.query(
       `SELECT t.id, t.slug, t.name, t.kind, t.account_type, t.suspended_at, t.suspended_reason, t.status, t.plan, t.industry, t.website, t.country, t.monthly_volume,
          t.onboarding, t.modules, t.publishable_key, t.publishable_key_live, t.webhook_url, t.allowed_origins,
-         t.pulse_config, t.created_at, m.role AS member_role,
+         t.pulse_config, t.created_at, t.require_2fa, m.role AS member_role, r.name AS custom_role, r.permissions AS custom_permissions,
          (t.webhook_secret_enc IS NOT NULL) AS has_webhook_secret,
          (SELECT COUNT(*) FROM api_keys k WHERE k.tenant_id=t.id AND k.revoked_at IS NULL) AS active_keys,
          (SELECT COUNT(*) FROM sites s WHERE s.tenant_id=t.id) AS sites,
          (SELECT COUNT(*) FROM devices d WHERE d.tenant_id=t.id AND d.status='ACTIVE') AS active_devices,
          (SELECT COUNT(*) FROM tx_sessions s WHERE s.tenant_id=t.id AND s.created_at > NOW() - interval '24 hours') AS sessions_24h
        FROM tenants t LEFT JOIN tenant_members m ON m.tenant_id = t.id AND m.user_id = $1
+       LEFT JOIN tenant_roles r ON r.id = m.custom_role_id
        ${isPlatform(u) ? '' : 'WHERE m.user_id IS NOT NULL'} ORDER BY t.created_at`,
       [u.id],
     );
-    return c.json({ tenants: rows, pulseDefaults: DEFAULT_PULSE });
+    // What this person may do in each business (the dashboard hides what they cannot; the server still checks).
+    const withPerms = rows.map((r) => {
+      const row = r as { member_role: string | null; custom_permissions: string[] | null; suspended_at: string | null };
+      const own = row.member_role === 'CUSTOM' ? (row.custom_permissions ?? []) : row.member_role ? MEMBER_PERMISSIONS[row.member_role as BuiltinMemberRole] : [];
+      const staff = isPlatform(u) ? STAFF_PERMISSIONS[u.role as StaffRole] : [];
+      let permissions = [...new Set([...own, ...staff])];
+      if (row.suspended_at && !isPlatform(u)) permissions = permissions.filter((p) => p === 'sessions.read' || p === 'audit.read' || p === 'customers.pii');
+      return { ...r, permissions };
+    });
+    return c.json({ tenants: withPerms, pulseDefaults: DEFAULT_PULSE });
   });
 
   app.post('/tenants', async (c) => {
@@ -376,8 +606,9 @@ export function consoleRoutes(db: Db) {
         plan: z.enum(['starter', 'business', 'enterprise']).optional(),
         status: z.enum(['ONBOARDING', 'SANDBOX', 'LIVE']).optional(),
         modules: z.object({ noosid: z.boolean(), pulse: z.boolean(), shield: z.boolean(), ai: z.boolean() }).optional(),
-        onboarding: z.record(z.boolean()).optional(),
+        onboarding: z.record(z.string(), z.boolean()).optional(),
         webhookUrl: z.string().url().nullable().optional(),
+        requireTwoFactor: z.boolean().optional(),
         allowedOrigins: z.array(z.string().url()).max(20).optional(),
         pulseConfig: z
           .object({
@@ -413,6 +644,12 @@ export function consoleRoutes(db: Db) {
         }
       }
       await set('webhook_url', body.webhookUrl);
+    }
+    if (body.requireTwoFactor !== undefined) {
+      if (t.memberRole !== 'OWNER' && t.user.role !== 'PLATFORM_ADMIN') throw forbidden('Only an owner can change the two-step sign-in rule.');
+      const [me2] = await db.query(`SELECT 1 FROM users WHERE id=$1 AND totp_enabled_at IS NOT NULL`, [t.user.id]);
+      if (body.requireTwoFactor && !me2) throw badRequest('Turn on two-step sign-in for your own account first, so you are not locked out.');
+      await set('require_2fa', body.requireTwoFactor);
     }
     if (body.allowedOrigins) await set('allowed_origins', body.allowedOrigins);
     if (body.pulseConfig) await set('pulse_config', JSON.stringify(body.pulseConfig), '::jsonb');
@@ -469,7 +706,7 @@ export function consoleRoutes(db: Db) {
   app.get('/tenants/:id/keys', async (c) => {
     const t = await ctx(c);
     const rows = await db.query(
-      `SELECT id, label, prefix, livemode, created_at, last_used_at, revoked_at FROM api_keys WHERE tenant_id=$1 ORDER BY created_at DESC`,
+      `SELECT id, label, prefix, livemode, created_at, last_used_at, revoked_at, expires_at FROM api_keys WHERE tenant_id=$1 ORDER BY created_at DESC`,
       [t.tenant.id],
     );
     const [pk] = await db.query<{ publishable_key: string; publishable_key_live: string | null }>(
@@ -481,7 +718,7 @@ export function consoleRoutes(db: Db) {
 
   app.post('/tenants/:id/keys', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('keys.manage');
     const body = parse(z.object({ label: z.string().min(2).max(80), livemode: z.boolean().default(false) }), await readJson(c));
     const out = await db.tx((q) => issueApiKey(q, t.actor, t.tenant.id, body.label, undefined, body.livemode));
     await db.query(`UPDATE tenants SET onboarding = onboarding || '{"keys": true}'::jsonb WHERE id=$1`, [t.tenant.id]);
@@ -490,7 +727,7 @@ export function consoleRoutes(db: Db) {
 
   app.post('/tenants/:id/keys/:kid/revoke', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('keys.manage');
     await db.query(`UPDATE api_keys SET revoked_at=NOW() WHERE id=$1 AND tenant_id=$2 AND revoked_at IS NULL`, [
       c.req.param('kid'),
       t.tenant.id,
@@ -501,14 +738,31 @@ export function consoleRoutes(db: Db) {
 
   app.post('/tenants/:id/webhook-secret', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
-    const secret = await db.tx((q) => rotateWebhookSecret(q, t.actor, t.tenant.id));
-    return c.json({ secret, notice: 'Shown once. Configure it as NOOSGUARD_WEBHOOK_SECRET on your server.' });
+    t.require('webhooks.manage');
+    // Default: the old secret keeps signing for 24 h, so a live shop can switch without failed webhooks.
+    const body = parse(z.object({ graceHours: z.number().int().min(0).max(168).default(24) }), await readJson(c).catch(() => ({})));
+    const secret = await db.tx((q) => rotateWebhookSecret(q, t.actor, t.tenant.id, undefined, body.graceHours));
+    return c.json({
+      secret,
+      graceHours: body.graceHours,
+      notice: body.graceHours
+        ? `Shown once. The previous secret keeps signing for ${body.graceHours} h: deploy the new one as NOOSGUARD_WEBHOOK_SECRET before then.`
+        : 'Shown once. The previous secret stopped working now. Configure the new one as NOOSGUARD_WEBHOOK_SECRET on your server.',
+    });
+  });
+
+  app.post('/tenants/:id/keys/:kid/roll', async (c) => {
+    const t = await ctx(c);
+    t.require('keys.manage');
+    const body = parse(z.object({ graceHours: z.number().int().min(1).max(168).default(24) }), await readJson(c).catch(() => ({})));
+    const out = await db.tx((q) => rollApiKey(q, t.actor, t.tenant.id, c.req.param('kid'), body.graceHours));
+    if (!out) throw notFound('Key not found, revoked or already expiring.');
+    return c.json({ ...out, notice: `Shown once. The old key keeps working for ${body.graceHours} h; deploy this one before then.` }, 201);
   });
 
   app.post('/tenants/:id/webhook-test', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('webhooks.manage');
     await enqueueWebhook(db, t.tenant, 'ping', { by: t.user.email });
     await dispatchWebhooks(db);
     return c.json({ ok: true });
@@ -548,7 +802,7 @@ export function consoleRoutes(db: Db) {
 
   app.post('/integration/check', async (c) => {
     const t = await ctx(c);
-    t.require('read');
+    t.require('developers.use'); // it sends signed test webhooks to the shop
     const key = `${t.tenant.id}:${t.livemode}`;
     const lastRun = checkRuns.get(key) ?? 0;
     if (Date.now() - lastRun < 15_000) throw new ApiError(429, 'rate_limited', 'Wait a few seconds before checking again.');
@@ -561,8 +815,10 @@ export function consoleRoutes(db: Db) {
   app.get('/tenants/:id/members', async (c) => {
     const t = await ctx(c);
     const rows = await db.query(
-      `SELECT u.id, u.email, u.name, m.role, u.last_login_at, u.disabled, m.created_at
-       FROM tenant_members m JOIN users u ON u.id = m.user_id WHERE m.tenant_id=$1 ORDER BY m.created_at`,
+      `SELECT u.id, u.email, u.name, m.role, m.custom_role_id, r.name AS custom_role, u.last_login_at, u.disabled, m.created_at,
+         (u.totp_enabled_at IS NOT NULL) AS two_factor
+       FROM tenant_members m JOIN users u ON u.id = m.user_id LEFT JOIN tenant_roles r ON r.id = m.custom_role_id
+       WHERE m.tenant_id=$1 ORDER BY m.created_at`,
       [t.tenant.id],
     );
     return c.json({ members: rows });
@@ -573,9 +829,24 @@ export function consoleRoutes(db: Db) {
     const t = await ctx(c);
     t.require('members');
     const body = parse(
-      z.object({ email: z.string().trim().email(), name: z.string().trim().min(2).max(120), role: z.enum(MEMBER_ROLES) }),
+      z.object({
+        email: z.string().trim().email(),
+        name: z.string().trim().min(2).max(120),
+        role: z.enum([...MEMBER_ROLES, 'CUSTOM']),
+        customRoleId: z.string().uuid().optional(),
+      }),
       await readJson(c),
     );
+    let customRoleId: string | null = null;
+    if (body.role === 'CUSTOM') {
+      const [r] = await db.query<{ id: string; permissions: string[] }>(`SELECT id, permissions FROM tenant_roles WHERE id=$1 AND tenant_id=$2`, [body.customRoleId ?? null, t.tenant.id]);
+      if (!r) throw badRequest('Pick one of this business’s custom roles.');
+      // Roles carrying checker or team powers are handed out by owners only.
+      if (r.permissions.some((p) => (OWNER_ONLY as string[]).includes(p)) && t.memberRole !== 'OWNER' && !t.user.role.startsWith('PLATFORM')) {
+        throw forbidden('Only an owner can assign a role that can approve, review or manage the team.');
+      }
+      customRoleId = r.id;
+    }
     // Ownership and the checker role shape governance: only an owner grants them,
     // otherwise an admin could appoint their own approver (maker = checker).
     if ((body.role === 'OWNER' || body.role === 'APPROVER') && t.memberRole !== 'OWNER' && !t.user.role.startsWith('PLATFORM')) {
@@ -608,9 +879,9 @@ export function consoleRoutes(db: Db) {
         ]);
       }
       await q.query(
-        `INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1,$2,$3)
-         ON CONFLICT (tenant_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
-        [t.tenant.id, id, body.role],
+        `INSERT INTO tenant_members (tenant_id, user_id, role, custom_role_id) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (tenant_id, user_id) DO UPDATE SET role = EXCLUDED.role, custom_role_id = EXCLUDED.custom_role_id`,
+        [t.tenant.id, id, body.role, customRoleId],
       );
       await audit(q, t.actor, 'member.added', { tenantId: t.tenant.id, target: email, detail: { role: body.role } });
       return id;
@@ -686,7 +957,7 @@ export function consoleRoutes(db: Db) {
     const detail = await sessionDetail(db, { id: t.tenant.id, livemode: t.livemode }, c.req.param('id'));
     if (!detail) throw notFound('Session not found.');
     const explanation = await explain(db, detail, t.tenant.id, locale);
-    return c.json({ detail, explanation, copilot: { llm: llmEnabled() }, can: { review: t.can('review') } });
+    return c.json({ detail, explanation, copilot: { llm: llmEnabled() }, can: { review: t.can('review'), cases: t.can('cases') } });
   });
 
   app.get('/devices', async (c) => {
@@ -726,7 +997,7 @@ export function consoleRoutes(db: Db) {
     const body = parse(
       z.object({
         kind: z.enum(['HOLD_NEW_DEVICES', 'HOLD_ABOVE_AMOUNT']),
-        params: z.record(z.union([z.number(), z.string()])),
+        params: z.record(z.string(), z.union([z.number(), z.string()])),
         rationale: z.string().min(10).max(1000),
       }),
       await readJson(c),
@@ -811,7 +1082,7 @@ export function consoleRoutes(db: Db) {
 
   app.post('/cards/:id', async (c) => {
     const t = await ctx(c);
-    t.require('manage');
+    t.require('lists.manage');
     const body = parse(z.object({ status: z.enum(['OK', 'WATCH', 'BLOCKED']), reason: z.string().min(3).max(300) }), await readJson(c));
     const rows = await db.query<{ bin: string; last4: string }>(
       `UPDATE cards SET status=$3, status_reason=$4 WHERE id=$1 AND tenant_id=$2 AND livemode=$5 RETURNING bin, last4`,
@@ -873,24 +1144,43 @@ export function consoleRoutes(db: Db) {
 
   app.get('/audit', async (c) => {
     const u = c.get('user');
+    const csv = c.req.query('format') === 'csv';
+    const limit = csv ? 5000 : 200;
+    let rows: Array<Record<string, unknown>>;
     if (u.role === 'PLATFORM_ADMIN' || u.role === 'AUDITOR') {
       const tenant = c.req.query('tenant');
-      const rows = tenant
-        ? await db.query(`SELECT * FROM audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200`, [tenant])
-        : await db.query(`SELECT * FROM audit_events ORDER BY created_at DESC LIMIT 200`);
-      return c.json({ events: rows });
+      rows = tenant
+        ? await db.query(`SELECT * FROM audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT ${limit}`, [tenant])
+        : await db.query(`SELECT * FROM audit_events ORDER BY created_at DESC LIMIT ${limit}`);
+    } else {
+      const t = await ctx(c);
+      t.require('audit');
+      rows = await db.query(`SELECT * FROM audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT ${limit}`, [t.tenant.id]);
     }
-    const t = await ctx(c);
-    t.require('audit');
-    return c.json({
-      events: await db.query(`SELECT * FROM audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200`, [t.tenant.id]),
+    if (!csv) return c.json({ events: rows });
+    // Cells that start with = + - @ are prefixed so spreadsheets never run them as formulas.
+    const cell = (v: unknown) => {
+      let s = v == null ? '' : typeof v === 'object' && !(v instanceof Date) ? JSON.stringify(v) : v instanceof Date ? v.toISOString() : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const cols = ['created_at', 'actor_label', 'action', 'target', 'tenant_id', 'detail'];
+    const body = [cols.join(','), ...rows.map((r) => cols.map((k) => cell(r[k])).join(','))].join('\r\n');
+    return new Response(body, {
+      headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="noosguard-audit.csv"', 'cache-control': 'no-store' },
     });
   });
+
 
   app.route('/', insightsRoutes(db));
   app.route('/', labRoutes(db));
   app.route('/', mlRoutes(db));
   app.route('/', opsRoutes(db));
+  app.route('/settings', settingsRoutes(db));
+  app.route('/cases', caseRoutes(db));
+  app.route('/dev', developerRoutes(db));
+  app.route('/team', teamRoutes(db));
+  app.route('/transactions', transactionRoutes(db));
   app.route('/ops', platformRoutes(db));
 
   return app;

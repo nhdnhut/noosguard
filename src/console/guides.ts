@@ -29,7 +29,7 @@ else showDeclined();`;
 
 export function guide(stack: Stack, origin: string, pk: string, mode: 'test' | 'live'): Guide {
   const secretVar = `NOOSGUARD_API_KEY=ngk_${mode}_…   # from API & webhook`;
-  const tgz = `${origin}/sdk/noosguard-node-1.0.0.tgz`;
+  const tgz = `${origin}/sdk/noosguard-node-1.3.0.tgz`;
   if (stack === 'node' || stack === 'next') {
     const route = (name: string, body: string) =>
       stack === 'next'
@@ -144,12 +144,15 @@ echo json_encode(['verdict' => $s['verdict'], 'review' => $s['review']['status']
       page: pageCall,
       webhook: `<?php
 $raw = file_get_contents('php://input');
-$hdr = $_SERVER['HTTP_X_NOOSGUARD_SIGNATURE'] ?? '';
-parse_str(str_replace(',', '&', $hdr), $p);
-$expected = hash_hmac('sha256', $p['t'] . '.' . $raw, getenv('NOOSGUARD_WEBHOOK_SECRET'));
-if (!isset($p['v1']) || !hash_equals($expected, $p['v1']) || abs(time() - (int)$p['t']) > 300) {
-  http_response_code(400); exit('bad signature');
+$t = null; $sigs = [];  // during a secret rotation there is one v1 per valid secret
+foreach (explode(',', $_SERVER['HTTP_X_NOOSGUARD_SIGNATURE'] ?? '') as $kv) {
+  [$k, $v] = array_pad(explode('=', trim($kv), 2), 2, '');
+  if ($k === 't') $t = $v; elseif ($k === 'v1') $sigs[] = $v;
 }
+$expected = hash_hmac('sha256', $t . '.' . $raw, getenv('NOOSGUARD_WEBHOOK_SECRET'));
+$ok = $t !== null && abs(time() - (int)$t) <= 300;
+$ok = $ok && count(array_filter($sigs, fn($s) => hash_equals($expected, $s))) > 0;
+if (!$ok) { http_response_code(400); exit('bad signature'); }
 $event = json_decode($raw, true);
 if ($event['event'] === 'session.released') capture_order($event['data']['orderRef']);
 if ($event['event'] === 'session.rejected') cancel_order($event['data']['orderRef']);
@@ -206,9 +209,11 @@ def status():
 @app.post("/webhooks/noosguard")
 def webhook():
     raw = request.get_data(as_text=True)
-    p = dict(x.split("=", 1) for x in request.headers.get("X-NoosGuard-Signature", "").split(","))
-    good = hmac.new(os.environ["NOOSGUARD_WEBHOOK_SECRET"].encode(), f"{p.get('t')}.{raw}".encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(good, p.get("v1", "")) or abs(time.time() - int(p.get("t", 0))) > 300:
+    pairs = [x.strip().split("=", 1) for x in request.headers.get("X-NoosGuard-Signature", "").split(",") if "=" in x]
+    t = next((v for k, v in pairs if k == "t"), "0")
+    sigs = [v for k, v in pairs if k == "v1"]  # one per valid secret during a rotation
+    good = hmac.new(os.environ["NOOSGUARD_WEBHOOK_SECRET"].encode(), f"{t}.{raw}".encode(), hashlib.sha256).hexdigest()
+    if not any(hmac.compare_digest(good, s) for s in sigs) or abs(time.time() - int(t)) > 300:
         return "bad signature", 400
     event = request.get_json()
     if event["event"] == "session.released": capture_order(event["data"]["orderRef"])

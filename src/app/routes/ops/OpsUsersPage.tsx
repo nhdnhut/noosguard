@@ -13,7 +13,7 @@ interface UserRow {
   id: string;
   email: string;
   name: string;
-  role: 'PLATFORM_ADMIN' | 'FRAUD_ANALYST' | 'AUDITOR' | 'MERCHANT' | 'MERCHANT_APPROVER';
+  role: 'PLATFORM_ADMIN' | 'FRAUD_ANALYST' | 'AUDITOR' | 'SUPPORT' | 'COMPLIANCE' | 'MERCHANT' | 'MERCHANT_APPROVER';
   disabled: boolean;
   last_login_at: string | null;
   memberships: Array<{ tenantId: string; tenant: string; role: string }>;
@@ -110,7 +110,7 @@ export default function OpsUsersPage() {
               label={u.role}
               value={form.role}
               onChange={(role) => setForm({ ...form, role })}
-              options={(['FRAUD_ANALYST', 'AUDITOR', 'PLATFORM_ADMIN'] as const).map((r) => ({ value: r, label: t.console.roles[r] }))}
+              options={(['FRAUD_ANALYST', 'AUDITOR', 'SUPPORT', 'COMPLIANCE', 'PLATFORM_ADMIN'] as const).map((r) => ({ value: r, label: t.console.roles[r] }))}
             />
             <Btn type="submit" variant="primary" busy={act.busy === 'create'}>{u.create}</Btn>
           </form>

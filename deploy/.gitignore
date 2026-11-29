@@ -7,3 +7,5 @@ RELEASE
 local-root.crt
 .env.*
 !.env.production.example
+edge/.tunnels
+edge/.last-redeploy

@@ -18,6 +18,7 @@ import {
   rollback,
   setShadow,
   shadowReport,
+  driftReport,
   trainModel,
 } from '../services/ml/registry';
 
@@ -52,9 +53,15 @@ export function mlRoutes(db: Db) {
     const t = await ctx(c, 'propose');
     // Training is CPU-bound and synchronous: one per business per 20 s (E-07).
     if (trainLimiter.blocked(t.tenant.id)) throw new ApiError(429, 'rate_limited', 'A model was trained moments ago. Try again in a few seconds.');
-    const out = await trainModel(db, t.scope, t.actor);
+    const body = (await c.req.json().catch(() => ({}))) as { algorithm?: string };
+    const out = await trainModel(db, t.scope, t.actor, body.algorithm === 'gbdt' ? 'gbdt' : 'logistic');
     trainLimiter.hit(t.tenant.id); // only completed trainings count
     return c.json(out, 201);
+  });
+
+  app.get('/ml/models/:id/drift', async (c) => {
+    const t = await ctx(c, 'read');
+    return c.json(await driftReport(db, t.scope, c.req.param('id')));
   });
 
   app.post('/ml/models/:id/shadow', async (c) => {
@@ -101,7 +108,7 @@ export function mlRoutes(db: Db) {
     const t = await ctx(c, 'manage');
     const key = c.req.param('key') as PlaybookKey;
     if (!(key in PLAYBOOKS)) throw notFound('Unknown playbook.');
-    const body = parse(z.object({ enabled: z.boolean(), params: z.record(z.number()).default({}) }), await readJson(c));
+    const body = parse(z.object({ enabled: z.boolean(), params: z.record(z.string(), z.number()).default({}) }), await readJson(c));
     // Weakening a protection (switching it off, or loosening a risk threshold)
     // needs checker rights, so an admin alone cannot undo an approved model (E-14).
     const current = await playbook(db, t.scope, key);

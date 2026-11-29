@@ -2,7 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useLocation } from 'react-router-dom';
 import {
   Buildings,
+  EnvelopeSimple,
   Fingerprint,
+  GlobeHemisphereEast,
   Heartbeat,
   Pulse,
   TestTube,
@@ -16,8 +18,7 @@ import {
   Sun,
   UserGear,
   X,
-  type Icon as PhosphorIcon,
-} from '@phosphor-icons/react';
+  type Icon as PhosphorIcon, LockKey } from '@phosphor-icons/react';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { RouteLoader } from '../../components/common/RouteLoader';
 import { ROUTES } from '../../config/brand';
@@ -67,6 +68,7 @@ export function OpsLayout({ children }: { children: ReactNode }) {
         { to: ROUTES.opsAccounts, label: p.nav.accounts, icon: Buildings },
         { to: ROUTES.opsUsers, label: p.nav.users, icon: UserGear },
         { to: ROUTES.opsNoosid, label: p.nav.noosid, icon: Fingerprint },
+        { to: ROUTES.opsInquiries, label: p.nav.inquiries, icon: EnvelopeSimple },
       ],
     },
     {
@@ -80,7 +82,9 @@ export function OpsLayout({ children }: { children: ReactNode }) {
       label: p.nav.platform,
       items: [
         { to: ROUTES.opsAudit, label: p.nav.audit, icon: Scroll },
+        { to: ROUTES.opsMap, label: t.console.map.nav, icon: GlobeHemisphereEast },
         { to: ROUTES.opsStatus, label: p.nav.status, icon: Pulse },
+        { to: ROUTES.opsAccount, label: t.console.account.nav, icon: LockKey },
         { to: ROUTES.opsTests, label: p.nav.tests, icon: TestTube },
         { to: ROUTES.opsSystem, label: p.nav.system, icon: Heartbeat },
       ],

@@ -1,6 +1,6 @@
 {
   "name": "@noosguard/node",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "description": "Official NoosGuard server SDK: trust sessions, device approvals, NoosID, webhooks.",
   "license": "MIT",
   "type": "module",

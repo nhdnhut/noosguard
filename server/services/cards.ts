@@ -11,6 +11,7 @@ export interface CardInfo {
   brand: string;
   issuer: string;
   status: 'OK' | 'WATCH' | 'BLOCKED';
+  country?: string | null;
   /** True when this fingerprint was seen for the first time by this call. */
   firstSeen?: boolean;
 }
@@ -56,5 +57,5 @@ export async function recordCard(
     );
   }
   if (row.inserted) publish(tenant, 'card.first_seen', { bin: input.bin, last4: input.last4, brand: issuer.brand, issuer: issuer.issuer });
-  return { id: row.id, brand: issuer.brand, issuer: issuer.issuer, status: row.status, firstSeen: row.inserted };
+  return { id: row.id, brand: issuer.brand, issuer: issuer.issuer, status: row.status, firstSeen: row.inserted, country: issuer.country };
 }

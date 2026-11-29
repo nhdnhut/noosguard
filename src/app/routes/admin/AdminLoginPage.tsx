@@ -20,7 +20,9 @@ interface DemoInfo {
 export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops' }) {
   const { t } = useI18n();
   const { adminTheme } = usePreferences();
-  const { user, ready, login } = useConsole();
+  const { user, ready, login, loginMfa } = useConsole();
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
@@ -49,10 +51,15 @@ export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops
     setBusy(true);
     setError(null);
     try {
-      const me = await login(email.trim(), password);
+      const me = ticket ? await loginMfa(ticket, code.trim()) : await login(email.trim(), password);
+      if ('mfaRequired' in me) {
+        setTicket(me.ticket);
+        return;
+      }
       navigate(home(me.user.platform), { replace: true });
     } catch (err) {
-      setError(err instanceof ConsoleApiError ? err.message : String(err));
+      const known: Record<string, string> = { unauthorized: ticket ? t.console.account.codeWrong : c.login.wrong, rate_limited: c.login.tooMany };
+      setError(err instanceof ConsoleApiError ? (known[err.code] ?? err.message) : c.login.network);
     } finally {
       setBusy(false);
     }
@@ -72,15 +79,33 @@ export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops
             <h1 className="font-display text-xl font-bold">{area === 'ops' ? t.platform.title : c.login.title}</h1>
             <p className="mt-1 text-sm text-[var(--ng-admin-text-muted)]">{area === 'ops' ? t.platform.staffOnly : c.login.subtitle}</p>
           </div>
-          <Field label={c.login.email} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          <Field
-            label={c.login.password}
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          {ticket ? (
+            <>
+              <p className="text-sm text-[var(--ng-admin-text-secondary)]">{t.console.account.loginStep}</p>
+              <Field
+                label={t.console.account.code}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                required
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                hint={t.console.account.codeHint}
+              />
+            </>
+          ) : (
+            <>
+              <Field label={c.login.email} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Field
+                label={c.login.password}
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </>
+          )}
           {area === 'dash' && (
             <Link to={`${ROUTES.adminForgot}${email.includes('@') ? `?email=${encodeURIComponent(email.trim())}` : ''}`} className="-mt-2 block text-right text-xs font-semibold text-[var(--ng-accent-text)] hover:underline">
               {t.console.signup.forgot}

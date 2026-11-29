@@ -12,10 +12,10 @@ export async function tenantFromApiKey(q: Queryable, raw: string | undefined): P
   const [row] = await q.query<Omit<Tenant, 'livemode'> & { key_id: string; livemode: boolean }>(
     `SELECT t.id, t.slug, t.name, t.pulse_config, k.id AS key_id, k.livemode, (t.suspended_at IS NOT NULL) AS suspended
      FROM api_keys k JOIN tenants t ON t.id = k.tenant_id
-     WHERE k.key_hash = $1 AND k.revoked_at IS NULL`,
+     WHERE k.key_hash = $1 AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > NOW())`,
     [sha256Hex(raw)],
   );
-  if (!row) throw unauthorized('API key is invalid or revoked.');
+  if (!row) throw unauthorized('API key is invalid, revoked or expired.');
   if ((row as { suspended?: boolean }).suspended) throw forbidden('This NoosGuard account is suspended. Contact NoosGuard support.');
   await q.query(`UPDATE api_keys SET last_used_at=NOW() WHERE id=$1`, [row.key_id]);
   return {
@@ -77,9 +77,31 @@ export async function issueApiKey(
   return { id, key: raw, prefix: raw.slice(0, 13), livemode };
 }
 
-export async function rotateWebhookSecret(q: Queryable, actor: Actor, tenantId: string, fixed?: string) {
+/** New webhook secret. With a grace period (hours), the old secret keeps
+    signing alongside it until then, so a live shop can switch without errors. */
+export async function rotateWebhookSecret(q: Queryable, actor: Actor, tenantId: string, fixed?: string, graceHours = 0) {
   const secret = fixed || `whsec_${randomToken(24)}`;
-  await q.query(`UPDATE tenants SET webhook_secret_enc=$2 WHERE id=$1`, [tenantId, encryptSecret(secret)]);
-  await audit(q, actor, 'webhook.secret_rotated', { tenantId });
+  await q.query(
+    `UPDATE tenants SET
+       webhook_secret_prev_enc = CASE WHEN $3::int > 0 THEN webhook_secret_enc ELSE NULL END,
+       webhook_secret_prev_until = CASE WHEN $3::int > 0 AND webhook_secret_enc IS NOT NULL THEN NOW() + make_interval(hours => $3::int) ELSE NULL END,
+       webhook_secret_enc = $2
+     WHERE id=$1`,
+    [tenantId, encryptSecret(secret), graceHours],
+  );
+  await audit(q, actor, 'webhook.secret_rotated', { tenantId, detail: { graceHours } });
   return secret;
+}
+
+/** Rolls an API key: a new key now, the old one keeps working for `graceHours`. */
+export async function rollApiKey(q: Queryable, actor: Actor, tenantId: string, keyId: string, graceHours: number) {
+  const [old] = await q.query<{ label: string; livemode: boolean; prefix: string }>(
+    `SELECT label, livemode, prefix FROM api_keys WHERE id=$1 AND tenant_id=$2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW()) FOR UPDATE`,
+    [keyId, tenantId],
+  );
+  if (!old) return null;
+  const fresh = await issueApiKey(q, actor, tenantId, old.label, undefined, old.livemode);
+  await q.query(`UPDATE api_keys SET expires_at = NOW() + make_interval(hours => $2::int) WHERE id=$1`, [keyId, graceHours]);
+  await audit(q, actor, 'api_key.rolled', { tenantId, target: old.prefix, detail: { newPrefix: fresh.prefix, graceHours } });
+  return { ...fresh, oldExpiresInHours: graceHours };
 }

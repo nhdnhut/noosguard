@@ -3,13 +3,14 @@
    - NoosID accounts named "E2E <run>" without an email
    - Amazoo shoppers e2e-<run>-*@example.com, their orders, and the
      NoosGuard decisions made for them.
+   - the WooCommerce test shop's test-mode checkout sessions (a fixture business).
    E2E_RUN=<run> limits the cleanup to one run; E2E_RUN=* removes every
    leftover e2e marker. Prints counts; never touches anything else. */
 import pg from 'pg';
 
 const run = process.env.E2E_RUN || '';
 if (!run) throw new Error('E2E_RUN is required (a run id, or * for all e2e leftovers)');
-const like = run === '*' ? 'e2e-%@example.com' : `e2e-${run}-%@example.com`;
+const like = run === '*' ? 'e2e-%@%' : `e2e-${run}-%@%`;
 const nameRe = run === '*' ? '^E2E [A-Za-z0-9]+$' : `^E2E ${run.replace(/[^A-Za-z0-9]/g, '')}$`;
 
 async function withDb(url, fn) {
@@ -37,7 +38,36 @@ const amazooRefs = await withDb(process.env.AMAZOO_DB_URL, async (c) => {
   return rows.map((r) => `user:${r.id}`);
 });
 
+// Hosted-page journey: its sessions carry orderRef E2EPG-<run> (pages cascade).
 await withDb(process.env.NG_DB_URL, async (c) => {
+  const pat = run === '*' ? 'E2EPG-%' : `E2EPG-${run}`;
+  report.hostedPages = (await c.query(`DELETE FROM tx_sessions WHERE order_ref LIKE $1`, [pat])).rowCount;
+  await c.query(`DELETE FROM devices WHERE customer_ref LIKE 'guest:e2e-%'`);
+});
+
+// WooCommerce test shop (optional): its NoosGuard business is a test fixture,
+// so every test-mode checkout session it holds (orderRef WC-…) is e2e data.
+if (process.env.E2E_WP_NG_TENANT) {
+  await withDb(process.env.NG_DB_URL, async (c) => {
+    report.wooSessions = (await c.query(`DELETE FROM tx_sessions WHERE tenant_id=$1 AND NOT livemode AND order_ref LIKE 'WC-%'`, [process.env.E2E_WP_NG_TENANT])).rowCount;
+  });
+}
+
+// NoosForge Store (optional): e2e orders and the NoosGuard sessions they opened.
+const merchSessions = process.env.MERCH_DB_URL
+  ? await withDb(process.env.MERCH_DB_URL, async (c) => {
+      const { rows } = await c.query(`SELECT ng_session_id FROM orders WHERE email LIKE $1 AND ng_session_id IS NOT NULL`, [like]);
+      return rows.map((r) => r.ng_session_id);
+    })
+  : [];
+
+await withDb(process.env.NG_DB_URL, async (c) => {
+  if (merchSessions.length) {
+    const { rows } = await c.query(`SELECT DISTINCT customer_ref FROM tx_sessions WHERE id::text = ANY($1)`, [merchSessions]);
+    report.ngMerchSessions = (await c.query(`DELETE FROM tx_sessions WHERE id::text = ANY($1)`, [merchSessions])).rowCount;
+    const refs = rows.map((r) => r.customer_ref).filter((r) => r.startsWith('guest:'));
+    if (refs.length) await c.query(`DELETE FROM devices WHERE customer_ref = ANY($1)`, [refs]);
+  }
   const { rows: e2eIds } = await c.query(`SELECT id FROM noosid_users WHERE email IS NULL AND display_name ~ $1`, [nameRe]);
   const ids = e2eIds.map((r) => r.id);
   // Shoppers also reachable through their e2e NoosID links.
@@ -59,5 +89,11 @@ await withDb(process.env.AMAZOO_DB_URL, async (c) => {
   report.amazooOrders = (await c.query(`DELETE FROM orders WHERE lower(customer_email) LIKE $1`, [like])).rowCount;
   report.amazooUsers = (await c.query(`DELETE FROM users WHERE email LIKE $1`, [like])).rowCount;
 });
+
+if (process.env.MERCH_DB_URL) {
+  await withDb(process.env.MERCH_DB_URL, async (c) => {
+    report.merchOrders = (await c.query(`DELETE FROM orders WHERE email LIKE $1`, [like])).rowCount;
+  });
+}
 
 console.log(JSON.stringify({ cleanup: run, ...report }));

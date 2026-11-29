@@ -52,7 +52,7 @@ describe('NoosGuard routing and bilingual experience', () => {
         'heading',
         {
           level: 1,
-          name: /Hạ tầng bảo mật vận hành hài hòa cùng doanh nghiệp của bạn\./i,
+          name: /Bảo mật chạy cùng hệ thống bạn đang có\./i,
         },
         { timeout: 4000 },
       ),
@@ -70,7 +70,7 @@ describe('NoosGuard routing and bilingual experience', () => {
     );
     expect(
       await screen.findByText(
-        /Amazoo’s storefront, shopping cart, and checkout are not implemented/i,
+        /Amazoo charges in Stripe test mode/i,
         {},
         { timeout: 4000 },
       ),
@@ -99,10 +99,8 @@ describe('NoosGuard routing and bilingual experience', () => {
 
   it('guards Admin Console routes behind the console sign-in', async () => {
     const fetchMock = vi.fn(async (url: string) => {
-      if (String(url).includes('/api/auth/me')) {
-        return new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'Authentication required.' } }), {
-          status: 401,
-        });
+      if (String(url).includes('/api/auth/state')) {
+        return new Response(JSON.stringify({ user: null }), { status: 200 });
       }
       return new Response('{}', { status: 200 });
     });
@@ -121,7 +119,7 @@ describe('NoosGuard routing and bilingual experience', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: /Sign in to NoosGuard Console/i }),
     ).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith('/api/auth/me', expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/state', expect.anything());
     vi.unstubAllGlobals();
   });
 });

@@ -845,7 +845,7 @@ function buildNeuralSoftmaxMobile(t: number, caption: string): AsciiBuffer {
   const wTech = Math.max(0.05, 1 - wNorm - wRev);
 
   buf.roundBox(0, 0, cols, rows, 'dust');
-  buf.text(0, 2, '─ NG-V1 PROJECTION ', 'cyan');
+  buf.text(0, 2, '─ NOOSAI PROJECTION ', 'cyan');
 
   const feats = ['logR', 'rejR', '5xxR', 'repR', 'chkL'];
   feats.forEach((f, idx) => {
@@ -1034,7 +1034,7 @@ function buildComparisonDesktop(t: number, mode: 'chaos' | 'unified'): AsciiBuff
   buf.text(0, 2, '─ TOPOLOGY · UNIFIED CHAIN ', 'cyan');
   buf.text(0, 37, ' [CORRELATED] ', 'teal');
 
-  const nodes = ['P-256', '5m WIN', 'NG-V1', 'HITL'];
+  const nodes = ['P-256', 'PULSE', 'NOOSAI', 'HITL'];
   const activeNode = pulse % 4;
   let col = 4;
   nodes.forEach((node, idx) => {

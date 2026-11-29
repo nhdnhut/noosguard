@@ -46,6 +46,10 @@ services:
       NG_SECRETS_KEY: ${NG_SECRETS_KEY:?set NG_SECRETS_KEY}
       # NoosID links/QR codes point here; split-host setups use the id address.
       NG_PUBLIC_URL: ${NG_PUBLIC_URL:-https://${NG_DOMAIN:?set NG_DOMAIN}}
+      # Where hosted checkout pages live (/pay/:id).
+      NG_SITE_URL: https://${NG_HOST_SITE:-${NG_DOMAIN}}
+      # Console hosts a signed-in session may be handed to (dash ↔ admin).
+      NG_CONSOLE_HOSTS: ${NG_HOST_DASH:-},${NG_HOST_ADMIN:-},${NG_HOST_SITE:-}
       NG_SDK_ORIGINS: https://${SHOP_DOMAIN:?set SHOP_DOMAIN}
       NG_RP_ID: ${NG_RP_ID:-${NG_DOMAIN}}
       NG_RP_ORIGINS: ${NG_RP_ORIGINS:-https://${NG_DOMAIN}}
@@ -60,7 +64,7 @@ services:
       # Webhooks travel on the internal network.
       NG_SEED_AMAZOO_WEBHOOK_URL: http://amazoo:3000/api/webhooks/noosguard
       # The only internal host webhooks may reach (SSRF protection blocks all others).
-      NG_WEBHOOK_INTERNAL_HOSTS: amazoo
+      NG_WEBHOOK_INTERNAL_HOSTS: amazoo,wp-test
       NG_DEMO_MODE: ${NG_DEMO_MODE:-false}
       # Caddy sets X-Forwarded-For; trust it for client IPs (rate limits).
       NG_TRUST_PROXY: 'true'
@@ -72,7 +76,7 @@ services:
       NG_RUNNER_TOKEN: ${NG_RUNNER_TOKEN:-}
       NG_E2E_ARTIFACTS: /app/e2e-artifacts
       NG_MONITOR_TARGETS: >-
-        Website|https://${NG_HOST_SITE:-${NG_DOMAIN}}/,Dashboard|https://${NG_HOST_DASH:-${NG_DOMAIN}}/admin/login,NoosID|https://${NG_HOST_ID:-${NG_DOMAIN}}/id,Platform admin|https://${NG_HOST_ADMIN:-${NG_DOMAIN}}/ops/login,API|https://${NG_HOST_SITE:-${NG_DOMAIN}}/healthz,Amazoo shop|https://${SHOP_DOMAIN}/
+        Website|https://${NG_HOST_SITE:-${NG_DOMAIN}}/,Dashboard|https://${NG_HOST_DASH:-${NG_DOMAIN}}/admin/login,NoosID|https://${NG_HOST_ID:-${NG_DOMAIN}}/id,Platform admin|https://${NG_HOST_ADMIN:-${NG_DOMAIN}}/ops/login,API|https://${NG_HOST_SITE:-${NG_DOMAIN}}/healthz,Amazoo shop|https://${SHOP_DOMAIN}/${NG_MONITOR_EXTRA:+,${NG_MONITOR_EXTRA}}
     volumes:
       - e2e-artifacts:/app/e2e-artifacts:ro
     logging: *logging
@@ -90,6 +94,9 @@ services:
     environment:
       APP_MODE: sandbox
       NEXT_PUBLIC_APP_URL: https://${SHOP_DOMAIN}
+      # Card payments via Stripe (test keys → test cards; live keys → real charges). Empty = no Stripe.
+      STRIPE_SECRET_KEY: ${AMAZOO_STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${AMAZOO_STRIPE_PUBLISHABLE_KEY:-}
       DATABASE_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/amazoo
       SESSION_SECRET: ${AMAZOO_SESSION_SECRET:?set AMAZOO_SESSION_SECRET}
       SECRETS_ENCRYPTION_KEY: ${AMAZOO_SECRETS_KEY:?set AMAZOO_SECRETS_KEY}
@@ -101,6 +108,36 @@ services:
       NOOSGUARD_WEBHOOK_SECRET: ${NG_AMAZOO_WEBHOOK_SECRET}
     # Migrate, seed (idempotent), serve.
     command: ['sh', '-c', 'npx tsx src/db/migrate.ts && npx tsx src/db/seed.ts && npm run start -- -p 3000']
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 90s
+    logging: *logging
+
+  # NoosForge Store: a small real shop that integrates NoosGuard like any seller.
+  merch:
+    build:
+      context: ${MERCH_DIR:-../../noosforge-store}
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/merch
+      STORE_PUBLIC_URL: https://${MERCH_DOMAIN:-merch.localhost}
+      STORE_SECRET: ${STORE_SECRET:-}
+      STORE_ADMIN_PASSWORD: ${STORE_ADMIN_PASSWORD:-}
+      NOOSGUARD_URL: https://${NG_HOST_SITE:-${NG_DOMAIN}}
+      NOOSGUARD_API_KEY: ${MERCH_NG_API_KEY:-}
+      NOOSGUARD_PK: ${MERCH_NG_PK:-}
+      NOOSGUARD_WEBHOOK_SECRET: ${MERCH_NG_WEBHOOK_SECRET:-}
+      PAYPAL_ENV: ${PAYPAL_ENV:-sandbox}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET:-}
+      PAYPAL_WEBHOOK_ID: ${PAYPAL_WEBHOOK_ID:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
     logging: *logging
 
   # Runs the browser journeys (e2e/) on demand and every 6 hours; reports to NoosGuard.
@@ -119,11 +156,20 @@ services:
       E2E_ADMIN: https://${NG_HOST_ADMIN:-${NG_DOMAIN}}
       E2E_ID: https://${NG_HOST_ID:-${NG_DOMAIN}}
       E2E_SHOP: https://${SHOP_DOMAIN}
+      E2E_MERCH: https://${MERCH_DOMAIN:-merch.localhost}
       E2E_MERCHANT_PASSWORD: ${NG_SEED_PASSWORD}
       E2E_STAFF_EMAIL: ${NG_STAFF_EMAIL:-admin@noosguard.local}
       E2E_STAFF_PASSWORD: ${NG_STAFF_PASSWORD:-${NG_SEED_ADMIN_PASSWORD}}
       NG_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/noosguard
       AMAZOO_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/amazoo
+      MERCH_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/merch
+      # Local WooCommerce test shop (deploy/wp-test); journey 6 is skipped when unset.
+      E2E_WP: ${E2E_WP:-}
+      E2E_MERCH_NG_EMAIL: ${MERCH_NG_OWNER_EMAIL:-}
+      E2E_MERCH_NG_PASSWORD: ${MERCH_NG_OWNER_PASSWORD:-}
+      E2E_WP_NG_EMAIL: ${WP_NG_OWNER_EMAIL:-}
+      E2E_WP_NG_PASSWORD: ${WP_NG_OWNER_PASSWORD:-}
+      E2E_WP_NG_TENANT: ${WP_NG_TENANT_ID:-}
     volumes:
       - e2e-artifacts:/artifacts
     logging: *logging

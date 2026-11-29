@@ -27,6 +27,16 @@ const NotFoundPage = lazy(() => import('./app/routes/public/NotFoundPage'));
 const AdminDashboardPage = lazy(() => import('./app/routes/admin/AdminDashboardPage'));
 const AdminIntegrationsPage = lazy(() => import('./app/routes/admin/AdminIntegrationsPage'));
 const AdminIntegratePage = lazy(() => import('./app/routes/admin/AdminIntegratePage'));
+const AdminMapPage = lazy(() => import('./app/routes/admin/AdminMapPage'));
+const AdminCasesPage = lazy(() => import('./app/routes/admin/AdminCasesPage'));
+const AdminDevelopersPage = lazy(() => import('./app/routes/admin/AdminDevelopersPage'));
+const AdminAccountPage = lazy(() => import('./app/routes/admin/AdminAccountPage'));
+const AdminTransactionsPage = lazy(() => import('./app/routes/admin/AdminTransactionsPage'));
+const AdminNetworkPage = lazy(() => import('./app/routes/admin/AdminNetworkPage'));
+const AdminNoosAiPage = lazy(() => import('./app/routes/admin/AdminNoosAiPage'));
+const AdminCasePage = lazy(() => import('./app/routes/admin/AdminCasePage'));
+const AdminCaseEvidencePage = lazy(() => import('./app/routes/admin/AdminCaseEvidencePage'));
+const OpsMapPage = lazy(() => import('./app/routes/ops/OpsMapPage').then((m) => ({ default: m.OpsMapPage })));
 const AdminSecurityPage = lazy(() => import('./app/routes/admin/AdminSecurityPage'));
 const AdminAiPage = lazy(() => import('./app/routes/admin/AdminAiPage'));
 const AdminSettingsPage = lazy(() => import('./app/routes/admin/AdminSettingsPage'));
@@ -56,11 +66,13 @@ const OpsNoosidListPage = lazy(() => import('./app/routes/ops/OpsNoosidPage').th
 const OpsNoosidUserPage = lazy(() => import('./app/routes/ops/OpsNoosidPage').then((m) => ({ default: m.OpsNoosidUserPage })));
 const OpsTransactionsPage = lazy(() => import('./app/routes/ops/OpsTransactionsPage').then((m) => ({ default: m.OpsTransactionsPage })));
 const OpsTransactionPage = lazy(() => import('./app/routes/ops/OpsTransactionsPage').then((m) => ({ default: m.OpsTransactionPage })));
+const OpsInquiriesPage = lazy(() => import('./app/routes/ops/OpsInquiriesPage'));
 const OpsConnectionsPage = lazy(() => import('./app/routes/ops/OpsConnectionsPage').then((m) => ({ default: m.OpsConnectionsPage })));
 const OpsTestsPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m) => ({ default: m.OpsTestsPage })));
 const OpsTestRunPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m) => ({ default: m.OpsTestRunPage })));
 const OpsStatusPage = lazy(() => import('./app/routes/ops/OpsTestsPage').then((m) => ({ default: m.OpsStatusPage })));
 const StatusPage = lazy(() => import('./app/routes/public/StatusPage'));
+const PayPage = lazy(() => import('./app/routes/public/PayPage'));
 const OpsAuditPage = lazy(() => import('./app/routes/ops/OpsConnectionsPage').then((m) => ({ default: m.OpsAuditPage })));
 
 function ConsoleShell() {
@@ -76,7 +88,23 @@ function HostRouter() {
   const { pathname, search, hash } = useLocation();
   useEffect(() => {
     const to = canonicalUrl(pathname, search, hash, window.location.host);
-    if (to) window.location.replace(to);
+    if (!to) return;
+    // Moving between console addresses (dash ↔ admin): carry the session with a
+    // one-time token instead of making the person sign in again.
+    const console = /^\/(admin|ops)(\/|$)/;
+    if (console.test(new URL(to).pathname) && console.test(pathname)) {
+      fetch('/api/auth/handoff', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-noosguard-console': '1' },
+        body: JSON.stringify({ to }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { url?: string } | null) => window.location.replace(d?.url ?? to))
+        .catch(() => window.location.replace(to));
+      return;
+    }
+    window.location.replace(to);
   }, [pathname, search, hash]);
   return null;
 }
@@ -176,6 +204,7 @@ export function AppRoutes() {
               </PublicLayout>
             }
           />
+          <Route path="/pay/:id" element={<PayPage />} />
           <Route
             path={ROUTES.status}
             element={
@@ -244,6 +273,15 @@ export function AppRoutes() {
             <Route index element={<AdminLayout><AdminDashboardPage /></AdminLayout>} />
             <Route path="integrations" element={<AdminLayout><AdminIntegrationsPage /></AdminLayout>} />
             <Route path="integrate" element={<AdminLayout><AdminIntegratePage /></AdminLayout>} />
+            <Route path="map" element={<AdminLayout><AdminMapPage /></AdminLayout>} />
+            <Route path="cases" element={<AdminLayout><AdminCasesPage /></AdminLayout>} />
+            <Route path="developers" element={<AdminLayout><AdminDevelopersPage /></AdminLayout>} />
+            <Route path="account" element={<AdminLayout><AdminAccountPage /></AdminLayout>} />
+            <Route path="transactions" element={<AdminLayout><AdminTransactionsPage /></AdminLayout>} />
+            <Route path="network" element={<AdminLayout><AdminNetworkPage /></AdminLayout>} />
+            <Route path="noosai" element={<AdminLayout><AdminNoosAiPage /></AdminLayout>} />
+            <Route path="cases/:id" element={<AdminLayout><AdminCasePage /></AdminLayout>} />
+            <Route path="cases/:id/evidence" element={<AdminLayout><AdminCaseEvidencePage /></AdminLayout>} />
             <Route path="security" element={<AdminLayout><AdminSecurityPage /></AdminLayout>} />
             <Route path="ai" element={<AdminLayout><AdminAiPage /></AdminLayout>} />
             <Route path="sessions/:id" element={<AdminLayout><AdminSessionPage /></AdminLayout>} />
@@ -263,11 +301,14 @@ export function AppRoutes() {
             <Route path="transactions" element={<OpsLayout><OpsTransactionsPage /></OpsLayout>} />
             <Route path="transactions/:id" element={<OpsLayout><OpsTransactionPage /></OpsLayout>} />
             <Route path="connections" element={<OpsLayout><OpsConnectionsPage /></OpsLayout>} />
+            <Route path="inquiries" element={<OpsLayout><OpsInquiriesPage /></OpsLayout>} />
             <Route path="audit" element={<OpsLayout><OpsAuditPage /></OpsLayout>} />
             <Route path="system" element={<OpsLayout><AdminSystemPage /></OpsLayout>} />
             <Route path="tests" element={<OpsLayout><OpsTestsPage /></OpsLayout>} />
+            <Route path="map" element={<OpsLayout><OpsMapPage /></OpsLayout>} />
             <Route path="tests/:id" element={<OpsLayout><OpsTestRunPage /></OpsLayout>} />
             <Route path="status" element={<OpsLayout><OpsStatusPage /></OpsLayout>} />
+            <Route path="account" element={<OpsLayout><AdminAccountPage /></OpsLayout>} />
           </Route>
           <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
           <Route path={ROUTES.adminForgot} element={<ForgotPasswordPage />} />

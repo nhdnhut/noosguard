@@ -148,11 +148,14 @@ export async function generateDataset(
     let cursor = 0;
     let noosidCount = 0;
     const noosidEvery = opts.noosidShare > 0 ? Math.max(1, Math.round(1 / opts.noosidShare)) : 0;
+    // Each dataset is a new population: refs carry the dataset seed, so a rebuild never
+    // looks like the old shoppers replacing their devices (an account-takeover signal).
+    const gen = (opts.seed % 46656).toString(36).padStart(3, '0');
     for (let u = 0; u < opts.users; u++) {
       const name = `${pick(FAMILY)} ${pick(MIDDLE)} ${pick(GIVEN)}`;
       const email = `lab${u}.${tenant.slug}@sandbox.noosid.test`;
-      const customerRef = `lab:${u}`;
-      const deviceRef = `lab-phone-${u}`;
+      const customerRef = `lab:${gen}-${u}`;
+      const deviceRef = `lab-phone-${gen}-${u}`;
       const keys = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
       const jwk = keys.publicKey.export({ format: 'jwk' });
       await enrollDevice(db, tenant, { customerRef, publicJwk: jwk, userAgent: `NoosGuard Lab virtual phone #${u}` });

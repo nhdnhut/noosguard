@@ -11,7 +11,8 @@ export type DeploymentRequirementOption =
   | 'api_sandbox'
   | 'identity_pilot'
   | 'fraudops_ai'
-  | 'architecture_review';
+  | 'architecture_review'
+  | 'security_report';
 
 export interface EnterpriseInquiryInput {
   companyName: string;

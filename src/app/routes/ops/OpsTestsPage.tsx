@@ -225,11 +225,80 @@ export function StatusRows({ targets, labels, locale }: { targets: StatusTarget[
   );
 }
 
+interface OpsHealth {
+  backups: Array<{ kind: 'backup' | 'restore_check' | 'offsite'; ok: boolean; detail: Record<string, unknown>; created_at: string }>;
+  lastVerifiedBackup: string | null;
+  alerts: Array<{ id: string; source: string; target: string; state: 'down' | 'recovered' | 'info'; detail: { text?: string; url?: string; status?: number; error?: string }; delivered: string | null; created_at: string }>;
+  openAlerts: Array<{ source: string; target: string; created_at: string }>;
+  channels: { telegram: boolean; email: boolean };
+}
+
+function OpsHealthPanels({ ops, locale }: { ops: OpsHealth; locale: string }) {
+  const { t } = useI18n();
+  const h = t.platform.status.ops;
+  const by = Object.fromEntries(ops.backups.map((b) => [b.kind, b]));
+  const row = (kind: 'backup' | 'restore_check' | 'offsite') => {
+    const b = by[kind];
+    return (
+      <div className="grid grid-cols-[minmax(0,180px)_minmax(0,1fr)] gap-3 border-b border-[var(--ng-admin-border)] py-2 text-sm last:border-0">
+        <span className="text-[var(--ng-admin-text-secondary)]">{h.kinds[kind]}</span>
+        <span className="min-w-0">
+          {b ? (
+            <>
+              <Pill tone={b.ok ? 'ok' : 'bad'}>{b.ok ? h.ok : h.failed}</Pill>{' '}
+              <span className="font-mono-tabular text-xs text-[var(--ng-admin-text-muted)]">{fmtTime(b.created_at, locale)}</span>
+              {kind === 'restore_check' && Array.isArray(b.detail.databases) && (
+                <span className="mt-1 block text-[11px] text-[var(--ng-admin-text-muted)]">
+                  {(b.detail.databases as Array<{ db: string; tables: number; rows: number }>).map((d) => fill(h.restored, { db: d.db, tables: d.tables, rows: d.rows })).join(' · ')}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-xs text-[var(--ng-admin-text-muted)]">{kind === 'offsite' ? h.offsiteNone : h.never}</span>
+          )}
+        </span>
+      </div>
+    );
+  };
+  const chan = [ops.channels.telegram && 'Telegram', ops.channels.email && 'email'].filter(Boolean).join(' + ');
+  return (
+    <>
+      <Panel title={h.backupsTitle}>
+        {row('backup')}
+        {row('restore_check')}
+        {row('offsite')}
+      </Panel>
+      <Panel title={h.alertsTitle} aside={<span className="text-[11px] text-[var(--ng-admin-text-muted)]">{chan ? fill(h.sentTo, { to: chan }) : h.noChannel}</span>}>
+        {ops.openAlerts.length > 0 && (
+          <Callout tone="bad" className="mb-3">{fill(h.open, { list: ops.openAlerts.map((a) => a.target).join(', ') })}</Callout>
+        )}
+        {ops.alerts.length === 0 ? (
+          <p className="text-xs text-[var(--ng-admin-text-muted)]">{h.noAlerts}</p>
+        ) : (
+          <ul className="-my-2 divide-y divide-[var(--ng-admin-border)]">
+            {ops.alerts.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-start justify-between gap-2 py-2 text-xs">
+                <span className="min-w-0">
+                  <Pill tone={a.state === 'down' ? 'bad' : a.state === 'recovered' ? 'ok' : 'info'}>{h.states[a.state]}</Pill>{' '}
+                  <span className="font-semibold text-[var(--ng-admin-text)]">{a.target}</span>{' '}
+                  <span className="text-[var(--ng-admin-text-secondary)]">{a.detail.text ?? a.detail.error ?? (a.detail.status ? `HTTP ${a.detail.status}` : '')}</span>
+                  <span className="ml-1 text-[var(--ng-admin-text-muted)]">· {h.sources[a.source as 'monitor' | 'watchdog'] ?? a.source}</span>
+                </span>
+                <span className="font-mono-tabular text-[var(--ng-admin-text-muted)]">{fmtTime(a.created_at, locale)}{a.delivered ? ` · ${a.delivered}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </>
+  );
+}
+
 export function OpsStatusPage() {
   const { t, locale } = useI18n();
   const p = t.platform;
   const st = p.status;
-  const { data, error, loading, reload } = usePoll<{ targets: StatusTarget[]; lastTestRun: { id: string; status: RunStatus; finished_at: string; totals: { passed: number; failed: number } | null } | null }>(
+  const { data, error, loading, reload } = usePoll<{ targets: StatusTarget[]; ops?: OpsHealth; lastTestRun: { id: string; status: RunStatus; finished_at: string; totals: { passed: number; failed: number } | null } | null }>(
     '/ops/status',
     30_000,
   );
@@ -252,6 +321,7 @@ export function OpsStatusPage() {
           <p className="text-xs text-[var(--ng-admin-text-muted)]">{p.tests.none}</p>
         )}
       </Panel>
+      {data.ops && <OpsHealthPanels ops={data.ops} locale={locale} />}
     </div>
   );
 }

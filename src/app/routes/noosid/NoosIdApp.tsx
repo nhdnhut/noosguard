@@ -157,8 +157,9 @@ function useProfile() {
   const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
   const reload = useCallback(async () => {
     try {
-      setProfile(await noosid.me());
-      setState('in');
+      const p = await noosid.state();
+      setProfile(p);
+      setState(p ? 'in' : 'out');
     } catch (err) {
       if (err instanceof NoosidError && err.status === 401) {
         setProfile(null);

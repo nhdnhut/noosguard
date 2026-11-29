@@ -1,3 +1,4 @@
+import type { Context } from 'hono';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,26 @@ import { setLabTransport } from './services/lab/runner';
 import { setApprovalNotifier } from './services/noosid';
 import { statusReport } from './services/monitor';
 import { internalRoutes } from './routes/testruns';
+import { inquiryRoutes } from './routes/inquiries';
+import { payRoutes } from './routes/pay';
+import { connectorRoutes } from './routes/connectors';
+import { holdMessage, notifyTenant } from './services/notify';
+import { setHoldNotifier } from './services/trust';
+import { openHoldCase } from './services/cases';
 import { notifyUser } from './services/push';
+
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
 
 const SDK_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sdk');
 
@@ -27,6 +47,12 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
     c.header('x-content-type-options', 'nosniff');
     c.header('referrer-policy', 'strict-origin-when-cross-origin');
     if (!c.req.path.startsWith('/sdk/')) c.header('x-frame-options', 'DENY');
+    // The console, site and NoosID pages load only our own bundles (plus Google
+    // Fonts CSS). Inline styles stay allowed for React style props; inline
+    // scripts never are. Responses that set their own policy keep it.
+    if ((c.res.headers.get('content-type') ?? '').includes('text/html') && !c.res.headers.get('content-security-policy')) {
+      c.header('content-security-policy', CSP);
+    }
   });
 
   app.onError((err, c) => errorResponse(err, c));
@@ -37,23 +63,31 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
     maxSize: 256 * 1024,
     onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'Request body is too large (max 256 KB).' } }, 413),
   });
-  app.use('/api/*', limit);
+  // Case evidence may carry one small file (≤ 2 MB, base64 in JSON).
+  const evidenceLimit = bodyLimit({
+    maxSize: 3 * 1024 * 1024,
+    onError: (c) => c.json({ error: { code: 'payload_too_large', message: 'Request body is too large (max 2 MB file).' } }, 413),
+  });
+  app.use('/api/*', (c, next) => (/^\/api\/cases\/[0-9a-f-]{36}\/evidence$/.test(c.req.path) ? evidenceLimit(c, next) : limit(c, next)));
   app.use('/v1/*', limit);
   app.use('/noosid/api/*', limit);
+  app.use('/connectors/*', limit);
 
   app.get('/healthz', async (c) => {
     await db.query('SELECT 1');
     return c.json({ ok: true, mode: env.mode, driver: db.driver });
   });
 
-  app.get('/sdk/:file{noosguard-node-[0-9.]+\\.tgz}', (c) => {
-    const file = path.join(SDK_DIR, c.req.param('file'));
+  const servePackage = (c: Context) => {
+    const file = path.join(SDK_DIR, path.basename(c.req.param('file') ?? ''));
     if (!fs.existsSync(file)) return c.text('SDK package not built on this deployment.', 404);
-    c.header('content-type', 'application/gzip');
+    c.header('content-type', file.endsWith('.zip') ? 'application/zip' : 'application/gzip');
     c.header('cache-control', 'public, max-age=3600');
     c.header('content-disposition', `attachment; filename="${path.basename(file)}"`);
     return c.body(fs.readFileSync(file));
-  });
+  };
+  app.get('/sdk/:file{noosguard-node-[0-9.]+\\.tgz}', servePackage);
+  app.get('/sdk/:file{noosguard-woocommerce-[0-9.]+\\.zip}', servePackage);
 
   app.get('/sdk/:file{(noosid|shield|noosguard)\\.js}', (c) => {
     const file = c.req.param('file');
@@ -78,6 +112,19 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   });
 
   app.route('/noosid/api', noosidRoutes(db));
+  setHoldNotifier((e) => {
+    // After the decision commits: only notify if the payment is really still held.
+    setTimeout(() => {
+      void db
+        .query(`SELECT 1 FROM tx_sessions WHERE id=$1 AND review_status='PENDING'`, [e.sessionId])
+        .then((rows) => {
+          if (!rows.length) return;
+          const m = holdMessage(e);
+          return Promise.all([notifyTenant(db, e.tenantId, 'session.held', m.subject, m.text), openHoldCase(db, e)]);
+        })
+        .catch(() => undefined);
+    }, 1500);
+  });
   setApprovalNotifier(({ userId, approvalId, sessionId, tenantName }) => {
     void (async () => {
       const [s] = await db.query<{ amount_cents: number; currency: string }>(`SELECT amount_cents, currency FROM tx_sessions WHERE id=$1`, [sessionId]);
@@ -95,14 +142,20 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   // Sandbox Lab drives the public API in-process, through this same app.
   setLabTransport((req) => Promise.resolve(app.fetch(req)));
   app.route('/v1', v1Routes(db));
+  // Payment-provider webhooks (Stripe/PayPal signatures), labels from real disputes.
+  app.route('/connectors', connectorRoutes(db));
   // Runner-to-server API (shared token), before the console's session check.
   app.route('/api/internal', internalRoutes(db));
   // Public status: uptime from stored checks, nothing estimated.
   app.get('/api/public/status', async (c) => {
     c.header('cache-control', 'public, max-age=60');
     const r = await statusReport(db);
-    return c.json({ generatedAt: r.generatedAt, targets: r.targets.map(({ url: _u, ...t }) => t) });
+    const [b] = await db.query<{ at: string }>(`SELECT MAX(created_at) AS at FROM ops_backups WHERE kind='restore_check' AND ok`);
+    return c.json({ generatedAt: r.generatedAt, targets: r.targets.map(({ url: _u, ...t }) => t), lastVerifiedBackup: b?.at ?? null });
   });
+  // Hosted checkout pages (public, by unguessable page id).
+  app.route('/api/public/pay', payRoutes(db));
+  app.route('/api/public/inquiries', inquiryRoutes(db));
   app.route('/api', consoleRoutes(db));
 
   if (opts.serveSpa) {

@@ -33,11 +33,14 @@ export async function autoTrain(db: Db) {
     if (s.last_trained && Date.now() - new Date(s.last_trained).getTime() < MIN_HOURS * 3600_000) continue;
     const scope = { id: s.tenant_id, livemode: s.livemode };
     try {
-      const out = await trainModel(db, scope, ACTOR);
-      await db.tx((q) => setShadow(q, scope, ACTOR, out.id, true));
-      await audit(db, ACTOR, 'noosai.autotrain', { tenantId: s.tenant_id, target: out.id, detail: { version: out.version, auc: out.validation.auc, livemode: s.livemode } });
-      publish(scope, 'ml.autotrain', { modelId: out.id, version: out.version });
-      trained.push(out.version);
+      // Both families are trained on the same labels and compared in SHADOW.
+      for (const algorithm of ['logistic', 'gbdt'] as const) {
+        const out = await trainModel(db, scope, ACTOR, algorithm);
+        await db.tx((q) => setShadow(q, scope, ACTOR, out.id, true));
+        await audit(db, ACTOR, 'noosai.autotrain', { tenantId: s.tenant_id, target: out.id, detail: { version: out.version, auc: out.validation.auc, algorithm, livemode: s.livemode } });
+        publish(scope, 'ml.autotrain', { modelId: out.id, version: out.version, algorithm });
+        trained.push(out.version);
+      }
     } catch {
       // Not enough balanced labels yet; try again next cycle.
     }

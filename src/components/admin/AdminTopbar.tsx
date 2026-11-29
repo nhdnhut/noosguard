@@ -67,12 +67,25 @@ export function AdminTopbar({
     [ROUTES.adminConnections]: nv.connections,
     [ROUTES.adminIntegrations]: nv.integrations,
     [ROUTES.adminIntegrate]: t.console.integrate.nav,
+    [ROUTES.adminMap]: t.console.map.nav,
     [ROUTES.adminMembers]: nv.members,
     [ROUTES.adminSettings]: nv.settings,
+    [ROUTES.adminTransactions]: t.console.transactions.nav,
+    [ROUTES.adminCases]: t.console.cases.nav,
+    [ROUTES.adminDevelopers]: t.console.developers.nav,
+    [ROUTES.adminAccount]: t.console.account.nav,
+    [ROUTES.adminNetwork]: t.console.network.nav,
+    [ROUTES.adminNoosAi]: t.console.noosai.nav,
   };
 
 
-  const currentLabel = routeMap[location.pathname] ?? nv.overview;
+  // Sub-pages (a case, a session) take their section's name.
+  const currentLabel =
+    routeMap[location.pathname] ??
+    Object.entries(routeMap)
+      .filter(([path]) => path !== ROUTES.admin && location.pathname.startsWith(`${path}/`))
+      .sort((a, b) => b[0].length - a[0].length)[0]?.[1] ??
+    nv.overview;
 
   const quickItems = Object.entries(routeMap).map(([path, label]) => ({ path, label }));
   const filteredQuickItems = quickItems.filter((item) =>

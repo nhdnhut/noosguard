@@ -31,6 +31,8 @@ export interface TrainOptions {
   batchSize?: number;
   seed?: number;
   validationShare?: number;
+  /** Per-feature sign constraint on the fraud-vs-legit weight: +1, -1 or 0 (free). Binary tasks only. */
+  monotone?: number[];
 }
 
 function rng(seed: number) {
@@ -181,7 +183,7 @@ export function binaryMetrics(scores: number[], labels: number[], thresholds = [
 export function train(classes: string[], featureKeys: string[], data: Example[], opts: TrainOptions = {}) {
   const epochs = opts.epochs ?? 250;
   const lr0 = opts.learningRate ?? 0.15;
-  const l2 = opts.l2 ?? 1e-3;
+  const l2 = opts.l2 ?? 0.03;
   const batch = opts.batchSize ?? 32;
   const rand = rng(opts.seed ?? 20261128);
   const K = classes.length;
@@ -235,6 +237,19 @@ export function train(classes: string[], featureKeys: string[], data: Example[],
       for (let k = 0; k < K; k++) {
         model.bias[k] -= (lr * gB[k]) / chunk.length;
         for (let d = 0; d < D; d++) model.weights[k][d] -= lr * (gW[k][d] / chunk.length + l2 * model.weights[k][d]);
+      }
+      // Projected gradient: keep the fraud-vs-legit weight on its allowed side.
+      if (opts.monotone && K === 2) {
+        for (let d = 0; d < D; d++) {
+          const sign = opts.monotone[d] ?? 0;
+          if (!sign) continue;
+          const diff = model.weights[1][d] - model.weights[0][d];
+          if (diff * sign < 0) {
+            const mid = (model.weights[1][d] + model.weights[0][d]) / 2;
+            model.weights[1][d] = mid;
+            model.weights[0][d] = mid;
+          }
+        }
       }
     }
   }

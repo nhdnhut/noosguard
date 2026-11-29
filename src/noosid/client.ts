@@ -120,6 +120,10 @@ export const push = {
 
 export const noosid = {
   me: () => call<Profile>('/me'),
+  async state(): Promise<Profile | null> {
+    const r = await call<{ signedIn: boolean; profile?: Profile }>('/state');
+    return r.signedIn ? r.profile! : null;
+  },
   logout: () => call('/logout', {}),
 
   async register(input: { email?: string; displayName: string; label?: string }) {

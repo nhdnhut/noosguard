@@ -3,10 +3,15 @@
 #   docker compose -f docker-compose.prod.yml -f docker-compose.edge.yml --env-file .env up -d --build
 #   ./edge/deploy-workers.sh      (after every tunnel restart: points the Workers at the new tunnel URLs)
 services:
+  noosguard:
+    environment:
+      # Location headers come only from our Worker (edge secret enforced by Caddy).
+      NG_TRUST_GEO: 'true'
   caddy:
     ports: !reset []
     environment:
       NG_EDGE_SECRET: ${NG_EDGE_SECRET:?set NG_EDGE_SECRET}
+      MERCH_DOMAIN: ${MERCH_DOMAIN:-merch.localhost}
     volumes:
       - ./Caddyfile.edge:/etc/caddy/Caddyfile:ro
   tunnel-guard:
@@ -22,4 +27,10 @@ services:
     restart: unless-stopped
     depends_on: [caddy]
     command: ['tunnel', '--no-autoupdate', '--url', 'http://caddy:80', '--http-host-header', '${SHOP_DOMAIN}']
+    logging: *cflog
+  tunnel-merch:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    depends_on: [caddy]
+    command: ['tunnel', '--no-autoupdate', '--url', 'http://caddy:80', '--http-host-header', '${MERCH_DOMAIN:-merch.localhost}']
     logging: *cflog

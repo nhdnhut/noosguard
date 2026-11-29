@@ -29,6 +29,10 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      # Server tests import the built SDK (sdk/node/dist is not committed).
+      - name: Build SDK
+        run: PATH="$PWD/node_modules/.bin:$PATH" npm --prefix sdk/node run build
+
       - name: Typecheck (SPA)
         run: npx tsc --noEmit
 

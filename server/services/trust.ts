@@ -1,3 +1,4 @@
+import { sandboxCreate, sandboxDecide } from './sandbox';
 import type { Queryable } from '../db';
 import { canonicalString, type CanonicalAction } from '../lib/canonical';
 import { jwkThumbprint, normaliseJwk, randomToken, uuid, verifyP256, type P256Jwk } from '../lib/crypto';
@@ -11,6 +12,7 @@ import { recordCard, type CardInfo } from './cards';
 import { computeFeatures } from './ml/features';
 import { addLabel, recordFeatures } from './ml/registry';
 import { riskHold, waiveChallenge } from './ml/playbooks';
+import { getProtection, listMatch, protectionHolds } from './protection';
 
 export interface Tenant {
   id: string;
@@ -106,6 +108,13 @@ async function loadSession(q: Queryable, tenant: Tenant, id: string, lock = fals
 
 /* -------------------------------------------------------------- create ---- */
 
+type HoldNotifier = (e: { tenantId: string; livemode: boolean; sessionId: string; orderRef: string; amountCents: number; currency: string; reasons: string[] }) => void;
+let holdNotifier: HoldNotifier | null = null;
+/** Called (fire-and-forget) whenever a payment is held for review. */
+export function setHoldNotifier(fn: HoldNotifier) {
+  holdNotifier = fn;
+}
+
 export interface CreateInput {
   orderRef: string;
   paymentRef?: string;
@@ -115,6 +124,9 @@ export interface CreateInput {
   merchantLabel?: string;
   deviceRef?: string;
   card?: { bin: string; last4: string; fingerprint: string };
+  /** Optional: only the domain is kept (for allow/block lists). */
+  customerEmail?: string;
+  shopperCountry?: string;
 }
 
 export async function createSession(q: Queryable, tenant: Tenant, input: CreateInput) {
@@ -137,7 +149,22 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
     });
   }
 
-  const blocked = pulse?.verdict === 'BLOCK';
+  const emailDomain = input.customerEmail?.split('@')[1]?.toLowerCase() ?? null;
+  // Where the shopper is: the device's last location seen by noosguard.js (6 h), else what the merchant sent.
+  let geo: { country: string | null; city: string | null; lat: number | null; lon: number | null } | null = null;
+  if (input.deviceRef) {
+    const [g] = await q.query<{ country: string | null; city: string | null; lat: number | null; lon: number | null }>(
+      `SELECT country, city, lat, lon FROM device_geo WHERE tenant_id=$1 AND livemode=$2 AND device_ref=$3 AND seen_at > NOW() - interval '6 hours'`,
+      [tenant.id, tenant.livemode, input.deviceRef],
+    );
+    if (g) geo = g;
+  }
+  if (!geo && input.shopperCountry) geo = { country: input.shopperCountry.toUpperCase(), city: null, lat: null, lon: null };
+  const lists = await listMatch(q, tenant, { customerRef: input.customerRef, emailDomain, bin: input.card?.bin, cardCountry: card?.country });
+  const listBlock = lists.block
+    ? `list:blocked ${lists.block.kind} ${lists.block.value}`
+    : sandboxCreate(tenant.livemode, input.customerRef);
+  const blocked = pulse?.verdict === 'BLOCK' || Boolean(listBlock);
   // Point-in-time features for NoosAI (before this session exists).
   const features = await computeFeatures(q, tenant, {
     customerRef: input.customerRef,
@@ -146,6 +173,8 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
     card: input.card ? { bin: input.card.bin, fingerprint: input.card.fingerprint } : undefined,
     cardFirstSeen: card?.firstSeen,
     pulseVerdict: pulse?.verdict ?? null,
+    geo,
+    cardCountry: card?.country ?? null,
   });
   const id = uuid();
   const [row] = await q.query<SessionRow>(
@@ -166,7 +195,9 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
       new Date(Date.now() + SESSION_TTL_MS),
       blocked ? 'DECIDED' : 'CREATED',
       blocked ? 'DENY' : null,
-      JSON.stringify(blocked ? pulse!.reasons.map((r) => `pulse:${r}`) : []),
+      JSON.stringify(
+        blocked ? [...(listBlock ? [listBlock] : []), ...(pulse?.verdict === 'BLOCK' ? pulse.reasons.map((r) => `pulse:${r}`) : [])] : [],
+      ),
       pulse?.verdict ?? null,
       input.card?.bin ?? null,
       input.card?.last4 ?? null,
@@ -177,6 +208,22 @@ export async function createSession(q: Queryable, tenant: Tenant, input: CreateI
       JSON.stringify(pulse?.reasons ?? []),
     ],
   );
+  // Returning card on a returning device: this customer already paid successfully with this
+  // card from this device (before now). Used to satisfy a BIN-velocity step-up.
+  if (input.card && input.deviceRef) {
+    const [prev] = await q.query(
+      `SELECT 1 FROM payment_events WHERE tenant_id=$1 AND livemode=$2 AND customer_ref=$3 AND device_ref=$4
+         AND card_fingerprint=$5 AND outcome='approved' LIMIT 1`,
+      [tenant.id, tenant.livemode, input.customerRef, input.deviceRef, input.card.fingerprint],
+    );
+    if (prev) await q.query(`UPDATE tx_sessions SET returning_card=TRUE WHERE id=$1`, [id]);
+  }
+  if (emailDomain || card?.country || geo) {
+    await q.query(
+      `UPDATE tx_sessions SET customer_email_domain=$2, card_country=$3, geo_country=$4, geo_city=$5, geo_lat=$6, geo_lon=$7 WHERE id=$1`,
+      [id, emailDomain, card?.country ?? null, geo?.country ?? null, geo?.city ?? null, geo?.lat ?? null, geo?.lon ?? null],
+    );
+  }
   const scores = await recordFeatures(q, tenant, id, features);
   publish(tenant, blocked ? 'session.blocked' : 'session.created', {
     id,
@@ -276,17 +323,33 @@ async function verdictFor(
   denyReason: string,
 ): Promise<{ verdict: 'ALLOW' | 'HOLD' | 'DENY'; reasons: string[] }> {
   if (action === 'deny') return { verdict: 'DENY', reasons: [denyReason] };
+  const row = s as SessionRow & { customer_email_domain?: string | null; card_country?: string | null };
+  const lists = await listMatch(q, tenant, {
+    customerRef: s.customer_ref,
+    emailDomain: row.customer_email_domain,
+    bin: s.card_bin,
+    cardCountry: row.card_country,
+  });
+  if (lists.block) return { verdict: 'DENY', reasons: [`list:blocked ${lists.block.kind} ${lists.block.value}`] };
+  const sandbox = sandboxDecide(tenant.livemode, s.customer_ref, Number(s.amount_cents));
+  if (sandbox.hold) return { verdict: 'HOLD', reasons: [sandbox.hold] };
+  if (sandbox.allow) return { verdict: 'ALLOW', reasons: [okReason, sandbox.allow] };
   const holds = policyHoldReasons(await activePolicies(q, tenant.id, tenant.livemode), {
     amountCents: Number(s.amount_cents),
     deviceEnrolledAt: authenticatorSince,
   });
   const notes: string[] = [];
+  if (lists.allow) notes.push(`list:allowed ${lists.allow.kind} ${lists.allow.value}`);
+  else holds.push(...protectionHolds(await getProtection(q, tenant), { amountCents: Number(s.amount_cents), deviceEnrolledAt: authenticatorSince }));
   if (s.pulse_verdict === 'CHALLENGE') {
-    const waived = await waiveChallenge(q, tenant, s.id, s.order_ref, (s as SessionRow & { pulse_reasons?: string[] }).pulse_reasons ?? []);
+    const waived = await waiveChallenge(q, tenant, s.id, s.order_ref, (s as SessionRow & { pulse_reasons?: string[] }).pulse_reasons ?? [], {
+      passkey: okReason.includes('passkey'),
+      returningCard: Boolean((s as SessionRow & { returning_card?: boolean }).returning_card),
+    });
     if (waived) notes.push(waived);
     else holds.push('pulse:CHALLENGE (velocity) — human review required');
   }
-  const risk = await riskHold(q, tenant, s.id, s.order_ref);
+  const risk = lists.allow ? null : await riskHold(q, tenant, s.id, s.order_ref);
   if (risk) holds.push(risk);
   return holds.length ? { verdict: 'HOLD', reasons: holds } : { verdict: 'ALLOW', reasons: [okReason, ...notes] };
 }
@@ -312,6 +375,7 @@ async function recordDecision(
     method: input.method,
   });
   if (input.verdict === 'HOLD') {
+    holdNotifier?.({ tenantId: tenant.id, livemode: tenant.livemode, sessionId: s.id, orderRef: s.order_ref, amountCents: Number(s.amount_cents), currency: s.currency, reasons: input.reasons });
     await enqueueWebhook(q, tenant, 'session.held', {
       sessionId: s.id,
       orderRef: s.order_ref,
@@ -413,6 +477,7 @@ export async function merchantDecision(
   tenant: Tenant,
   input: { sessionId: string; decision: 'release' | 'reject'; note?: string },
   actor: Actor,
+  opts: { label?: boolean } = {},
 ) {
   const s = await loadSession(q, tenant, input.sessionId, true);
   if (s.verdict !== 'HOLD' || s.review_status !== 'PENDING') {
@@ -428,7 +493,8 @@ export async function merchantDecision(
     [s.id, tenant.id, status, actor.id, input.note ?? null],
   );
   publish(tenant, 'session.reviewed', { id: s.id, orderRef: s.order_ref, status });
-  await addLabel(q, tenant, s.id, 'review', input.decision === 'release' ? 'legit' : 'fraud', actor.label);
+  // Automatic decisions (merchant's timer) are not human evidence: no training label.
+  if (opts.label !== false) await addLabel(q, tenant, s.id, 'review', input.decision === 'release' ? 'legit' : 'fraud', actor.label);
   await enqueueWebhook(q, tenant, input.decision === 'release' ? 'session.released' : 'session.rejected', {
     sessionId: s.id,
     orderRef: s.order_ref,

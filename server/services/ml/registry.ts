@@ -3,8 +3,10 @@ import { publish } from '../../lib/bus';
 import { uuid } from '../../lib/crypto';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/http';
 import { audit, type Actor } from '../audit';
-import { featureVector, TXN_FEATURES, type TxnFeatures } from './features';
-import { binaryMetrics, contributions, predict, train, type Example, type SoftmaxModel } from './trainer';
+import { featureVector, TXN_FEATURES, type TxnFeatures, monotoneVector } from './features';
+import { binaryMetrics, predict, train, type Example } from './trainer';
+import { trainGbdt, predictGbdt, contributionsGbdt } from './gbdt';
+import { algorithmOf, explainModel, fromVector, riskOf, type ModelParams } from './models';
 
 /* NoosAI model registry for ng-txn (per business, per Test/Live mode).
 
@@ -25,7 +27,7 @@ interface ModelRow {
   livemode: boolean;
   version: string;
   status: 'CANDIDATE' | 'SHADOW' | 'CHAMPION' | 'RETIRED' | 'REJECTED';
-  params: SoftmaxModel;
+  params: ModelParams;
   metrics: Record<string, unknown>;
   promotion_requested_by: string | null;
 }
@@ -61,21 +63,20 @@ export interface SessionScores {
 /** Stores the session's features and the scores of champion + shadow models. */
 export async function recordFeatures(q: Queryable, s: Scope, sessionId: string, features: TxnFeatures) {
   const models = await activeModels(q, s);
-  const x = featureVector(features);
   const scores: SessionScores = {};
   if (models.champion) {
-    const p = predict(models.champion.params, x)[1];
+    const p = riskOf(models.champion.params, features);
     scores.champion = {
       modelId: models.champion.id,
       version: models.champion.version,
       p,
-      top: contributions(models.champion.params, x, 1)
+      top: explainModel(models.champion.params, features)
         .slice(0, 3)
         .map((c) => ({ feature: c.feature, contribution: Math.round(c.contribution * 100) / 100 })),
     };
   }
   if (models.shadows.length) {
-    scores.shadow = Object.fromEntries(models.shadows.map((m) => [m.id, { version: m.version, p: predict(m.params, x)[1] }]));
+    scores.shadow = Object.fromEntries(models.shadows.map((m) => [m.id, { version: m.version, p: riskOf(m.params, features) }]));
   }
   await q.query(`INSERT INTO tx_features (session_id, tenant_id, livemode, features, scores) VALUES ($1,$2,$3,$4,$5)`, [
     sessionId,
@@ -151,7 +152,7 @@ async function dataset(q: Queryable, s: Scope) {
 
 /* ----------------------------------------------------------- training */
 
-export async function trainModel(db: Db, s: Scope, actor: Actor) {
+export async function trainModel(db: Db, s: Scope, actor: Actor, algorithm: 'logistic' | 'gbdt' = 'logistic') {
   const { examples: data, sources } = await dataset(db, s);
   const fraud = data.filter((e) => e.y === 1).length;
   const legit = data.length - fraud;
@@ -160,8 +161,12 @@ export async function trainModel(db: Db, s: Scope, actor: Actor) {
       `Not enough labelled sessions to train: ${data.length} (${fraud} fraud, ${legit} legit). Need at least ${MIN_EXAMPLES}, with ${MIN_PER_CLASS} of each class.`,
     );
   }
-  const out = train(CLASSES, [...TXN_FEATURES], data);
-  const scores = out.validation.map((e) => predict(out.model, e.x)[1]);
+  const monotone = monotoneVector();
+  const logistic = algorithm === 'logistic' ? train(CLASSES, [...TXN_FEATURES], data, { monotone }) : null;
+  const boosted = algorithm === 'gbdt' ? trainGbdt(CLASSES, [...TXN_FEATURES], data, { monotone }) : null;
+  const out = (logistic ?? boosted)!;
+  const scoreOf = (x: number[]) => (logistic ? predict(logistic.model, x)[1] : predictGbdt(boosted!.model, x));
+  const scores = out.validation.map((e) => scoreOf(e.x));
   const labels = out.validation.map((e) => e.y);
   const validation = binaryMetrics(scores, labels);
 
@@ -169,19 +174,30 @@ export async function trainModel(db: Db, s: Scope, actor: Actor) {
   const { champion } = await activeModels(db, s);
   const championMetrics = champion
     ? binaryMetrics(
-        out.validation.map((e) => predict(champion.params, e.x)[1]),
+        out.validation.map((e) => riskOf(champion.params, fromVector(e.x))),
         labels,
       )
     : null;
 
-  const weights = TXN_FEATURES.map((f, i) => ({
-    feature: f,
-    weight: Math.round(((out.model.weights[1][i] - out.model.weights[0][i]) / out.model.temperature) * 1000) / 1000,
-  })).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight));
+  // Logistic: signed weights. Boosted trees: mean |contribution| on validation (importance).
+  const weights = logistic
+    ? TXN_FEATURES.map((f, i) => ({
+        feature: f,
+        weight: Math.round(((logistic.model.weights[1][i] - logistic.model.weights[0][i]) / logistic.model.temperature) * 1000) / 1000,
+      })).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))
+    : TXN_FEATURES.map((f) => ({
+        feature: f,
+        weight:
+          Math.round(
+            (out.validation.reduce((acc, e) => acc + Math.abs(contributionsGbdt(boosted!.model, e.x).find((c) => c.feature === f)?.contribution ?? 0), 0) /
+              Math.max(1, out.validation.length)) *
+              1000,
+          ) / 1000,
+      })).sort((a, b) => b.weight - a.weight);
 
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 13).replace('T', '-');
   const [{ n }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM ai_models WHERE tenant_id=$1 AND livemode=$2`, [s.id, s.livemode]);
-  const version = `ng-txn-${stamp}-${Number(n) + 1}`;
+  const version = `ng-txn${algorithm === 'gbdt' ? '-gbdt' : ''}-${stamp}-${Number(n) + 1}`;
   const id = uuid();
   await db.query(
     `INSERT INTO ai_models (id, tenant_id, livemode, kind, version, status, params, metrics, training, trained_by)
@@ -195,14 +211,15 @@ export async function trainModel(db: Db, s: Scope, actor: Actor) {
       JSON.stringify({
         validation,
         champion: championMetrics ? { version: champion!.version, ...championMetrics } : null,
-        calibration: { temperature: out.model.temperature, nllBefore: out.nllUncalibrated, nllAfter: out.nllCalibrated },
+        calibration: logistic ? { temperature: logistic.model.temperature, nllBefore: logistic.nllUncalibrated, nllAfter: logistic.nllCalibrated } : null,
+        drift: driftReference(data),
         weights,
       }),
-      JSON.stringify({ examples: data.length, fraud, legit, sources, split: out.split, features: TXN_FEATURES, algorithm: 'softmax-sgd-l2+temperature' }),
+      JSON.stringify({ examples: data.length, fraud, legit, sources, split: out.split, features: TXN_FEATURES, monotone: Object.fromEntries(TXN_FEATURES.map((f, i) => [f, monotone[i]])), algorithm: logistic ? 'softmax-sgd-l2+temperature' : `gbdt-depth${boosted!.model.depth}-${boosted!.model.trees.length}trees` }),
       actor.label,
     ],
   );
-  publish(s, 'ai.model.trained', { id, version, auc: validation.auc });
+  publish(s, 'ai.model.trained', { id, version, auc: validation.auc, algorithm: algorithmOf(out.model as ModelParams) });
   await audit(db, actor, 'noosai.model.trained', {
     tenantId: s.id,
     target: version,
@@ -338,4 +355,52 @@ export async function shadowReport(q: Queryable, s: Scope, id: string, threshold
     shadow: labelled.y.length ? binaryMetrics(labelled.shadow, labelled.y, [threshold]) : null,
     champion: labelled.y.length ? binaryMetrics(labelled.champion, labelled.y, [threshold]) : null,
   };
+}
+
+/* --------------------------------------------------------------- drift */
+
+/** Decile edges and proportions of each feature in the training data (PSI reference). */
+export function driftReference(data: Example[]) {
+  return Object.fromEntries(
+    TXN_FEATURES.map((f, i) => {
+      const v = data.map((e) => e.x[i]).sort((a, b) => a - b);
+      const edges = [...new Set(Array.from({ length: 9 }, (_, k) => v[Math.floor(((k + 1) * v.length) / 10)]))].filter((x) => x !== undefined);
+      return [f, { edges, p: binShares(v, edges) }];
+    }),
+  );
+}
+
+function binShares(values: number[], edges: number[]) {
+  const counts = new Array(edges.length + 1).fill(0);
+  for (const x of values) {
+    let b = 0;
+    while (b < edges.length && x > edges[b]) b++;
+    counts[b]++;
+  }
+  return counts.map((c) => c / Math.max(1, values.length));
+}
+
+/** Population Stability Index of recent traffic against the model's training data, per feature. */
+export async function driftReport(q: Queryable, s: Scope, modelId: string, days = 7) {
+  const [m] = await q.query<{ version: string; metrics: { drift?: Record<string, { edges: number[]; p: number[] }> } }>(
+    `SELECT version, metrics FROM ai_models WHERE id=$1 AND tenant_id=$2 AND livemode=$3`,
+    [modelId, s.id, s.livemode],
+  );
+  if (!m) throw notFound('Model not found.');
+  const ref = m.metrics.drift;
+  if (!ref) return { version: m.version, available: false as const, features: [] };
+  const rows = await q.query<{ features: Record<string, number> }>(
+    `SELECT features FROM tx_features WHERE tenant_id=$1 AND livemode=$2 AND created_at > NOW() - ($3 || ' days')::interval ORDER BY created_at DESC LIMIT 5000`,
+    [s.id, s.livemode, String(days)],
+  );
+  const features = Object.entries(ref).map(([f, r]) => {
+    const cur = binShares(rows.map((x) => Number(x.features[f] ?? 0)), r.edges);
+    const psi = r.p.reduce((acc, p0, i) => {
+      const a = Math.max(1e-4, cur[i] ?? 0);
+      const e = Math.max(1e-4, p0);
+      return acc + (a - e) * Math.log(a / e);
+    }, 0);
+    return { feature: f, psi: Math.round(psi * 1000) / 1000, level: psi >= 0.25 ? 'high' : psi >= 0.1 ? 'moderate' : 'stable' };
+  });
+  return { version: m.version, available: true as const, sessions: rows.length, days, features: features.sort((a, b) => b.psi - a.psi) };
 }

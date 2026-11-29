@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { CheckCircle, DownloadSimple, MinusCircle, Warning, XCircle } from '@phosphor-icons/react';
 import { api, ConsoleApiError } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
+import { CodeBlock } from '../../../console/CodeBlock';
 import { guide, type Stack } from '../../../console/guides';
 import { usePoll } from '../../../console/usePoll';
-import { Btn, CopyButton, ErrorNote, fill, fmtTime, PageHeader, Panel, Pill, Table, Td, type Tone } from '../../../console/ui';
+import { Btn, Callout, ErrorNote, fill, fmtTime, PageHeader, Panel, Pill, Table, Td, type Tone } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -42,28 +43,17 @@ const COLOR: Record<State, string> = {
   skip: 'text-[var(--ng-admin-text-muted)]',
 };
 
-function Code({ code }: { code: string }) {
-  return (
-    <div className="border border-[var(--ng-admin-border)]">
-      <div className="flex justify-end border-b border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-2 py-1">
-        <CopyButton value={code} />
-      </div>
-      <pre className="max-h-[420px] overflow-auto bg-[var(--ng-admin-elevated)] p-3 font-mono-tabular text-[11.5px] leading-relaxed text-[var(--ng-admin-text)]">
-        {code}
-      </pre>
-    </div>
-  );
-}
+const Code = ({ code }: { code: string }) => <CodeBlock code={code} />;
 
 export default function AdminIntegratePage() {
   const { t, locale } = useI18n();
   const g = t.console.integrate;
   const k = g.check;
-  const { tenants, tenantId, mode } = useConsole();
+  const { tenants, tenantId, mode, allowed } = useConsole();
   const tp = useTenantPath();
   const tenant = tenants.find((x) => x.id === tenantId);
   const { data, reload } = usePoll<Payload>(tenantId ? tp('/integration') : null, 10_000);
-  const [stack, setStack] = useState<Stack | 'nocode'>('node');
+  const [stack, setStack] = useState<Stack | 'woocommerce' | 'nocode'>('node');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<Payload['check'] | null>(null);
@@ -71,7 +61,7 @@ export default function AdminIntegratePage() {
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const pk = (mode === 'live' ? tenant?.publishable_key_live : tenant?.publishable_key) ?? 'ngp_…';
-  const code = stack === 'nocode' ? null : guide(stack, origin, pk, mode);
+  const code = stack === 'nocode' || stack === 'woocommerce' ? null : guide(stack, origin, pk, mode);
   const check = fresh ?? data?.check ?? null;
   const when = (v: unknown) => (v ? fmtTime(String(v), locale) : k.never2);
 
@@ -129,9 +119,11 @@ export default function AdminIntegratePage() {
       <Panel
         title={k.title}
         aside={
-          <Btn variant="primary" busy={busy} onClick={() => void run()}>
-            {busy ? k.running : k.run}
-          </Btn>
+          allowed('developers.use') ? (
+            <Btn variant="primary" busy={busy} onClick={() => void run()}>
+              {busy ? k.running : k.run}
+            </Btn>
+          ) : undefined
         }
       >
         <ErrorNote error={error} />
@@ -168,13 +160,13 @@ export default function AdminIntegratePage() {
       <Panel
         title={g.platform}
         aside={
-          <a href={`${origin}/sdk/noosguard-node-1.0.0.tgz`} className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ng-accent-text)] hover:underline">
+          <a href={`${origin}/sdk/noosguard-node-1.3.0.tgz`} className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ng-accent-text)] hover:underline">
             <DownloadSimple size={14} aria-hidden="true" /> {g.sdkDownload}
           </a>
         }
       >
         <div role="tablist" aria-label={g.platform} className="mb-4 flex flex-wrap border border-[var(--ng-admin-border)]">
-          {(['node', 'next', 'php', 'python', 'nocode'] as const).map((s) => (
+          {(['woocommerce', 'node', 'next', 'php', 'python', 'nocode'] as const).map((s) => (
             <button
               key={s}
               role="tab"
@@ -198,6 +190,39 @@ export default function AdminIntegratePage() {
                 <Code code={code[step]} />
               </section>
             ))}
+          </div>
+        ) : stack === 'woocommerce' ? (
+          <div className="space-y-5 text-sm text-[var(--ng-admin-text-secondary)]">
+            <section>
+              <h3 className="mb-1.5 font-display text-sm font-semibold uppercase text-[var(--ng-admin-text)]">{g.woo.s1}</h3>
+              <a href={`${origin}/sdk/noosguard-woocommerce-1.0.0.zip`} className="inline-flex items-center gap-1 font-semibold text-[var(--ng-accent-text)] hover:underline">
+                <DownloadSimple size={14} aria-hidden="true" /> noosguard-woocommerce-1.0.0.zip
+              </a>
+              <p className="mt-1">{g.woo.s1b}</p>
+            </section>
+            <section>
+              <h3 className="mb-1.5 font-display text-sm font-semibold uppercase text-[var(--ng-admin-text)]">{g.woo.s2}</h3>
+              <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[200px_minmax(0,1fr)]">
+                <dt>{g.woo.api}</dt>
+                <dd className="min-w-0 break-all font-mono-tabular text-[12px] text-[var(--ng-admin-text)]">{origin}</dd>
+                <dt>{g.woo.pk}</dt>
+                <dd className="min-w-0 break-all font-mono-tabular text-[12px] text-[var(--ng-admin-text)]">{pk}</dd>
+                <dt>{g.woo.sk}</dt>
+                <dd>{g.woo.skHint}</dd>
+                <dt>{g.woo.wh}</dt>
+                <dd>{g.woo.whHint}</dd>
+              </dl>
+            </section>
+            <section>
+              <h3 className="mb-1.5 font-display text-sm font-semibold uppercase text-[var(--ng-admin-text)]">{g.woo.s3}</h3>
+              <p>{g.woo.s3b}</p>
+              <Code code={'https://<your-shop>/wp-json/noosguard/v1/webhook'} />
+            </section>
+            <section>
+              <h3 className="mb-1.5 font-display text-sm font-semibold uppercase text-[var(--ng-admin-text)]">{g.woo.s4}</h3>
+              <p>{g.woo.s4b}</p>
+            </section>
+            <Callout tone="warn">{g.woo.limits}</Callout>
           </div>
         ) : (
           <p className="text-sm text-[var(--ng-admin-text-secondary)]">{g.nocode}</p>

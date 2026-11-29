@@ -75,6 +75,8 @@ interface Step {
 }
 interface LabSummary {
   dataset: Dataset | null;
+  /** Set when the simulated passkeys were made for an address NoosID no longer uses. */
+  staleOrigin?: string | null;
   composition: {
     byCondition: Array<{ key: string; count: number }>;
     byIssuer: Array<{ key: string; count: number }>;
@@ -346,13 +348,18 @@ function ScenarioGrid({ lab, onStarted }: { lab: LabSummary; onStarted: (id: str
     () => Object.fromEntries(SCENARIOS.map((x) => [x.id, { ...x.params, delayMs: 120 }])) as unknown as Record<Scenario, Record<string, number | string>>,
   );
   const busy = lab.runs.some((r) => r.status === 'RUNNING');
-  const ready = lab.dataset?.status === 'READY';
+  const ready = lab.dataset?.status === 'READY' && !lab.staleOrigin;
   const fromRun = String(params.cashout.fromRun || skimmerRuns[0]?.id || '');
 
   return (
     <Panel title={s.title}>
       <ErrorNote error={act.error} />
       {!lab.can.lab && <p className="mb-3 text-xs text-[var(--ng-admin-text-muted)]">{t.console.lab.noPermission}</p>}
+      {lab.staleOrigin && (
+        <p role="alert" className="mb-3 border border-[var(--ng-hold)] px-3 py-2 text-xs text-[var(--ng-admin-text)]">
+          {fill(t.console.lab.staleDataset, { origin: lab.staleOrigin })}
+        </p>
+      )}
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {SCENARIOS.map(({ id, icon: Icon, attack }) => {
           const item = s.items[id];

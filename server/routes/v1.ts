@@ -1,5 +1,10 @@
+import { createPage } from '../services/pages';
 import { sessionDetail } from '../services/insight';
 import { explain } from '../services/copilot';
+import { getProtection } from '../services/protection';
+import { edgeGeo } from '../lib/geo';
+import { applyPendingOutcomes } from '../services/connectors';
+import { clientIp, limiter } from '../lib/clientIp';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { Db, Queryable } from '../db';
@@ -81,6 +86,9 @@ const createSchema = z.object({
   customerRef: ref,
   merchantLabel: z.string().max(120).optional(),
   deviceRef: ref.optional(),
+  customerEmail: z.string().trim().email().max(200).optional(),
+  /** Optional, when the merchant knows it (e.g. from its own edge): ISO country of the shopper. */
+  shopperCountry: z.string().trim().regex(/^[A-Za-z]{2}$/).optional(),
   card: z
     .object({
       bin: z.string().regex(/^\d{6,8}$/),
@@ -97,6 +105,10 @@ export function routeShape(p: string) {
     .replace(/\/(customers)\/[^/]+/, '/$1/:ref')
     .slice(0, 120);
 }
+
+const deviceLimit = limiter(120, 60_000);
+const perKey = limiter(1200, 60_000);
+const badKeyByIp = limiter(60, 10 * 60_000);
 
 export function v1Routes(db: Db) {
   const app = new Hono<Vars>();
@@ -147,6 +159,27 @@ export function v1Routes(db: Db) {
     return c.body(null, 204);
   });
 
+  /** noosguard.js reports the device once per page: its location (from the edge) for this deviceRef. */
+  app.post('/shield/device', async (c) => {
+    const tenant = await corsFor(c, c.req.query('pk'));
+    if (!telemetryAllowed(c, tenant)) return c.body(null, 403);
+    const ip = clientIp(c);
+    if (deviceLimit.blocked(ip)) return c.body(null, 429);
+    deviceLimit.hit(ip);
+    const raw = await c.req.text();
+    if (raw.length > 2000) return c.body(null, 413);
+    const body = parse(z.object({ deviceRef: ref }), JSON.parse(raw || '{}'));
+    const geo = edgeGeo(c);
+    if (geo) {
+      await db.query(
+        `INSERT INTO device_geo (tenant_id, livemode, device_ref, country, city, lat, lon) VALUES ($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT (tenant_id, livemode, device_ref) DO UPDATE SET country=$4, city=$5, lat=$6, lon=$7, seen_at=NOW()`,
+        [tenant.id, tenant.livemode, body.deviceRef, geo.country, geo.city, geo.lat, geo.lon],
+      );
+    }
+    return c.body(null, 204);
+  });
+
   app.post('/shield/csp', async (c) => {
     const tenant = await corsFor(c, c.req.query('pk'));
     // Browsers send CSP reports without an Origin header; accept those only
@@ -177,7 +210,21 @@ export function v1Routes(db: Db) {
 
   app.use('*', async (c, next) => {
     const auth = c.req.header('authorization') ?? '';
-    const tenant = await tenantFromApiKey(db, auth.replace(/^Bearer\s+/i, ''));
+    const ip = clientIp(c);
+    if (badKeyByIp.blocked(ip)) return c.json({ error: { code: 'rate_limited', message: 'Too many requests with an invalid API key.' } }, 429);
+    let tenant: Awaited<ReturnType<typeof tenantFromApiKey>>;
+    try {
+      tenant = await tenantFromApiKey(db, auth.replace(/^Bearer\s+/i, ''));
+    } catch (err) {
+      badKeyByIp.hit(ip);
+      throw err;
+    }
+    // Per key: generous for a real shop, a ceiling for a leaked key or a runaway loop.
+    if (perKey.blocked(tenant.keyId)) {
+      c.header('retry-after', '60');
+      return c.json({ error: { code: 'rate_limited', message: 'Too many requests for this API key (1200 per minute). Slow down and retry.' } }, 429);
+    }
+    perKey.hit(tenant.keyId);
     c.set('tenant', tenant);
     c.header('noosguard-mode', tenant.livemode ? 'live' : 'test');
     publish(tenant, 'api.request', { method: c.req.method, path: c.req.path });
@@ -202,6 +249,16 @@ export function v1Routes(db: Db) {
         ],
       )
       .catch(() => undefined);
+  });
+
+  /** Hosted protected checkout page: the shopper signs / approves on NoosGuard's page and comes back signed. */
+  app.post('/checkout/pages', async (c) => {
+    const tenant = c.get('tenant');
+    const body = parse(
+      createSchema.extend({ returnUrl: z.string().url().max(500), cancelUrl: z.string().url().max(500), locale: z.enum(['vi', 'en']).optional() }),
+      await readJson(c),
+    );
+    return c.json(await createPage(db, tenant, body), 201);
   });
 
   app.post('/sessions', async (c) => {
@@ -288,7 +345,7 @@ export function v1Routes(db: Db) {
   app.post('/devices/enroll', async (c) => {
     const tenant = c.get('tenant');
     const body = parse(
-      z.object({ customerRef: ref, publicJwk: z.record(z.unknown()), userAgent: z.string().max(300).optional() }),
+      z.object({ customerRef: ref, publicJwk: z.record(z.string(), z.unknown()), userAgent: z.string().max(300).optional() }),
       await readJson(c),
     );
     return c.json(await db.tx((q) => enrollDevice(q, tenant, body)), 201);
@@ -408,6 +465,29 @@ export function v1Routes(db: Db) {
       policies,
       labRuns,
     });
+  });
+
+  /** The merchant's protection settings an SDK needs at runtime (fail mode). */
+  app.get('/protection', async (c) => {
+    const tenant = c.get('tenant');
+    const p = await getProtection(db, tenant);
+    return c.json({ failMode: p.failMode, preset: p.preset, livemode: tenant.livemode });
+  });
+
+  /** Attach the gateway's payment id (e.g. PayPal capture id) after charging, so
+      disputes reported by payment connectors reach this session. */
+  app.post('/sessions/:id/payment', async (c) => {
+    const tenant = c.get('tenant');
+    const body = parse(z.object({ paymentRef: ref }), await readJson(c));
+    const id = c.req.param('id');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound('Session not found.');
+    const rows = await db.query(
+      `UPDATE tx_sessions SET payment_ref=$4 WHERE id=$1 AND tenant_id=$2 AND livemode=$3 AND (payment_ref IS NULL OR payment_ref=$4) RETURNING id`,
+      [id, tenant.id, tenant.livemode, body.paymentRef],
+    );
+    if (!rows.length) throw conflict('Session not found or it already has a different payment reference.');
+    const labels = await applyPendingOutcomes(db, tenant, id, body.paymentRef);
+    return c.json({ ok: true, paymentRef: body.paymentRef, labelsApplied: labels });
   });
 
   app.get('/policy', async (c) => {

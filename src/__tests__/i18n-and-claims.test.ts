@@ -28,18 +28,13 @@ describe('i18n key parity and honest claims enforcement', () => {
     expect(viKeys).toEqual(enKeys);
   });
 
-  it('marks sandbox-live modules AVAILABLE while their unbuilt capabilities stay ROADMAP', () => {
-    for (const id of ['noosshield', 'noospulse', 'api'] as const) {
-      const p = getProductById(id);
-      expect(p.status).toBe('AVAILABLE');
-      expect(p.statusNote.en.toLowerCase()).toContain('sandbox');
-    }
-    const cap = (pid: 'noosshield' | 'noospulse' | 'api', cid: string) =>
-      getProductById(pid).capabilities.find((c) => c.id === cid)?.status;
-    expect(cap('noosshield', 'ast-analyzer')).toBe('ROADMAP');
-    expect(cap('noospulse', 'bot-sequence')).toBe('ROADMAP');
-    expect(cap('api', 'psp-webhooks')).toBe('ROADMAP');
+  it('lists only what runs: every module and capability is AVAILABLE, nothing is described as a plan', () => {
     expect(PRODUCT_CATALOG).toHaveLength(5);
+    for (const p of PRODUCT_CATALOG) {
+      expect(getProductById(p.id).status).toBe('AVAILABLE');
+      for (const c of p.capabilities) expect(c.status).toBe('AVAILABLE');
+    }
+    expect(JSON.stringify(PRODUCT_CATALOG)).not.toMatch(/roadmap|lộ trình|coming soon|planned/i);
   });
 
   it('contains zero prohibited regulatory certification or fabricated metric claims', () => {

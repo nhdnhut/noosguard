@@ -54,6 +54,8 @@ export interface CreateSessionInput {
   merchantLabel?: string;
   /** Opaque id of the shopper's browser/device (noosguard.js gives you one). */
   deviceRef?: string;
+  /** Optional. NoosGuard keeps only the domain, for your allow/block lists. */
+  customerEmail?: string;
   /** Only BIN + last 4 + your own fingerprint. Never send full card numbers. */
   card?: { bin: string; last4: string; fingerprint: string };
 }
@@ -164,7 +166,7 @@ export class NoosGuard {
           headers: {
             authorization: `Bearer ${this.key}`,
             'content-type': 'application/json',
-            'user-agent': 'noosguard-node/1.0.0',
+            'user-agent': 'noosguard-node/1.3.0',
             ...(key ? { 'idempotency-key': key } : {}),
           },
           body: body === undefined ? undefined : JSON.stringify(body),
@@ -192,9 +194,18 @@ export class NoosGuard {
     /** Release or reject a held payment from your own back office. */
     review: (id: string, decision: 'release' | 'reject', note?: string) =>
       this.request<Session>('POST', `/sessions/${encodeURIComponent(id)}/merchant-decision`, { decision, note }, `review:${id}:${decision}`),
+    /** After charging: attach the gateway's payment id (PayPal capture id, Stripe PaymentIntent…)
+        so disputes reported by your payment connector label the right session. */
+    attachPayment: (id: string, paymentRef: string) =>
+      this.request<{ ok: boolean; paymentRef: string }>('POST', `/sessions/${encodeURIComponent(id)}/payment`, { paymentRef }, `payment:${id}:${paymentRef}`),
     /** The six layers, the model's weighing and an advisory suggestion. */
     explain: (id: string) => this.request<ExplainResult>('GET', `/sessions/${encodeURIComponent(id)}/explain`),
   };
+
+  /** Your protection settings from the dashboard (fail mode: what to do when NoosGuard is unreachable). */
+  async protection() {
+    return this.request<{ failMode: 'open' | 'closed'; preset: string; livemode: boolean }>('GET', '/protection');
+  }
 
   readonly devices = {
     /** Bind the shopper's browser key (public JWK from noosguard.js) to the customer. */
@@ -250,6 +261,21 @@ export class NoosGuard {
         risk: out.risk,
       };
     },
+    /**
+     * Hosted protected checkout page: send the shopper to `url`. They come back to
+     * returnUrl (ALLOW / HOLD) or cancelUrl (DENY / CANCELLED) with ng_* query
+     * parameters: check them with verifyReturn() before charging.
+     */
+    createPage: (
+      input: CreateSessionInput & { returnUrl: string; cancelUrl: string; locale?: 'vi' | 'en' },
+      opts?: { idempotencyKey?: string },
+    ) =>
+      this.request<{ id: string; url: string; sessionId: string; verdict: Verdict | null; noosid: boolean; expiresAt: string }>(
+        'POST',
+        '/checkout/pages',
+        input,
+        opts?.idempotencyKey ?? `page:${input.orderRef}:${input.amountCents}`,
+      ),
     /** After the browser signed: returns the verdict. Charge only on ALLOW. */
     complete: async (sessionId: string, action: 'approve' | 'deny', signature: string): Promise<{ verdict: Verdict; reasons: string[] }> => {
       const s = await this.sessions.decide(sessionId, action, signature);
@@ -281,22 +307,57 @@ export function verifyWebhook<T = Record<string, unknown>>(
 ): WebhookEvent<T> {
   const header = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;
   if (!header || !secret) throw new NoosGuardError(400, 'invalid_signature', 'Missing NoosGuard signature or webhook secret.');
-  const parts = Object.fromEntries(
-    header.split(',').map((p) => {
-      const i = p.indexOf('=');
-      return [p.slice(0, i).trim(), p.slice(i + 1).trim()];
-    }),
-  );
-  const t = Number(parts.t);
-  if (!Number.isFinite(t) || !parts.v1) throw new NoosGuardError(400, 'invalid_signature', 'Malformed NoosGuard signature header.');
+  // During a secret rotation NoosGuard sends one v1 per valid secret: any match is enough.
+  const pairs = header.split(',').map((p) => {
+    const i = p.indexOf('=');
+    return [p.slice(0, i).trim(), p.slice(i + 1).trim()] as const;
+  });
+  const t = Number(pairs.find(([k]) => k === 't')?.[1]);
+  const v1 = pairs.filter(([k]) => k === 'v1').map(([, v]) => v);
+  if (!Number.isFinite(t) || !v1.length) throw new NoosGuardError(400, 'invalid_signature', 'Malformed NoosGuard signature header.');
   if (Math.abs(Date.now() / 1000 - t) > toleranceSec) throw new NoosGuardError(400, 'invalid_signature', 'Webhook timestamp is too old (possible replay).');
   const body = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
   const expected = crypto.createHmac('sha256', secret).update(`${t}.${body}`).digest();
-  const given = Buffer.from(String(parts.v1), 'hex');
-  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+  const matches = v1.some((sig) => {
+    const given = Buffer.from(sig, 'hex');
+    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+  });
+  if (!matches) {
     throw new NoosGuardError(400, 'invalid_signature', 'NoosGuard webhook signature does not match.');
   }
   return JSON.parse(body) as WebhookEvent<T>;
+}
+
+/**
+ * Checks the result a hosted checkout page sends back to your returnUrl / cancelUrl
+ * (ng_page, ng_session, ng_verdict, ng_t, ng_sig), signed with your webhook secret.
+ * Throws NoosGuardError(400, 'invalid_signature') if it was forged, changed or is too old.
+ * Charge only when verdict is 'ALLOW'; on 'HOLD' wait for the session.released webhook.
+ */
+export function verifyReturn(
+  params: URLSearchParams | Record<string, string | string[] | undefined>,
+  secret: string,
+  toleranceSec = 900,
+): { pageId: string; sessionId: string; verdict: 'ALLOW' | 'HOLD' | 'DENY' | 'CANCELLED' } {
+  const get = (k: string) => {
+    const v = params instanceof URLSearchParams ? params.get(k) : params[k];
+    return Array.isArray(v) ? v[0] : (v ?? '');
+  };
+  const pageId = get('ng_page');
+  const sessionId = get('ng_session');
+  const verdict = get('ng_verdict');
+  const t = Number(get('ng_t'));
+  const sig = get('ng_sig');
+  if (!pageId || !sessionId || !['ALLOW', 'HOLD', 'DENY', 'CANCELLED'].includes(verdict) || !Number.isFinite(t) || !/^[0-9a-f]{64}$/i.test(sig) || !secret) {
+    throw new NoosGuardError(400, 'invalid_signature', 'Missing or malformed NoosGuard return parameters.');
+  }
+  if (Math.abs(Date.now() / 1000 - t) > toleranceSec) throw new NoosGuardError(400, 'invalid_signature', 'NoosGuard return is too old.');
+  const expected = crypto.createHmac('sha256', secret).update(`${pageId}.${sessionId}.${verdict}.${t}`).digest();
+  const given = Buffer.from(sig, 'hex');
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    throw new NoosGuardError(400, 'invalid_signature', 'NoosGuard return signature does not match.');
+  }
+  return { pageId, sessionId, verdict: verdict as 'ALLOW' | 'HOLD' | 'DENY' | 'CANCELLED' };
 }
 
 /** A stable, non-reversible card fingerprint you can send instead of the card number. */

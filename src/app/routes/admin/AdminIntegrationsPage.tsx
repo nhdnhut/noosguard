@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
-import { Btn, CopyValue, ErrorNote, Field, fmtTime, PageHeader, Panel, Pill, Table, Td, useAction, verdictTone } from '../../../console/ui';
+import { Btn, CopyValue, ErrorNote, Field, fmtTime, PageHeader, Panel, Pill, Table, Td, useAction, verdictTone, fill } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -14,6 +14,7 @@ interface KeyRow {
   created_at: string;
   last_used_at: string | null;
   revoked_at: string | null;
+  expires_at?: string | null;
 }
 interface Delivery {
   id: string;
@@ -87,9 +88,29 @@ export default function AdminIntegrationsPage() {
               <Td mono>{k.prefix}…</Td>
               <Td mono>{fmtTime(k.created_at, locale)}</Td>
               <Td mono>{k.last_used_at ? fmtTime(k.last_used_at, locale) : c.common.never}</Td>
-              <Td>{k.revoked_at ? <Pill tone="bad">{g.revoked}</Pill> : <Pill tone="ok">{g.active}</Pill>}</Td>
               <Td>
-                {!k.revoked_at && allowed('manage') ? (
+                {k.revoked_at || (k.expires_at && new Date(k.expires_at).getTime() < Date.now()) ? (
+                  <Pill tone="bad">{g.revoked}</Pill>
+                ) : k.expires_at ? (
+                  <Pill tone="warn">{fill(g.expires, { when: fmtTime(k.expires_at, locale) })}</Pill>
+                ) : (
+                  <Pill tone="ok">{g.active}</Pill>
+                )}
+              </Td>
+              <Td>
+                {!k.revoked_at && !k.expires_at && allowed('manage') ? (
+                  <span className="flex flex-wrap gap-1.5">
+                  <Btn
+                    title={g.rollHint}
+                    busy={act.busy === `roll-${k.id}`}
+                    onClick={() => act.run(`roll-${k.id}`, async () => {
+                      const res = await api.post<{ key: string }>(`/tenants/${tenantId}/keys/${k.id}/roll`, { graceHours: 24 });
+                      setRevealed({ kind: 'key', value: res.key });
+                      await keys.reload();
+                    })}
+                  >
+                    {g.roll}
+                  </Btn>
                   <Btn
                     variant="danger"
                     busy={act.busy === `rv-${k.id}`}
@@ -100,6 +121,7 @@ export default function AdminIntegrationsPage() {
                   >
                     {g.revoke}
                   </Btn>
+                  </span>
                 ) : (
                   '—'
                 )}
@@ -126,8 +148,9 @@ export default function AdminIntegrationsPage() {
               <Btn
                 variant="danger"
                 busy={act.busy === 'rot'}
+                title={g.rotateHint}
                 onClick={() => act.run('rot', async () => {
-                  const res = await api.post<{ secret: string }>(`/tenants/${tenantId}/webhook-secret`);
+                  const res = await api.post<{ secret: string }>(`/tenants/${tenantId}/webhook-secret`, { graceHours: 24 });
                   setRevealed({ kind: 'secret', value: res.secret });
                 })}
               >
@@ -135,6 +158,7 @@ export default function AdminIntegrationsPage() {
               </Btn>
             </div>
           )}
+          {allowed('manage') && <p className="mt-2 text-[11px] text-[var(--ng-admin-text-muted)]">{g.rotateHint}</p>}
         </Panel>
         <Panel title={g.sdkTitle}>
           <p className="mb-2 text-xs text-[var(--ng-admin-text-muted)]">{g.sdkBody}</p>

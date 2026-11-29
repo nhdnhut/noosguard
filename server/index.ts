@@ -8,6 +8,10 @@ import { dispatchWebhooks } from './services/webhooks';
 import { recoverInterruptedRuns } from './services/lab/runner';
 import { autoTrain } from './services/ml/autotrain';
 import { monitorTargets, runChecks } from './services/monitor';
+import { autoDecideHeld } from './services/autodecide';
+import { detectAnomalies } from './services/anomaly';
+import { syncCases } from './services/cases';
+import { evaluateUptime } from './services/opsAlerts';
 import { expireStaleRuns, queueRun } from './routes/testruns';
 import { purgeExpired } from './services/retention';
 import { track } from './lib/heartbeat';
@@ -33,9 +37,20 @@ if (role !== 'web') {
   timers.push(setTimeout(purge, 60_000));
   const learn = track('noosai-autotrain', 3_600_000, () => autoTrain(db));
   timers.push(setInterval(learn, 3_600_000));
+  const anomalies = track('anomaly-watch', 900_000, () => detectAnomalies(db));
+  timers.push(setInterval(anomalies, 900_000));
+  const cases = track('case-upkeep', 120_000, () => syncCases(db));
+  timers.push(setInterval(cases, 120_000));
+  timers.push(setTimeout(cases, 20_000));
+  const auto = track('auto-decide', 300_000, () => autoDecideHeld(db));
+  timers.push(setInterval(auto, 300_000));
   if (monitorTargets().length) {
-    const monitor = track('uptime-monitor', 600_000, () => runChecks(db));
-    timers.push(setInterval(monitor, 600_000));
+    // Every 5 minutes; two failed checks in a row alert the operators.
+    const monitor = track('uptime-monitor', 300_000, async () => {
+      await runChecks(db);
+      await evaluateUptime(db);
+    });
+    timers.push(setInterval(monitor, 300_000));
     timers.push(setTimeout(monitor, 15_000));
   }
   if (process.env.NG_RUNNER_TOKEN) {

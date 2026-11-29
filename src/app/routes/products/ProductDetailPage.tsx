@@ -1,21 +1,19 @@
 import { useState } from 'react';
-import { ArrowLeft, CheckCircle, Info, WarningOctagon } from '@phosphor-icons/react';
+import { ArrowLeft, CheckCircle, WarningOctagon } from '@phosphor-icons/react';
 import { Link, useParams } from 'react-router-dom';
-import { AiWindowInspector } from '../../../components/architecture/AiWindowInspector';
 import {
   AsciiModuleBlueprint,
   type AsciiModuleId,
   useAsciiTick,
 } from '../../../components/architecture/AsciiArtPrimitives';
-import { AsciiNeuralSoftmax } from '../../../components/ascii/AsciiIllustrations';
 import { Button } from '../../../components/common/Button';
 import { CornerFrame } from '../../../components/common/CornerFrame';
 import { GlassCard } from '../../../components/common/GlassCard';
 import { AnimatedTabPill, RevealSection } from '../../../components/common/MotionPrimitives';
 import { StatusBadge } from '../../../components/common/StatusBadge';
-import { NG_WINDOW_MODEL_SPEC } from '../../../config/adminDemoData';
 import { ROUTES } from '../../../config/brand';
 import { PRODUCT_CATALOG } from '../../../config/products';
+import { API } from '../../../../server/api-spec';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { usePreferences } from '../../../hooks/usePreferences';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -280,90 +278,23 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
           )}
 
           {product.id === 'noosai' && (
-            <div className="space-y-8">
-              <CornerFrame className="p-6">
-                <h2 className="font-display text-xl font-bold text-[var(--ng-text-primary)]">
-                  {detailWidgets.noosai.benchmarkTitle}
-                </h2>
-                <div
-                  className={`mt-3 flex items-start gap-2.5 border border-l-2 p-3.5 text-xs leading-relaxed ${
-                    isLight
-                      ? 'border-amber-300 border-l-amber-600 bg-amber-50 text-amber-900'
-                      : 'border-amber-400/35 border-l-amber-400 bg-amber-500/10 text-amber-200'
-                  }`}
-                >
-                  <Info
-                    size={18}
-                    className={`mt-0.5 shrink-0 ${isLight ? 'text-amber-700' : 'text-amber-300'}`}
-                    aria-hidden="true"
-                  />
-                  <p>{detailWidgets.noosai.benchmarkDisclaimer}</p>
-                </div>
-
-                <div aria-hidden="true" className="ng-ascii-console mt-5 p-4">
-                  <AsciiNeuralSoftmax size="sm" caption="5 - F E A T U R E   S O F T M A X   P R O J E C T I O N" />
-                </div>
-
-                <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
-                    <span className="text-xs text-[var(--ng-text-muted)]">
-                      {detailWidgets.noosai.metricsLabels.accuracy}
-                    </span>
-                    <div className="mt-1 font-mono-tabular text-2xl font-bold text-[var(--ng-accent-text)]">
-                      {NG_WINDOW_MODEL_SPEC.metrics.accuracy}
-                    </div>
-                  </div>
-                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
-                    <span className="text-xs text-[var(--ng-text-muted)]">
-                      {detailWidgets.noosai.metricsLabels.baseline}
-                    </span>
-                    <div className="mt-1 font-mono-tabular text-2xl font-bold text-[var(--ng-text-primary)]">
-                      {NG_WINDOW_MODEL_SPEC.metrics.majorityBaseline}
-                    </div>
-                  </div>
-                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
-                    <span className="text-xs text-[var(--ng-text-muted)]">
-                      {detailWidgets.noosai.metricsLabels.macroF1}
-                    </span>
-                    <div className="mt-1 font-mono-tabular text-2xl font-bold text-[var(--ng-accent-text)]">
-                      {NG_WINDOW_MODEL_SPEC.metrics.macroF1}
-                    </div>
-                  </div>
-                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
-                    <span className="text-xs text-[var(--ng-text-muted)]">
-                      {detailWidgets.noosai.metricsLabels.precision}
-                    </span>
-                    <div
-                      className={`mt-1 font-mono-tabular text-2xl font-bold ${
-                        isLight ? 'text-emerald-700' : 'text-emerald-400'
-                      }`}
-                    >
-                      {NG_WINDOW_MODEL_SPEC.metrics.reviewPrecision}
-                    </div>
-                  </div>
-                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
-                    <span className="text-xs text-[var(--ng-text-muted)]">
-                      {detailWidgets.noosai.metricsLabels.recall}
-                    </span>
-                    <div className="mt-1 font-mono-tabular text-2xl font-bold text-[var(--ng-accent-text)]">
-                      {NG_WINDOW_MODEL_SPEC.metrics.reviewRecall}
-                    </div>
-                  </div>
-                  <div className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
-                    <span className="text-xs text-[var(--ng-text-muted)]">
-                      {detailWidgets.noosai.metricsLabels.missedBreakdown}
-                    </span>
-                    <div className="mt-1 font-mono-tabular text-sm font-bold text-[var(--ng-text-primary)]">
-                      {NG_WINDOW_MODEL_SPEC.metrics.reviewMissedTotal} (
-                      {NG_WINDOW_MODEL_SPEC.metrics.reviewMissedAsNormal} normal /{' '}
-                      {NG_WINDOW_MODEL_SPEC.metrics.reviewMissedAsTechnical} technical)
-                    </div>
-                  </div>
-                </div>
-              </CornerFrame>
-
-              <AiWindowInspector />
-            </div>
+            <CornerFrame className="p-6">
+              <h2 className="font-display text-xl font-bold text-[var(--ng-text-primary)]">
+                {t.console.noosai.pipelineTitle}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ng-text-secondary)]">
+                {detailWidgets.noosai.pipelineNote}
+              </p>
+              <ol className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {Object.values(t.console.noosai.steps).map((step, i) => (
+                  <li key={step.t} className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4">
+                    <span className="font-mono-tabular text-xs font-bold text-[var(--ng-accent-text)]">{String(i + 1).padStart(2, '0')}</span>
+                    <h3 className="mt-1 font-display text-sm font-bold text-[var(--ng-text-primary)]">{step.t}</h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--ng-text-muted)]">{step.d}</p>
+                  </li>
+                ))}
+              </ol>
+            </CornerFrame>
           )}
 
           {product.id === 'api' && (
@@ -379,23 +310,19 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-[var(--ng-border-subtle)] font-mono-tabular text-[var(--ng-text-muted)]">
-                      <th className="py-2.5 pr-4">Operation (`op`)</th>
-                      <th className="py-2.5 pr-4">Responsibility</th>
-                      <th className="py-2.5">Status</th>
+                      <th className="py-2.5 pr-4">{detailWidgets.api.colEndpoint}</th>
+                      <th className="py-2.5 pr-4">{detailWidgets.api.colPurpose}</th>
+                      <th className="py-2.5">{detailWidgets.api.colKey}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {detailWidgets.api.operations.map((row) => (
-                      <tr key={row.op} className="border-b border-[var(--ng-border-subtle)]">
-                        <td className="py-3 pr-4 font-mono-tabular font-bold text-[var(--ng-accent-text)]">
-                          {row.op}
+                    {API.map((e) => (
+                      <tr key={e.id} className="border-b border-[var(--ng-border-subtle)]">
+                        <td className="whitespace-nowrap py-3 pr-4 font-mono-tabular font-bold text-[var(--ng-accent-text)]">
+                          {e.method} {e.path}
                         </td>
-                        <td className="py-3 pr-4 text-[var(--ng-text-secondary)]">
-                          {row.purpose}
-                        </td>
-                        <td className="py-3">
-                          <StatusBadge variant={row.status} />
-                        </td>
+                        <td className="py-3 pr-4 text-[var(--ng-text-secondary)]">{pick(e.summary)}</td>
+                        <td className="py-3 font-mono-tabular text-[var(--ng-text-muted)]">{e.auth === 'secret' ? 'sk' : 'pk'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -411,7 +338,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                 <h2 className="font-display text-xl font-bold text-[var(--ng-text-primary)]">
                   {detailWidgets.shieldPulse.roadmapTitle}
                 </h2>
-                <StatusBadge variant="ROADMAP" />
+                <StatusBadge variant="AVAILABLE" />
               </div>
               <p className="mt-3 text-sm leading-relaxed text-[var(--ng-text-secondary)]">
                 {detailWidgets.shieldPulse.roadmapNotice}
@@ -427,7 +354,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                     className="border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-4"
                   >
                     <span className="font-mono-tabular text-xs font-bold text-[var(--ng-accent-text)]">
-                      LAYER 0{i + 1}
+                      0{i + 1}
                     </span>
                     <h4 className="mt-1.5 font-display text-sm font-bold text-[var(--ng-text-primary)]">
                       {pick(cap.title)}

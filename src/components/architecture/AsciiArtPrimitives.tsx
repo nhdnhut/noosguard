@@ -31,32 +31,32 @@ const MODULE_META: Record<
 > = {
   noosid: {
     title: 'NOOSID · CRYPTOGRAPHIC ANCHOR',
-    footer: 'SANDBOX AVAILABLE · EXTRACTABLE = FALSE',
+    footer: 'LIVE · DEVICE KEYS + PASSKEYS',
     specs: ['P-256 ECDSA', 'NON-EXTRACTABLE', '10-FIELD CANON'],
   },
   noosai: {
-    title: 'NOOSAI · NG-WINDOW-V1 HARMONICS',
-    footer: '87.17% SYNTHETIC TEST ACC · HITL LOCK < 5 SIGNED',
-    specs: ['T = 1.25 SOFTMAX', '5M SLIDING WINDOW', 'HITL >= 5 SIGNED'],
+    title: 'NOOSAI · PER-BUSINESS MODELS',
+    footer: 'LIVE · EXPLAINED SCORES · TWO-PERSON PROMOTION',
+    specs: ['GBDT + LOGISTIC', 'SHADOW + DRIFT', 'PEOPLE DECIDE'],
   },
   api: {
     title: 'NOOSGUARD API · PROCESS TOPOLOGY',
-    footer: 'SANDBOX AVAILABLE · 6-OP REST CONTRACT',
-    specs: ['SANDBOX', '6-OP REST CONTRACT', 'HTTP 409 IDEMPOTENCY'],
+    footer: 'LIVE · /v1 · SDK 1.3.0 · WOOCOMMERCE',
+    specs: ['TEST + LIVE KEYS', 'SIGNED WEBHOOKS', 'IDEMPOTENCY'],
   },
   noosshield: {
     title: 'NOOSSHIELD · DOM LATTICE',
-    footer: 'SANDBOX AVAILABLE · CLIENT-SIDE PAYMENT SECURITY',
-    specs: ['SCRIPT INVENTORY', 'CSP REPORT-ONLY', 'NOT PCI CERTIFIED'],
+    footer: 'LIVE · PAYMENT-PAGE INTEGRITY',
+    specs: ['SCRIPT INVENTORY', 'CSP REPORTS', 'NOT PCI CERTIFIED'],
   },
   noospulse: {
     title: 'NOOSPULSE · VELOCITY RADAR',
-    footer: 'SANDBOX AVAILABLE · DEVICE & BIN VELOCITY',
+    footer: 'LIVE · DEVICE & BIN VELOCITY',
     specs: ['DEVICE WINDOW', 'BIN WINDOW', 'NO BANK REPLACEMENT'],
   },
   protection: {
     title: 'SHIELD + PULSE · SECTOR RADAR',
-    footer: 'SANDBOX AVAILABLE · COMPLEMENTARY PROTECTION',
+    footer: 'LIVE · COMPLEMENTARY PROTECTION',
     specs: ['SHIELD + PULSE', 'CLIENT + EDGE LAYER', 'COMPLEMENTARY TRUST'],
   },
 };
@@ -157,8 +157,8 @@ export function AsciiEnterpriseMeshArt() {
 
 const BUS_LABELS: Record<'six-step' | 'c4-five' | 'five-stage', string[]> = {
   'six-step': ['APP', 'NOOSID', 'SHIELD', 'NOOSAI', 'HITL', 'PSP'],
-  'c4-five': ['CLIENT', 'EDGE API', 'NG-V1', 'FRAUDOPS', 'BANK CORE'],
-  'five-stage': ['ENROLL', 'WINDOW', 'PROTECT', 'HITL GATE', 'REST API'],
+  'c4-five': ['APPS', 'API', 'NOOSGUARD', 'TEAM', 'PSP'],
+  'five-stage': ['CREATE', 'CONNECT', 'PSP', 'CHECK', 'GO LIVE'],
 };
 
 export function AsciiLivePipelineBus({
@@ -228,7 +228,7 @@ export function AsciiBentoLiveTerminal({ mode }: { mode: BentoTerminalMode }) {
           isLight ? 'border-[#0284C7]/40 bg-white/90' : 'border-sky-200/30 bg-[#062840]/65'
         }`}
       >
-        <AsciiSchematic kind="globe" maxFont={8.5} caption="REFERENCE MERCHANT · SANDBOX" />
+        <AsciiSchematic kind="globe" maxFont={8.5} caption="REFERENCE MERCHANT · AMAZOO" />
       </div>
     );
   }

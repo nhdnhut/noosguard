@@ -35,6 +35,13 @@ export default {
     headers.set('x-ng-edge-secret', env.EDGE_SECRET);
     headers.set('x-ng-client-ip', request.headers.get('cf-connecting-ip') ?? '');
     headers.set('x-forwarded-host', url.host);
+    // Visitor location from the edge; never trust what the client sent.
+    for (const h of ['x-ng-geo-country', 'x-ng-geo-city', 'x-ng-geo-lat', 'x-ng-geo-lon']) headers.delete(h);
+    const cf = request.cf || {};
+    if (cf.country) headers.set('x-ng-geo-country', String(cf.country));
+    if (cf.city) headers.set('x-ng-geo-city', encodeURIComponent(String(cf.city)));
+    if (cf.latitude) headers.set('x-ng-geo-lat', String(cf.latitude));
+    if (cf.longitude) headers.set('x-ng-geo-lon', String(cf.longitude));
     const init = { method: request.method, headers, redirect: 'manual' };
     if (request.method !== 'GET' && request.method !== 'HEAD') init.body = request.body;
     let res;

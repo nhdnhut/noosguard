@@ -2,11 +2,14 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '../db';
 import { type ConsoleUser, isPlatform } from '../lib/access';
+import { STAFF_PERMISSIONS, type StaffRole } from '../lib/permissions';
 import { hashPassword, randomToken, uuid } from '../lib/crypto';
 import { badRequest, conflict, forbidden, notFound, parse, readJson } from '../lib/http';
 import fs from 'node:fs';
 import { audit } from '../services/audit';
 import { statusReport } from '../services/monitor';
+import { opsHealth } from '../services/opsAlerts';
+import { mapData, mapSessions } from '../services/map';
 import { issueReset } from '../services/passwords';
 import { artifactFile, queueRun, runnerConfigured } from './testruns';
 import { sessionDetail } from '../services/insight';
@@ -237,7 +240,7 @@ export function platformRoutes(db: Db) {
       z.object({
         email: z.string().trim().email(),
         name: z.string().trim().min(2).max(120),
-        role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR']),
+        role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR', 'SUPPORT', 'COMPLIANCE']),
       }),
       await readJson(c),
     );
@@ -290,10 +293,30 @@ export function platformRoutes(db: Db) {
     const actor = admin(c.get('user'));
     const id = c.req.param('id');
     if (id === actor.id) throw badRequest('You cannot change your own role.');
-    const body = parse(z.object({ role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR', 'MERCHANT']) }), await readJson(c));
+    const body = parse(z.object({ role: z.enum(['PLATFORM_ADMIN', 'FRAUD_ANALYST', 'AUDITOR', 'SUPPORT', 'COMPLIANCE', 'MERCHANT']) }), await readJson(c));
     await db.query(`UPDATE users SET role=$2 WHERE id=$1`, [id, body.role]);
     await db.query(`DELETE FROM console_sessions WHERE user_id=$1`, [id]);
     await audit(db, actor, 'platform.user_role_changed', { target: id, detail: body });
+    return c.json({ ok: true });
+  });
+
+  /** Ends every console session of this person (stolen laptop, departing employee). */
+  app.post('/users/:id/logout', async (c) => {
+    const actor = admin(c.get('user'));
+    const n = await db.query(`DELETE FROM console_sessions WHERE user_id=$1 RETURNING token_hash`, [c.req.param('id')]);
+    await audit(db, actor, 'platform.user_logged_out', { target: c.req.param('id'), detail: { sessions: n.length } });
+    return c.json({ ok: true, sessions: n.length });
+  });
+
+  /** Lost phone: turn two-step sign-in off so the person can set it up again (they are logged out). */
+  app.post('/users/:id/reset-2fa', async (c) => {
+    const actor = admin(c.get('user'));
+    const id = c.req.param('id');
+    if (id === actor.id) throw badRequest('Ask another platform admin to reset your own two-step sign-in.');
+    const [u] = await db.query(`UPDATE users SET totp_enabled_at=NULL, totp_secret_enc=NULL, recovery_codes='{}' WHERE id=$1 RETURNING id`, [id]);
+    if (!u) throw notFound('User not found.');
+    await db.query(`DELETE FROM console_sessions WHERE user_id=$1`, [id]);
+    await audit(db, actor, 'platform.user_2fa_reset', { target: id });
     return c.json({ ok: true });
   });
 
@@ -490,6 +513,26 @@ export function platformRoutes(db: Db) {
     return c.json({ ok: true });
   });
 
+  /* -------------------------------------------------------------- map */
+
+  const opsMapScope = (c: { req: { query: (k: string) => string | undefined } }) => {
+    const tenant = c.req.query('tenant');
+    const mode = c.req.query('mode');
+    const verdict = c.req.query('verdict') ?? '';
+    return {
+      tenantId: tenant && /^[0-9a-f-]{36}$/i.test(tenant) ? tenant : null,
+      livemode: mode === 'live' ? true : mode === 'test' ? false : null,
+      range: c.req.query('range') ?? '7d',
+      verdict: ['ALLOW', 'HOLD', 'DENY', 'REVIEW'].includes(verdict) ? verdict : null,
+    };
+  };
+  app.get('/map', async (c) => c.json(await mapData(db, opsMapScope(c))));
+  app.get('/map/sessions', async (c) => {
+    const country = c.req.query('country') ?? '';
+    if (!/^[A-Za-z]{2}$/.test(country)) return c.json({ sessions: [] });
+    return c.json({ sessions: await mapSessions(db, opsMapScope(c), country, c.req.query('city') || null) });
+  });
+
   /* ----------------------------------------------- tests and status */
 
   app.get('/tests', async (c) => {
@@ -532,12 +575,40 @@ export function platformRoutes(db: Db) {
     const [last] = await db.query(
       `SELECT id, status, finished_at, summary->'totals' AS totals FROM test_runs WHERE status IN ('PASSED','FAILED','ERROR') ORDER BY finished_at DESC LIMIT 1`,
     );
-    return c.json({ ...(await statusReport(db)), lastTestRun: last ?? null });
+    return c.json({ ...(await statusReport(db)), lastTestRun: last ?? null, ops: await opsHealth(db) });
+  });
+
+  /* -------------------------------------------------------- inquiries */
+
+  app.get('/inquiries', async (c) => {
+    const status = c.req.query('status');
+    const args: unknown[] = [];
+    const w = status && ['NEW', 'CONTACTED', 'CLOSED'].includes(status) ? (args.push(status), 'WHERE i.status=$1') : '';
+    const rows = await db.query(
+      `SELECT i.*, u.email AS handled_by_email FROM inquiries i LEFT JOIN users u ON u.id=i.handled_by ${w}
+       ORDER BY (i.status='NEW') DESC, i.created_at DESC LIMIT 200`,
+      args,
+    );
+    const [n] = await db.query<{ open: string }>(`SELECT COUNT(*) AS open FROM inquiries WHERE status='NEW'`);
+    return c.json({ inquiries: rows, open: Number(n.open) });
+  });
+  app.patch('/inquiries/:id', async (c) => {
+    const actor = admin(c.get('user'));
+    if (!isUuid(c.req.param('id'))) throw notFound('No such inquiry.');
+    const b = parse(z.object({ status: z.enum(['NEW', 'CONTACTED', 'CLOSED']), note: z.string().max(2000).optional() }), await readJson(c));
+    const [row] = await db.query<{ reference: string }>(
+      `UPDATE inquiries SET status=$2, note=COALESCE($3, note), handled_by=$4, handled_at=NOW() WHERE id=$1 RETURNING reference`,
+      [c.req.param('id'), b.status, b.note ?? null, actor.id],
+    );
+    if (!row) throw notFound('No such inquiry.');
+    await audit(db, actor, 'platform.inquiry_updated', { target: row.reference, detail: { status: b.status } });
+    return c.json({ ok: true });
   });
 
   /* ------------------------------------------------------------ audit */
 
   app.get('/audit', async (c) => {
+    if (!STAFF_PERMISSIONS[c.get('user').role as StaffRole]?.includes('audit.read')) throw forbidden('Your role cannot read the audit log.');
     const p = page(c.req.query('page'));
     const q = like(c.req.query('q'));
     const args: unknown[] = q ? [q] : [];

@@ -44,8 +44,8 @@ const credentialJson = z.object({
   id: z.string().max(1400),
   rawId: z.string().max(1400),
   type: z.literal('public-key'),
-  response: z.record(z.unknown()),
-  clientExtensionResults: z.record(z.unknown()).default({}),
+  response: z.record(z.string(), z.unknown()),
+  clientExtensionResults: z.record(z.string(), z.unknown()).default({}),
   authenticatorAttachment: z.enum(['platform', 'cross-platform']).nullish(),
 });
 
@@ -116,6 +116,13 @@ export function noosidRoutes(db: Db) {
   });
 
   /* ------------------------------------------------------ authenticated */
+
+  /** Signed in or not, without a 401 (the app asks on every open). */
+  app.get('/state', async (c) => {
+    const u = await sessionUser(db, getCookie(c, COOKIE));
+    if (!u) return c.json({ signedIn: false });
+    return c.json({ signedIn: true, profile: { ...(await profile(db, u.id)), recovery: u.recovery } });
+  });
 
   app.use('*', async (c, next) => {
     const u = await sessionUser(db, getCookie(c, COOKIE));

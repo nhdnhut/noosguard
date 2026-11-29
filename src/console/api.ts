@@ -34,9 +34,11 @@ export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body: unknown = {}) => request<T>('POST', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+  del: <T>(path: string) => request<T>('DELETE', path),
 };
 
-export type Role = 'PLATFORM_ADMIN' | 'FRAUD_ANALYST' | 'AUDITOR' | 'MERCHANT' | 'MERCHANT_APPROVER';
+export type Role = 'PLATFORM_ADMIN' | 'FRAUD_ANALYST' | 'AUDITOR' | 'SUPPORT' | 'COMPLIANCE' | 'MERCHANT' | 'MERCHANT_APPROVER';
 export type MemberRole = 'OWNER' | 'ADMIN' | 'ANALYST' | 'APPROVER' | 'VIEWER';
 export type Mode = 'test' | 'live';
 
@@ -60,27 +62,31 @@ export interface MePayload {
   memberships: Membership[];
 }
 
-export type Action = 'read' | 'manage' | 'members' | 'propose' | 'approve' | 'review' | 'scripts' | 'ack' | 'audit' | 'lab';
+export type Permission =
+  | 'sessions.read' | 'sessions.review' | 'customers.pii' | 'data.export' | 'cases.work' | 'alerts.ack'
+  | 'policies.propose' | 'policies.approve' | 'lists.manage' | 'protection.manage' | 'notifications.manage'
+  | 'connectors.manage' | 'keys.manage' | 'webhooks.manage' | 'developers.use' | 'business.manage'
+  | 'shield.manage' | 'lab.run' | 'members.manage' | 'audit.read';
+export type Action = 'read' | 'manage' | 'members' | 'propose' | 'approve' | 'review' | 'scripts' | 'ack' | 'audit' | 'lab' | 'cases' | Permission;
 
-/* Client mirror of server/lib/access.ts — only for hiding controls; the
-   server is the authority on every request. */
-const MEMBER_ACTIONS: Record<MemberRole, Action[]> = {
-  OWNER: ['read', 'manage', 'members', 'propose', 'approve', 'review', 'scripts', 'ack', 'audit', 'lab'],
-  ADMIN: ['read', 'manage', 'members', 'propose', 'scripts', 'ack', 'audit', 'lab'],
-  ANALYST: ['read', 'propose', 'ack', 'lab'],
-  APPROVER: ['read', 'approve', 'review', 'scripts', 'ack'],
-  VIEWER: ['read'],
+/* The legacy action names the screens use, mapped to the permission the server checks.
+   Only for hiding controls; the server is the authority on every request. */
+const ACTION_PERMISSION: Record<string, Permission> = {
+  read: 'sessions.read', manage: 'business.manage', members: 'members.manage', propose: 'policies.propose',
+  approve: 'policies.approve', review: 'sessions.review', scripts: 'shield.manage', ack: 'alerts.ack',
+  audit: 'audit.read', lab: 'lab.run', cases: 'cases.work',
 };
-const PLATFORM_ACTIONS: Partial<Record<Role, Action[]>> = {
-  PLATFORM_ADMIN: ['read', 'manage', 'members', 'scripts', 'ack', 'audit', 'lab'],
-  FRAUD_ANALYST: ['read', 'propose', 'ack', 'lab'],
-  AUDITOR: ['read', 'audit'],
-};
-export function allowedActions(role: Role | undefined, member: MemberRole | null | undefined): Set<Action> {
-  return new Set<Action>([...(member ? MEMBER_ACTIONS[member] : []), ...((role && PLATFORM_ACTIONS[role]) || [])]);
+export function allowedActions(permissions: string[] | undefined): Set<Action> {
+  const have = new Set(permissions ?? []);
+  const out = new Set<Action>([...have] as Action[]);
+  for (const [a, p] of Object.entries(ACTION_PERMISSION)) if (have.has(p)) out.add(a as Action);
+  return out;
 }
 
 export interface TenantRow {
+  permissions?: string[];
+  custom_role?: string | null;
+  require_2fa?: boolean;
   id: string;
   slug: string;
   name: string;

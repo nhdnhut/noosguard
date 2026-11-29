@@ -26,18 +26,22 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         {t.common.skipToContent}
       </a>
 
-      <AdminSidebar
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-        adminTheme={adminTheme}
-      />
+      <div className="contents print:hidden">
+        <AdminSidebar
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+          adminTheme={adminTheme}
+        />
+      </div>
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        <AdminTopbar
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          adminTheme={adminTheme}
-          onToggleTheme={toggleAdminTheme}
-        />
+        <div className="contents print:hidden">
+          <AdminTopbar
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            adminTheme={adminTheme}
+            onToggleTheme={toggleAdminTheme}
+          />
+        </div>
 
         <main
           id="admin-main-content"
@@ -45,7 +49,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           className="flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8"
         >
           <div className="mx-auto max-w-7xl">
-            <DemoBanner />
+            <div className="print:hidden">
+              <DemoBanner />
+            </div>
             {tenant?.suspended_at && (
               <Callout tone="bad" title={t.console.suspended.title} className="mb-4">
                 {t.console.suspended.body.replace('{reason}', tenant.suspended_reason ?? '—')}

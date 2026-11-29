@@ -21,8 +21,17 @@ export async function enqueueWebhook(
   return payload.id;
 }
 
-export function signWebhook(secret: string, body: string, t = Math.floor(Date.now() / 1000)) {
-  return `t=${t},v1=${hmacHex(secret, `${t}.${body}`)}`;
+/** `t=<unix>,v1=<hmac>[,v1=<hmac with the previous secret>]`: during a rotation's
+    grace period both secrets sign, and verifiers accept any matching v1. */
+export function signWebhook(secret: string, body: string, t = Math.floor(Date.now() / 1000), previous?: string | null) {
+  const v1 = [secret, ...(previous ? [previous] : [])].map((s) => `v1=${hmacHex(s, `${t}.${body}`)}`);
+  return `t=${t},${v1.join(',')}`;
+}
+
+/** The previous secret while its grace period lasts, else null. */
+export function previousSecret(t: { webhook_secret_prev_enc?: string | null; webhook_secret_prev_until?: string | Date | null }) {
+  if (!t.webhook_secret_prev_enc || !t.webhook_secret_prev_until || new Date(t.webhook_secret_prev_until).getTime() < Date.now()) return null;
+  return decryptSecret(t.webhook_secret_prev_enc);
 }
 
 let running = false;
@@ -39,6 +48,8 @@ export async function dispatchWebhooks(db: Db) {
       livemode: boolean;
       webhook_url: string | null;
       webhook_secret_enc: string | null;
+      webhook_secret_prev_enc: string | null;
+      webhook_secret_prev_until: string | null;
       event: string;
     }>(
       // Claim due deliveries with a 60 s lease (SKIP LOCKED), so several app
@@ -50,7 +61,7 @@ export async function dispatchWebhooks(db: Db) {
            WHERE status IN ('PENDING','RETRYING') AND next_attempt_at <= NOW()
            ORDER BY created_at LIMIT 20 FOR UPDATE SKIP LOCKED)
          RETURNING id, payload, attempts, event, tenant_id, livemode)
-       SELECT d.id, d.payload, d.attempts, d.event, d.tenant_id, d.livemode, t.webhook_url, t.webhook_secret_enc
+       SELECT d.id, d.payload, d.attempts, d.event, d.tenant_id, d.livemode, t.webhook_url, t.webhook_secret_enc, t.webhook_secret_prev_enc, t.webhook_secret_prev_until
        FROM claimed d JOIN tenants t ON t.id = d.tenant_id`,
     );
     for (const d of due) {
@@ -63,6 +74,8 @@ export async function dispatchWebhooks(db: Db) {
         continue;
       }
       const body = JSON.stringify(d.payload);
+      const signature = signWebhook(decryptSecret(d.webhook_secret_enc), body, undefined, previousSecret(d));
+      let response: string | null = null;
       let code: number | null = null;
       let error: string | null = null;
       const started = Date.now();
@@ -74,12 +87,14 @@ export async function dispatchWebhooks(db: Db) {
           headers: {
             'content-type': 'application/json',
             'x-noosguard-event': d.event,
-            'x-noosguard-signature': signWebhook(decryptSecret(d.webhook_secret_enc), body),
+            'x-noosguard-signature': signature,
           },
           body,
           signal: AbortSignal.timeout(8000),
         });
         code = res.status;
+        // The first 300 characters of the shop's answer, for its own debugging (Developers → Webhooks).
+        response = (await res.text().catch(() => '')).slice(0, 300) || null;
         if (!res.ok) error = `HTTP ${res.status}`;
       } catch (err) {
         // Generic messages only: raw network errors would turn the delivery log
@@ -95,16 +110,17 @@ export async function dispatchWebhooks(db: Db) {
       });
       if (!error) {
         await db.query(
-          `UPDATE webhook_deliveries SET status='DELIVERED', attempts=$2, last_status_code=$3, last_error=NULL, delivered_at=NOW(), duration_ms=$4 WHERE id=$1`,
-          [d.id, attempts, code, duration],
+          `UPDATE webhook_deliveries SET status='DELIVERED', attempts=$2, last_status_code=$3, last_error=NULL, delivered_at=NOW(), duration_ms=$4,
+             last_signature=$5, last_response=$6 WHERE id=$1`,
+          [d.id, attempts, code, duration, signature, response],
         );
       } else {
         const final = attempts >= 6;
         const backoff = Math.min(600, 5 * 2 ** (attempts - 1));
         await db.query(
           `UPDATE webhook_deliveries SET status=$2, attempts=$3, last_status_code=$4, last_error=$5, duration_ms=$7,
-             next_attempt_at = NOW() + ($6 || ' seconds')::interval WHERE id=$1`,
-          [d.id, final ? 'FAILED' : 'RETRYING', attempts, code, error, String(backoff), duration],
+             next_attempt_at = NOW() + ($6 || ' seconds')::interval, last_signature=$8, last_response=$9 WHERE id=$1`,
+          [d.id, final ? 'FAILED' : 'RETRYING', attempts, code, error, String(backoff), duration, signature, response],
         );
       }
     }
