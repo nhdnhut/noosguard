@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app';
 import { migrate, openDb, type Db } from './db';
@@ -16,7 +17,7 @@ const FAKE = '00000000-0000-4000-8000-000000000000';
 
 /** Routes anyone may call without a console session. */
 const PUBLIC = [
-  /^\/api\/auth\/(login|login\/2fa|signup|forgot|reset|state)$/,
+  /^\/api\/auth\/(login|login\/2fa|signup|forgot|reset|state|logout)$/,
   /^\/api\/public\//,
   /^\/api\/internal\//, // runner token, checked separately
 ];
@@ -144,6 +145,22 @@ describe('each account signs in only at its own address', () => {
     expect((await app.request('/api/auth/handoff?t=' + 'x'.repeat(40))).status).not.toBe(302);
     delete process.env.NG_ADMIN_URL;
     delete process.env.NG_DASH_URL;
+  });
+  it('logout works signed out, but only from the console (CSRF)', async () => {
+    expect((await app.request('/api/auth/logout', { method: 'POST', headers: { 'x-noosguard-console': '1' } })).status).toBe(200);
+    const cookie = await login('owner@amazoo.local', 'NoosGuard!2026-demo');
+    expect((await app.request('/api/auth/logout', { method: 'POST', headers: { cookie } })).status).toBe(403);
+    expect((await app.request('/api/auth/me', { headers: { cookie } })).status).toBe(200);
+  });
+  it('the session cookie lives only as long as the browser, and an unused session expires', async () => {
+    const r = await app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'owner@amazoo.local', password: 'NoosGuard!2026-demo' }) });
+    const set = r.headers.get('set-cookie')!;
+    expect(set).not.toMatch(/Max-Age|Expires/i);
+    const cookie = set.split(';')[0];
+    expect((await app.request('/api/auth/me', { headers: { cookie } })).status).toBe(200);
+    await db.query(`UPDATE console_sessions SET last_seen_at = NOW() - interval '31 minutes' WHERE token_hash=$1`, [createHash('sha256').update(cookie.split('=')[1]).digest('hex')]);
+    expect((await app.request('/api/auth/me', { headers: { cookie } })).status).toBe(401);
+    expect((await (await app.request('/api/auth/state', { headers: { cookie } })).json()).user).toBeNull();
   });
   it('after logout the session is dead and nothing is cached', async () => {
     const cookie = await login('owner@amazoo.local', 'NoosGuard!2026-demo');

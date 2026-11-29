@@ -1,3 +1,4 @@
+import { whenGuarded } from '../lib/closedSiteGuard';
 import {
   browserSupportsWebAuthn,
   startAuthentication,
@@ -20,6 +21,8 @@ export class NoosidError extends Error {
 }
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
+  // Wait for the closed-site check (it may end a stale session) before any sign-in.
+  if (path !== '/logout') await whenGuarded('noosid');
   const res = await fetch(`/noosid/api${path}`, {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin',

@@ -1,3 +1,4 @@
+import { whenGuarded } from '../lib/closedSiteGuard';
 /* Thin client for the NoosGuard console API. Cookies carry the session; every
    mutation sends the console header the server requires for CSRF defence. */
 
@@ -20,6 +21,9 @@ function currentLocale() {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // Nothing goes out before the closed-site check has ended any stale session,
+  // or a fast sign-in could be undone by that check's logout.
+  if (path !== '/auth/logout') await whenGuarded('console');
   const res = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',

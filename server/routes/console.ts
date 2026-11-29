@@ -48,6 +48,8 @@ type Vars = { Variables: { user: ConsoleUser } };
 
 const COOKIE = 'ng_session';
 const SESSION_HOURS = 12;
+/** A session nobody has used for this long is over (open pages refresh it). */
+const IDLE_MINUTES = 30;
 const loginByAccountIp = limiter(5, 5 * 60_000);
 const loginByIp = limiter(30, 15 * 60_000);
 const createBusinessByUser = limiter(10, 24 * 3600_000);
@@ -120,7 +122,7 @@ async function startSession(db: Db, c: Parameters<typeof setCookie>[0], userId: 
     sameSite: 'Strict',
     secure: env.mode === 'production',
     path: '/',
-    maxAge: SESSION_HOURS * 3600,
+    // No Max-Age: a browser-session cookie, gone when the browser closes.
   });
 }
 
@@ -425,14 +427,24 @@ export function consoleRoutes(db: Db) {
 
   /* ----------------------------------------------------- authenticated */
 
+  /** Ends this browser's session; also fine when there is none (a reopened page calls it). */
+  app.post('/auth/logout', async (c) => {
+    if (c.req.header('x-noosguard-console') !== '1') throw forbidden('Missing console request header.');
+    const token = getCookie(c, COOKIE);
+    if (token) await db.query(`DELETE FROM console_sessions WHERE token_hash=$1`, [sha256Hex(token)]);
+    deleteCookie(c, COOKIE, { path: '/' });
+    c.header('clear-site-data', '"cache"');
+    return c.json({ ok: true });
+  });
+
   /** Who is signed in on this host, without a 401 when nobody is (the console asks on every load). */
   app.get('/auth/state', async (c) => {
     const token = getCookie(c, COOKIE);
     if (!token) return c.json({ user: null });
     const [u] = await db.query<ConsoleUser>(
       `SELECT u.id, u.email, u.name, u.role FROM console_sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND NOT u.disabled`,
-      [sha256Hex(token)],
+       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND COALESCE(s.last_seen_at, s.created_at) > NOW() - ($2 || ' minutes')::interval AND NOT u.disabled`,
+      [sha256Hex(token), String(IDLE_MINUTES)],
     );
     return c.json(u ? await mePayload(db, u) : { user: null });
   });
@@ -442,12 +454,12 @@ export function consoleRoutes(db: Db) {
     if (!token) throw unauthorized();
     const [u] = await db.query<ConsoleUser>(
       `SELECT u.id, u.email, u.name, u.role FROM console_sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND NOT u.disabled`,
-      [sha256Hex(token)],
+       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND COALESCE(s.last_seen_at, s.created_at) > NOW() - ($2 || ' minutes')::interval AND NOT u.disabled`,
+      [sha256Hex(token), String(IDLE_MINUTES)],
     );
     if (!u) throw unauthorized('Session expired. Please sign in again.');
     void db
-      .query(`UPDATE console_sessions SET last_seen_at=NOW() WHERE token_hash=$1 AND (last_seen_at IS NULL OR last_seen_at < NOW() - interval '5 minutes')`, [sha256Hex(token)])
+      .query(`UPDATE console_sessions SET last_seen_at=NOW() WHERE token_hash=$1 AND (last_seen_at IS NULL OR last_seen_at < NOW() - interval '1 minute')`, [sha256Hex(token)])
       .catch(() => undefined);
     if (c.req.method !== 'GET' && c.req.header('x-noosguard-console') !== '1') {
       throw forbidden('Missing console request header.');
@@ -478,14 +490,6 @@ export function consoleRoutes(db: Db) {
     const headers = new Headers(c.res.headers);
     headers.delete('content-length');
     c.res = new Response(masked, { status: c.res.status, headers });
-  });
-
-  app.post('/auth/logout', async (c) => {
-    const token = getCookie(c, COOKIE);
-    if (token) await db.query(`DELETE FROM console_sessions WHERE token_hash=$1`, [sha256Hex(token)]);
-    deleteCookie(c, COOKIE, { path: '/' });
-    c.header('clear-site-data', '"cache"');
-    return c.json({ ok: true });
   });
 
   app.get('/auth/me', async (c) => c.json(await mePayload(db, c.get('user'))));
