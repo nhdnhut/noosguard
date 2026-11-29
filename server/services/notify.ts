@@ -1,6 +1,7 @@
 import type { Db } from '../db';
 import { decryptSecret } from '../lib/crypto';
-import { dashUrl, mailConfigured, sendMail } from './mail';
+import { dashUrl, mailConfigured } from './mail';
+import { sendTemplate } from './mailer';
 
 /* Merchant notifications. Telegram uses the merchant's own bot (token stored
    encrypted); email needs SMTP on this deployment. Failures are recorded on
@@ -32,7 +33,7 @@ export async function deliver(db: Db, ch: Channel, subject: string, text: string
   try {
     if (ch.kind === 'telegram') await sendTelegram(decryptSecret(ch.secret_enc ?? ''), ch.target, `${subject}\n\n${text}`);
     else if (!mailConfigured()) throw new Error('Email is not configured on this deployment.');
-    else if (!(await sendMail({ to: ch.target, subject, text }))) throw new Error('Email could not be sent.');
+    else if (!(await sendTemplate(db, 'alert', ch.target, { subject, text }))) throw new Error('Email could not be sent.');
     await db.query(`UPDATE notification_channels SET last_ok_at=NOW(), last_error=NULL WHERE id=$1`, [ch.id]);
     return { ok: true as const };
   } catch (err) {

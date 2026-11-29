@@ -15,7 +15,9 @@ import { ApiError, badRequest, conflict, forbidden, notFound, parse, readJson, u
 import { evaluateWindow } from '../../src/modules/ai/windowModel';
 import { createManualProposal, decideProposal, loadProposal, submitProposal, windowCounts } from '../services/ai';
 import { audit } from '../services/audit';
-import { dashUrl, mailConfigured, sendMail } from '../services/mail';
+import { dashUrl, mailConfigured, opsUrl } from '../services/mail';
+import { fmtWhen, requestLocale, sendTemplate } from '../services/mailer';
+import { deviceLabel } from '../services/mailTemplates';
 import { issueReset } from '../services/passwords';
 import { runIntegrationCheck } from '../services/integration';
 import { DEFAULT_PULSE } from '../services/pulse';
@@ -134,6 +136,38 @@ async function mePayload(db: Db, u: ConsoleUser) {
   };
 }
 
+/** Account page link for a person (staff use the platform admin). */
+const accountUrlFor = (u: { role: string }) => (isPlatform(u as ConsoleUser) ? opsUrl('/ops/account') : dashUrl('/admin/account'));
+
+/** Email when a sign-in comes from a device and network not seen in 90 days
+    (never on someone's first sign-in). Call before recording this sign-in. */
+async function newSigninAlert(db: Db, u: ConsoleUser, ip: string, ua: string, country: string | undefined, header: (n: string) => string | undefined) {
+  const device = deviceLabel(ua);
+  const prior = await db.query<{ ip: string | null; user_agent: string | null }>(
+    `SELECT ip, user_agent FROM login_events WHERE user_id=$1 AND ok AND reason <> 'password_ok_awaiting_2fa' AND created_at > NOW() - interval '90 days' ORDER BY created_at DESC LIMIT 200`,
+    [u.id],
+  );
+  if (!prior.length || prior.some((p) => p.ip === ip || deviceLabel(p.user_agent ?? '') === device)) return;
+  const [row] = await db.query<{ locale: string | null }>(`SELECT locale FROM users WHERE id=$1`, [u.id]);
+  void sendTemplate(
+    db,
+    'new_signin',
+    u.email,
+    { name: u.name, when: fmtWhen(), ip, device, country, accountUrl: accountUrlFor(u), forgotUrl: dashUrl('/admin/forgot-password') },
+    { locale: row?.locale ?? requestLocale(header), userId: u.id },
+  );
+}
+
+/** Security notice to the account holder (password / two-step changes). */
+async function securityMail(db: Db, userId: string, kind: 'password_changed' | 'twofa_on' | 'twofa_off', extra: { ip?: string; how?: 'settings' | 'reset_link' }, header: (n: string) => string | undefined) {
+  const [u] = await db.query<{ email: string; name: string; role: string; locale: string | null }>(`SELECT email, name, role, locale FROM users WHERE id=$1`, [userId]);
+  if (!u) return;
+  const base = { name: u.name, when: fmtWhen(), accountUrl: accountUrlFor(u), forgotUrl: dashUrl('/admin/forgot-password') };
+  const opts = { locale: u.locale ?? requestLocale(header), userId };
+  if (kind === 'password_changed') void sendTemplate(db, kind, u.email, { ...base, ip: extra.ip, how: extra.how ?? 'settings' }, opts);
+  else void sendTemplate(db, kind, u.email, base, opts);
+}
+
 export function consoleRoutes(db: Db) {
   const app = new Hono<Vars>();
   const ctx = (c: Parameters<typeof tenantContext>[1], id?: string | null) => tenantContext(db, c, c.get('user'), id);
@@ -180,7 +214,9 @@ export function consoleRoutes(db: Db) {
       await db.query(`INSERT INTO login_events (user_id, email, ok, reason, ip, user_agent) VALUES ($1,$2,true,'password_ok_awaiting_2fa',$3,$4)`, [u.id, key, ip, ua]);
       return c.json({ mfaRequired: true, ticket: mfaTicket(u.id) });
     }
+    await newSigninAlert(db, u, ip, ua, c.req.header('x-ng-geo-country'), (n) => c.req.header(n));
     await db.query(`INSERT INTO login_events (user_id, email, ok, reason, ip, user_agent) VALUES ($1,$2,true,'password',$3,$4)`, [u.id, key, ip, ua]);
+    await db.query(`UPDATE users SET locale=$2 WHERE id=$1 AND locale IS NULL`, [u.id, requestLocale((n) => c.req.header(n))]);
     await startSession(db, c, u.id);
     await db.query(`UPDATE users SET last_login_at=NOW() WHERE id=$1`, [u.id]);
     await audit(db, { id: u.id, label: `${u.email} (${u.role})` }, 'console.login');
@@ -222,6 +258,7 @@ export function consoleRoutes(db: Db) {
       throw unauthorized('That code is not right. Use the 6-digit code from your authenticator app.');
     }
     mfaAttempts.reset(userId);
+    await newSigninAlert(db, u, ip, ua, c.req.header('x-ng-geo-country'), (n) => c.req.header(n));
     await db.query(`INSERT INTO login_events (user_id, email, ok, reason, ip, user_agent) VALUES ($1,$2,true,$3,$4,$5)`, [u.id, u.email, how, ip, ua]);
     await startSession(db, c, u.id, true);
     await db.query(`UPDATE users SET last_login_at=NOW() WHERE id=$1`, [u.id]);
@@ -281,11 +318,9 @@ export function consoleRoutes(db: Db) {
       return id;
     });
     signupsByIp.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 60 * 60_000 });
-    void sendMail({
-      to: email,
-      subject: `Welcome to NoosGuard, ${body.name}`,
-      text: `Your NoosGuard account for ${company} is ready in test mode.\n\nSign in: ${dashUrl('/admin/login')}\n\nIf you did not create this account, reply to this email.`,
-    });
+    const locale = requestLocale((n) => c.req.header(n));
+    await db.query(`UPDATE users SET locale=$2 WHERE id=$1`, [userId, locale]);
+    void sendTemplate(db, 'welcome', email, { name: body.name, company, loginUrl: dashUrl('/admin'), accountType: body.accountType }, { locale, userId });
     await startSession(db, c, userId);
     return c.json({ ...(await mePayload(db, { id: userId, email, name: body.name, role: 'MERCHANT' })), tenantId }, 201);
   });
@@ -318,17 +353,19 @@ export function consoleRoutes(db: Db) {
       }
       return c.json({ mail: false, queued: true });
     }
-    const [u] = await db.query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE email=$1 AND NOT disabled`, [body.email.toLowerCase()]);
+    const [u] = await db.query<{ id: string; name: string; locale: string | null }>(`SELECT id, name, locale FROM users WHERE email=$1 AND NOT disabled`, [body.email.toLowerCase()]);
     if (u) {
       const [recent] = await db.query(`SELECT 1 FROM password_resets WHERE user_id=$1 AND created_at > NOW() - interval '2 minutes'`, [u.id]);
       if (!recent) {
         const reset = await issueReset(db, u.id, u.id);
         await audit(db, { id: u.id, label: body.email }, 'console.password_reset_requested');
-        void sendMail({
-          to: body.email,
-          subject: 'Reset your NoosGuard password',
-          text: `Hi ${u.name},\n\nOpen this link within 24 hours to choose a new password:\n${dashUrl(reset.resetPath)}\n\nIf you did not ask for this, ignore this email; your password stays the same.`,
-        });
+        void sendTemplate(
+          db,
+          'password_reset',
+          body.email,
+          { name: u.name, resetUrl: dashUrl(reset.resetPath), ip, requestedAt: fmtWhen() },
+          { locale: u.locale ?? requestLocale((n) => c.req.header(n)), userId: u.id },
+        );
       }
     }
     return c.json({ mail: true });
@@ -349,6 +386,7 @@ export function consoleRoutes(db: Db) {
     });
     const [u] = await db.query<ConsoleUser>(`SELECT id, email, name, role FROM users WHERE id=$1 AND NOT disabled`, [userId]);
     if (!u) throw forbidden('This account is disabled.');
+    await securityMail(db, u.id, 'password_changed', { ip: clientIp(c), how: 'reset_link' }, (n) => c.req.header(n));
     await startSession(db, c, u.id);
     return c.json(await mePayload(db, u));
   });
@@ -489,6 +527,7 @@ export function consoleRoutes(db: Db) {
     await db.query(`DELETE FROM console_sessions WHERE user_id=$1 AND token_hash <> $2`, [u.id, token ? sha256Hex(token) : '']);
     await db.query(`UPDATE console_sessions SET mfa=true WHERE user_id=$1`, [u.id]);
     await audit(db, { id: u.id, label: u.email }, 'account.2fa_enabled');
+    await securityMail(db, u.id, 'twofa_on', {}, (n) => c.req.header(n));
     return c.json({ recoveryCodes: codes });
   });
 
@@ -506,6 +545,7 @@ export function consoleRoutes(db: Db) {
     if (req) throw conflict('A business you belong to requires two-step sign-in, so it cannot be turned off.');
     await db.query(`UPDATE users SET totp_enabled_at=NULL, totp_secret_enc=NULL, recovery_codes='{}' WHERE id=$1`, [u.id]);
     await audit(db, { id: u.id, label: u.email }, 'account.2fa_disabled');
+    await securityMail(db, u.id, 'twofa_off', {}, (n) => c.req.header(n));
     return c.json({ ok: true });
   });
 
@@ -538,6 +578,7 @@ export function consoleRoutes(db: Db) {
     // Sign out every other session of this user (keep the current one).
     await db.query(`DELETE FROM console_sessions WHERE user_id=$1 AND token_hash <> $2`, [u.id, sha256Hex(getCookie(c, COOKIE) ?? '')]);
     await audit(db, { id: u.id, label: u.email }, 'console.password_changed');
+    await securityMail(db, u.id, 'password_changed', { ip: clientIp(c), how: 'settings' }, (n) => c.req.header(n));
     return c.json({ ok: true });
   });
 

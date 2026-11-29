@@ -9,7 +9,14 @@ vi.mock('./services/mail', () => ({
     sent.push(m);
     return true;
   },
+  deliverMail: async (m: { to: string; subject: string; text: string }) => {
+    if (!mailOn) return { ok: false, error: 'not_configured' };
+    sent.push(m);
+    return { ok: true, messageId: 'test' };
+  },
+  mailStatus: () => ({ configured: mailOn, host: 'smtp.test', from: 'NoosGuard <ng@test>', staffInbox: null }),
   dashUrl: (p: string) => `https://dash.test${p}`,
+  opsUrl: (p: string) => `https://admin.test${p}`,
 }));
 
 const { buildApp } = await import('./app');

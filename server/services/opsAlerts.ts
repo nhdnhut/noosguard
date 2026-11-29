@@ -1,5 +1,6 @@
 import type { Db } from '../db';
-import { mailConfigured, sendMail } from './mail';
+import { mailConfigured } from './mail';
+import { sendTemplate } from './mailer';
 import { sendTelegram } from './notify';
 
 /* Alerts for the people running NoosGuard. Sent to the operators' own
@@ -24,7 +25,7 @@ export async function raiseOpsAlert(db: Db, a: { source: string; target: string;
       /* recorded below as not delivered there */
     }
   }
-  if (ch.email && (await sendMail({ to: process.env.NG_OPS_EMAIL!, subject: a.text.split('\n')[0].slice(0, 120), text: a.text }).catch(() => false))) sent.push('email');
+  if (ch.email && (await sendTemplate(db, 'alert', process.env.NG_OPS_EMAIL!, { subject: a.text.split('\n')[0].slice(0, 120), text: a.text }, { locale: 'en' }).catch(() => false))) sent.push('email');
   await db.query(`INSERT INTO ops_alerts (source, target, state, detail, delivered) VALUES ($1,$2,$3,$4,$5)`, [
     a.source,
     a.target,
