@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../../console/api';
 import { useConsole } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
@@ -76,7 +77,7 @@ export default function OpsInquiriesPage() {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[var(--ng-admin-text)]">
-                        {r.company} <span className="font-normal text-[var(--ng-admin-text-secondary)]">· {r.role}</span>
+                        {r.company} <span className="font-normal text-[var(--ng-admin-text-secondary)]">· {r.requirement === 'password_reset' ? x.resetRequest : r.role}</span>
                       </p>
                       <p className="mt-0.5 break-all font-mono-tabular text-xs">
                         <a className="text-[var(--ng-admin-accent-text)] hover:underline" href={`mailto:${r.email}?subject=${encodeURIComponent(`NoosGuard ${r.reference}`)}`}>
@@ -102,6 +103,11 @@ export default function OpsInquiriesPage() {
                   )}
                   {isAdmin && (
                     <div className="mt-3 flex flex-wrap gap-2">
+                      {r.requirement === 'password_reset' && (
+                        <Link to={`${ROUTES.opsUsers}?q=${encodeURIComponent(r.email)}`} className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-[var(--ng-admin-accent-text)] hover:underline">
+                          {x.openUser}
+                        </Link>
+                      )}
                       {r.status !== 'CONTACTED' && (
                         <Btn busy={act.busy === r.id + 'CONTACTED'} onClick={() => void mark(r, 'CONTACTED')} title={x.contactedHint}>
                           {x.markContacted}

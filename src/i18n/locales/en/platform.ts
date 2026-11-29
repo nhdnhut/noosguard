@@ -153,6 +153,8 @@ export const platformEn = {
     markClosed: 'Close',
     closedHint: 'Nothing more to do; it stays in the list under Closed.',
     reopen: 'Reopen',
+    resetRequest: 'Password reset request',
+    openUser: 'Open the account to issue a link',
   },
   connections: {
     title: 'Connections',

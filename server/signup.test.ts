@@ -51,7 +51,7 @@ describe('signup', () => {
 describe('forgot password', () => {
   it('says honestly when email cannot be sent, and never reveals whether an account exists', async () => {
     mailOn = false;
-    expect(await (await post('/auth/forgot', { email: 'lan@shop.vn' }, '198.51.100.1')).json()).toEqual({ mail: false });
+    expect(await (await post('/auth/forgot', { email: 'lan@shop.vn' }, '198.51.100.1')).json()).toEqual({ mail: false, queued: true });
     mailOn = true;
     const known = await (await post('/auth/forgot', { email: 'lan@shop.vn' }, '198.51.100.2')).json();
     const unknown = await (await post('/auth/forgot', { email: 'nobody@shop.vn' }, '198.51.100.2')).json();

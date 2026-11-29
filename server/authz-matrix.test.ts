@@ -173,3 +173,17 @@ describe('public inquiries', () => {
     delete process.env.NG_TRUST_PROXY;
   });
 });
+
+describe('forgot password without email', () => {
+  it('queues a known account for staff once, and answers the same for unknown emails', async () => {
+    const ask = (email: string, ip: string) => app.request('/api/auth/forgot', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify({ email }) });
+    process.env.NG_TRUST_PROXY = 'true';
+    const known = await (await ask('owner@amazoo.local', '198.51.100.40')).json();
+    const unknown = await (await ask('nobody@nowhere.example', '198.51.100.41')).json();
+    await ask('owner@amazoo.local', '198.51.100.42');
+    expect(known).toEqual(unknown);
+    const rows = await db.query<{ email: string }>(`SELECT email FROM inquiries WHERE requirement='password_reset'`);
+    expect(rows.map((r) => r.email)).toEqual(['owner@amazoo.local']);
+    delete process.env.NG_TRUST_PROXY;
+  });
+});

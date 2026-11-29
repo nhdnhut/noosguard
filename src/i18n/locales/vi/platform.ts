@@ -155,6 +155,8 @@ export const platformVi: PlatformMessages = {
     markClosed: 'Đóng',
     closedHint: 'Không cần làm gì thêm; yêu cầu vẫn nằm trong danh sách Đã đóng.',
     reopen: 'Mở lại',
+    resetRequest: 'Yêu cầu đặt lại mật khẩu',
+    openUser: 'Mở tài khoản để cấp link',
   },
   connections: {
     title: 'Kết nối',

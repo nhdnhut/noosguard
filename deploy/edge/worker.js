@@ -21,6 +21,11 @@ function canonical(request, url, env) {
   else if (p === '/' && url.host === env.ID_HOST) { host = env.ID_HOST; path = '/id'; }
   else if (p === '/' && env.ADMIN_HOST && url.host === env.ADMIN_HOST) { host = env.ADMIN_HOST; path = '/ops'; }
   if (host === url.host && path === p) return null;
+  // Between the two console addresses (dash ↔ admin) with a session: serve the
+  // app here so it can carry the session over with a one-time handoff token.
+  // A plain redirect would land on the other address signed out.
+  const consoles = [env.DASH_HOST, env.ADMIN_HOST].filter(Boolean);
+  if (consoles.includes(url.host) && consoles.includes(host) && /(^|;\s*)ng_session=/.test(request.headers.get('cookie') ?? '')) return null;
   return Response.redirect(`https://${host}${path}${url.search}`, 302);
 }
 

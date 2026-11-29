@@ -4,7 +4,7 @@ export const BRAND = {
   tagline: 'Human Centered. AI Powered.',
   originTagline: 'NOOSFORGE — WE BEGIN HERE.',
   canonicalBaseUrl: import.meta.env.VITE_PUBLIC_SITE_URL || 'https://noosguard.noosforge.dev',
-  contactEmail: 'architecture@noosforge.dev',
+  contactEmail: 'contact.noosforgelab@gmail.com',
 } as const;
 
 export const ROUTES = {

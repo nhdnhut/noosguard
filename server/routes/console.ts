@@ -301,7 +301,23 @@ export function consoleRoutes(db: Db) {
     }
     forgotByIp.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 60 * 60_000 });
     const body = parse(z.object({ email: z.string().trim().email().max(200) }), await readJson(c));
-    if (!mailConfigured()) return c.json({ mail: false });
+    if (!mailConfigured()) {
+      // No email here: queue the request for staff (Ops → Inquiries), who check
+      // the person and issue a one-time link. Same answer for unknown emails.
+      const [u] = await db.query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE email=$1 AND NOT disabled`, [body.email.toLowerCase()]);
+      if (u) {
+        const [open] = await db.query(`SELECT 1 FROM inquiries WHERE email=$1 AND requirement='password_reset' AND status='NEW' AND created_at > NOW() - interval '1 day'`, [body.email.toLowerCase()]);
+        if (!open) {
+          const reference = `NG-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${uuid().slice(0, 6).toUpperCase()}`;
+          await db.query(
+            `INSERT INTO inquiries (id, reference, company, email, industry, role, requirement, message, locale) VALUES ($1,$2,$3,$4,'account','account holder','password_reset',$5,$6)`,
+            [uuid(), reference, u.name, body.email.toLowerCase(), 'Password reset requested on the sign-in page. Confirm it is this person (reply from this address), then issue a one-time link in Ops → Users.', c.req.header('accept-language')?.slice(0, 2) ?? null],
+          );
+          await audit(db, { id: u.id, label: body.email }, 'console.password_reset_requested', { detail: { queued: true } });
+        }
+      }
+      return c.json({ mail: false, queued: true });
+    }
     const [u] = await db.query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE email=$1 AND NOT disabled`, [body.email.toLowerCase()]);
     if (u) {
       const [recent] = await db.query(`SELECT 1 FROM password_resets WHERE user_id=$1 AND created_at > NOW() - interval '2 minutes'`, [u.id]);

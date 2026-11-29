@@ -25,6 +25,10 @@ http://{$NG_DOMAIN} {
 			header_up X-Forwarded-For {http.request.header.X-Ng-Client-Ip}
 			header_up X-Forwarded-Proto https
 			header_up -X-Ng-Edge-Secret
+			# While a container restarts (deploys), hold the request and retry
+			# instead of answering 502.
+			lb_try_duration 60s
+			lb_try_interval 500ms
 			flush_interval -1
 		}
 	}
@@ -41,6 +45,10 @@ http://{$SHOP_DOMAIN} {
 			header_up X-Forwarded-For {http.request.header.X-Ng-Client-Ip}
 			header_up X-Forwarded-Proto https
 			header_up -X-Ng-Edge-Secret
+			# While a container restarts (deploys), hold the request and retry
+			# instead of answering 502.
+			lb_try_duration 60s
+			lb_try_interval 500ms
 		}
 	}
 	handle {
@@ -56,6 +64,10 @@ http://{$MERCH_DOMAIN} {
 			header_up X-Forwarded-For {http.request.header.X-Ng-Client-Ip}
 			header_up X-Forwarded-Proto https
 			header_up -X-Ng-Edge-Secret
+			# While a container restarts (deploys), hold the request and retry
+			# instead of answering 502.
+			lb_try_duration 60s
+			lb_try_interval 500ms
 		}
 	}
 	handle {

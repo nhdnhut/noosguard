@@ -719,7 +719,7 @@ export const consoleVi: ConsoleMessages = {
       subtitle: 'Nhập email bạn dùng để đăng nhập. Chúng tôi sẽ gửi link để chọn mật khẩu mới.',
       submit: 'Gửi link đặt lại',
       sent: 'Nếu {email} có tài khoản, link đặt lại đang được gửi tới. Link dùng được trong 24 giờ. Nhớ kiểm tra cả mục spam.',
-      noMail: 'Bản triển khai này chưa gửi được email. Hãy viết tới {contact} từ email của tài khoản, nhân viên NoosGuard sẽ gửi bạn một link dùng một lần.',
+      noMail: 'Đã nhận yêu cầu. Nếu email này có tài khoản, nhân viên NoosGuard sẽ xác minh đúng là bạn rồi gửi link dùng một lần tới email đó. Cần gấp? Viết tới {contact} từ chính email đó.',
       back: 'Quay lại đăng nhập',
     },
     noAccount: 'Mới dùng NoosGuard?',
