@@ -92,6 +92,9 @@ services:
     environment:
       APP_MODE: sandbox
       NEXT_PUBLIC_APP_URL: https://${SHOP_DOMAIN}
+      # Card payments via Stripe (test keys → test cards; live keys → real charges). Empty = no Stripe.
+      STRIPE_SECRET_KEY: ${AMAZOO_STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${AMAZOO_STRIPE_PUBLISHABLE_KEY:-}
       DATABASE_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/amazoo
       SESSION_SECRET: ${AMAZOO_SESSION_SECRET:?set AMAZOO_SESSION_SECRET}
       SECRETS_ENCRYPTION_KEY: ${AMAZOO_SECRETS_KEY:?set AMAZOO_SECRETS_KEY}

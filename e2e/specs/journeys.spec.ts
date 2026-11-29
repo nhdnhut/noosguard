@@ -135,12 +135,11 @@ test('4 · a shopper signs up on Amazoo, links NoosID with a passkey and approve
     await page.getByPlaceholder('123 Le Loi Boulevard, Apt 4B').fill('1 E2E Street');
     await page.getByRole('button', { name: /Continue to Delivery Method/i }).click();
     await page.getByRole('button', { name: /Continue to Payment Method/i }).click();
-    await page.locator('input[name="paymentMethod"][value="CARD"]').check();
+    await page.locator('input[name="paymentMethod"][value="STRIPE"]').check();
     await page.getByRole('button', { name: /Review Your Order/i }).click();
     await page.getByRole('button', { name: /Place Order/i }).click();
-    await expect(page).toHaveURL(/\/checkout\/card-gateway\//);
-    await page.getByText(/Visa ending in 4242/).click();
-    await page.getByRole('button', { name: /Place your order \(VISA\)/i }).click();
+    await expect(page).toHaveURL(/\/checkout\/stripe\//);
+    await page.getByRole('button', { name: /Confirm and pay/i }).click();
   });
   let approveUrl = '';
   await step('Amazoo asks for approval in NoosID', async () => {
@@ -158,8 +157,10 @@ test('4 · a shopper signs up on Amazoo, links NoosID with a passkey and approve
     await expect(id.getByText(/Đã duyệt/)).toBeVisible();
     await id.close();
   });
-  await step('The shop finishes the payment', async () => {
-    await expect(page.getByText(/PAID|held for review|under review/i).first()).toBeVisible({ timeout: 60_000 });
+  await step('NoosGuard cleared it: Amazoo opens Stripe’s card page (or the order waits for review)', async () => {
+    await expect
+      .poll(async () => /checkout\.stripe\.com/.test(page.url()) || (await page.getByText(/being reviewed/i).count()) > 0, { timeout: 60_000 })
+      .toBe(true);
   });
 });
 
