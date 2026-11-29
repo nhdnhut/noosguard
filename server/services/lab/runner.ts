@@ -1,4 +1,5 @@
 import { webauthn } from '../../env';
+import { attackerPlace, shopperPlace, type Place } from './places';
 import crypto from 'node:crypto';
 import type { Db } from '../../db';
 import { publish } from '../../lib/bus';
@@ -45,6 +46,7 @@ interface LabCard {
 interface LabUser {
   idx: number;
   name: string;
+  city: string | null;
   customer_ref: string;
   device_ref: string;
   device_key_enc: string;
@@ -215,6 +217,8 @@ interface Buyer {
   /** NoosID phone of the account owner (approves or denies in the app). */
   noosid?: { userId: string; auth: SoftAuthenticator; idx: number; deny: boolean };
   attacker: boolean;
+  /** Where the device is (written as its last seen location, as the edge would). */
+  geo?: Place;
 }
 
 interface Outcome {
@@ -237,6 +241,13 @@ const holdLayer = (reasons: string[]): Layer =>
 /** One checkout through the public API, end to end. */
 async function checkout(run: Run, buyer: Buyer, card: LabCard, amount: number, kind: string): Promise<Outcome> {
   const orderRef = `LAB-${run.short}-${run.seq + 1}`;
+  if (buyer.geo) {
+    await run.db.query(
+      `INSERT INTO device_geo (tenant_id, livemode, device_ref, country, city, lat, lon, seen_at) VALUES ($1,false,$2,$3,$4,$5,$6,NOW())
+       ON CONFLICT (tenant_id, livemode, device_ref) DO UPDATE SET country=EXCLUDED.country, city=EXCLUDED.city, lat=EXCLUDED.lat, lon=EXCLUDED.lon, seen_at=NOW()`,
+      [run.tenant.id, buyer.deviceRef, buyer.geo.country, buyer.geo.city, buyer.geo.lat, buyer.geo.lon],
+    );
+  }
   const created = await run.v1(
     '/sessions',
     {
@@ -341,7 +352,7 @@ async function checkout(run: Run, buyer: Buyer, card: LabCard, amount: number, k
 
 async function loadUsers(run: Run, limit: number, where = 'TRUE') {
   return run.db.query<LabUser>(
-    `SELECT idx, name, customer_ref, device_ref, device_key_enc, noosid_user_id, authenticator_enc FROM lab_users
+    `SELECT idx, name, city, customer_ref, device_ref, device_key_enc, noosid_user_id, authenticator_enc FROM lab_users
      WHERE tenant_id=$1 AND ${where} ORDER BY ${run.order} LIMIT $2`,
     [run.tenant.id, limit],
   );
@@ -363,10 +374,11 @@ function legitBuyer(u: LabUser): Buyer {
           }
         : undefined,
     attacker: false,
+    geo: shopperPlace(u.city, u.idx),
   };
 }
 
-function botBuyer(label: string, customerRef: string, deviceRef: string): Buyer {
+function botBuyer(label: string, customerRef: string, deviceRef: string, where: 'bot' | 'abroad' = 'bot'): Buyer {
   const keys = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
   return {
     label,
@@ -375,6 +387,7 @@ function botBuyer(label: string, customerRef: string, deviceRef: string): Buyer 
     devicePem: keys.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string,
     publicJwk: keys.publicKey.export({ format: 'jwk' }),
     attacker: true,
+    geo: attackerPlace(where, [...deviceRef].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7)),
   };
 }
 
@@ -484,7 +497,7 @@ async function cashout(run: Run, p: { fromRun: string; devices: number; delayMs:
   if (!fps.length) throw new Error('Pick a skimmer run with exposed cards.');
   const cards = await run.db.query<LabCard>(`SELECT * FROM lab_cards WHERE tenant_id=$1 AND fingerprint = ANY($2::text[])`, [run.tenant.id, fps]);
   const bots = Array.from({ length: p.devices }, (_, i) =>
-    botBuyer(`cash-out mule ${i + 1}`, `guest:lab-mule-${run.short}-${i}`, `lab-mule-${run.short}-${i}`),
+    botBuyer(`cash-out mule ${i + 1}`, `guest:lab-mule-${run.short}-${i}`, `lab-mule-${run.short}-${i}`, 'abroad'),
   );
   run.artifacts.attackerDevices = bots.map((b) => b.deviceRef);
   for (let i = 0; i < cards.length && !run.stopped; i++) {
@@ -526,7 +539,7 @@ async function ato(run: Run, p: { victims: number; delayMs: number }) {
     if (run.stopped) break;
     const card = await ownedCard(run, u);
     if (!card) continue;
-    const attacker = botBuyer('account takeover', u.customer_ref, `lab-ato-${run.short}-${u.idx}`);
+    const attacker = botBuyer('account takeover', u.customer_ref, `lab-ato-${run.short}-${u.idx}`, 'abroad');
     run.artifacts.attackerDevices.push(attacker.deviceRef);
     if (u.noosid_user_id && u.authenticator_enc) {
       // The real owner's phone receives an approval they did not expect.
@@ -566,7 +579,7 @@ async function tryOne(run: Run, p: { kind: string; delayMs: number }) {
   // from another device: now NoosGuard stops it before it reaches the bank.
   for (const [i, label] of ['fraudster with a stolen card', 'same fraudster, another phone'].entries()) {
     if (run.stopped) break;
-    const bot = botBuyer(label, `guest:lab-thief-${run.short}-${i}`, `lab-thief-${run.short}-${i}`);
+    const bot = botBuyer(label, `guest:lab-thief-${run.short}-${i}`, `lab-thief-${run.short}-${i}`, 'abroad');
     run.artifacts.attackerDevices.push(bot.deviceRef);
     const o = await checkout(run, bot, card, amountBetween(run, 4_000_000, 9_000_000), 'stolen_card');
     if (o.result === 'approved') run.inc('fraudLossVnd');
