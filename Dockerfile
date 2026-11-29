@@ -16,6 +16,9 @@ ENV VITE_HOST_SITE=$VITE_HOST_SITE VITE_HOST_DASH=$VITE_HOST_DASH VITE_HOST_ID=$
 RUN npx vite build
 # Server SDK tarball, served at /sdk/noosguard-node-<version>.tgz for `npm i <url>`.
 RUN cd sdk/node && npm run build && npm test && mkdir -p /app/sdk-out && npm pack --pack-destination /app/sdk-out
+# WooCommerce plugin, served at /sdk/noosguard-woocommerce-<version>.zip (install via Plugins → Add New → Upload).
+RUN apt-get update && apt-get install -y --no-install-recommends zip && rm -rf /var/lib/apt/lists/* \
+ && cd integrations/woocommerce && zip -qrX /app/sdk-out/noosguard-woocommerce-1.0.0.zip noosguard-woocommerce
 
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app

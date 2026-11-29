@@ -1,0 +1,52 @@
+# A throwaway WordPress + WooCommerce shop to test the NoosGuard plugin for real.
+# Local only: no ports are published and no tunnel points here. It joins the
+# NoosGuard stack network so the plugin's server calls reach http://noosguard:8787
+# and NoosGuard's signed webhooks reach http://wp-test (allowed internal host).
+#   docker compose -f deploy/wp-test/docker-compose.yml --env-file deploy/.env up -d
+#   docker compose -f deploy/wp-test/docker-compose.yml --env-file deploy/.env run --rm wp-cli sh /setup/setup.sh
+name: noosguard-wptest
+services:
+  wp-db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: ${WP_TEST_DB_PASSWORD:?set WP_TEST_DB_PASSWORD in deploy/.env}
+      MARIADB_RANDOM_ROOT_PASSWORD: '1'
+    volumes: [wpdb:/var/lib/mysql]
+    networks: [stack]
+  wp-test:
+    image: wordpress:php8.3-apache
+    restart: unless-stopped
+    depends_on: [wp-db]
+    environment:
+      WORDPRESS_DB_HOST: wp-db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: ${WP_TEST_DB_PASSWORD}
+      WORDPRESS_DB_NAME: wordpress
+    volumes: [wpdata:/var/www/html]
+    networks: [stack]
+  wp-cli:
+    image: wordpress:cli-php8.3
+    profiles: [tools]
+    user: '33:33'
+    depends_on: [wp-test]
+    environment:
+      WORDPRESS_DB_HOST: wp-db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: ${WP_TEST_DB_PASSWORD}
+      WORDPRESS_DB_NAME: wordpress
+      WP_TEST_ADMIN_PASSWORD: ${WP_TEST_ADMIN_PASSWORD:?set WP_TEST_ADMIN_PASSWORD in deploy/.env}
+      WP_NG_SECRET_KEY: ${WP_NG_SECRET_KEY:-}
+      WP_NG_PK: ${WP_NG_PK:-}
+      WP_NG_WEBHOOK_SECRET: ${WP_NG_WEBHOOK_SECRET:-}
+    volumes: [wpdata:/var/www/html, ./setup.sh:/setup/setup.sh:ro]
+    networks: [stack]
+volumes:
+  wpdb:
+  wpdata:
+networks:
+  stack:
+    name: noosguard_default
+    external: true

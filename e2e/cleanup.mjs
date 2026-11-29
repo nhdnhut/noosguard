@@ -3,6 +3,7 @@
    - NoosID accounts named "E2E <run>" without an email
    - Amazoo shoppers e2e-<run>-*@example.com, their orders, and the
      NoosGuard decisions made for them.
+   - the WooCommerce test shop's test-mode checkout sessions (a fixture business).
    E2E_RUN=<run> limits the cleanup to one run; E2E_RUN=* removes every
    leftover e2e marker. Prints counts; never touches anything else. */
 import pg from 'pg';
@@ -36,6 +37,14 @@ const amazooRefs = await withDb(process.env.AMAZOO_DB_URL, async (c) => {
   const { rows } = await c.query(`SELECT id FROM users WHERE email LIKE $1`, [like]);
   return rows.map((r) => `user:${r.id}`);
 });
+
+// WooCommerce test shop (optional): its NoosGuard business is a test fixture,
+// so every test-mode checkout session it holds (orderRef WC-…) is e2e data.
+if (process.env.E2E_WP_NG_TENANT) {
+  await withDb(process.env.NG_DB_URL, async (c) => {
+    report.wooSessions = (await c.query(`DELETE FROM tx_sessions WHERE tenant_id=$1 AND NOT livemode AND order_ref LIKE 'WC-%'`, [process.env.E2E_WP_NG_TENANT])).rowCount;
+  });
+}
 
 // NoosForge Store (optional): e2e orders and the NoosGuard sessions they opened.
 const merchSessions = process.env.MERCH_DB_URL

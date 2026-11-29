@@ -60,7 +60,7 @@ services:
       # Webhooks travel on the internal network.
       NG_SEED_AMAZOO_WEBHOOK_URL: http://amazoo:3000/api/webhooks/noosguard
       # The only internal host webhooks may reach (SSRF protection blocks all others).
-      NG_WEBHOOK_INTERNAL_HOSTS: amazoo
+      NG_WEBHOOK_INTERNAL_HOSTS: amazoo,wp-test
       NG_DEMO_MODE: ${NG_DEMO_MODE:-false}
       # Caddy sets X-Forwarded-For; trust it for client IPs (rate limits).
       NG_TRUST_PROXY: 'true'
@@ -150,6 +150,11 @@ services:
       NG_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/noosguard
       AMAZOO_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/amazoo
       MERCH_DB_URL: postgresql://noosguard:${POSTGRES_PASSWORD}@postgres:5432/merch
+      # Local WooCommerce test shop (deploy/wp-test); journey 6 is skipped when unset.
+      E2E_WP: ${E2E_WP:-}
+      E2E_WP_NG_EMAIL: ${WP_NG_OWNER_EMAIL:-}
+      E2E_WP_NG_PASSWORD: ${WP_NG_OWNER_PASSWORD:-}
+      E2E_WP_NG_TENANT: ${WP_NG_TENANT_ID:-}
     volumes:
       - e2e-artifacts:/artifacts
     logging: *logging
