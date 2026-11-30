@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle, DownloadSimple, Plus, Star, Trash } from '@phosphor-icons/react';
+import { ArrowDown, ArrowUp, CheckCircle, ClockCounterClockwise, DownloadSimple, Gauge, Plus, Star, Trash } from '@phosphor-icons/react';
 import { api } from '../../../console/api';
 import { usePoll } from '../../../console/usePoll';
 import { Btn, Callout, ErrorNote, Field, fill, fmtTime, LoadState, PageHeader, Panel, Pill, Table, Td, useAction } from '../../../console/ui';
@@ -21,7 +21,27 @@ type Settings = {
   maxBusinessesPerOwner: number;
   dashboardNotice: string;
   devQuickstartMail: boolean;
+  aiFailover: boolean;
+  aiQuotaWarnPct: number;
 };
+interface Quota {
+  supported: boolean;
+  name?: string | null;
+  tokensTotal?: number | null;
+  tokensUsed?: number | null;
+  tokensRemaining?: number | null;
+  rateLimitPerMin?: number | null;
+  expiresAt?: string | null;
+  active?: boolean;
+  expired?: boolean;
+  exhausted?: boolean;
+  maintenance?: boolean;
+  maintenanceMessage?: string | null;
+  service?: { level: string | null; upstream: string | null } | null;
+  error?: string;
+  checkedAt: string;
+}
+interface HistoryRow { at: string; model: string; input: number | null; output: number | null; total: number | null; cacheRead: number | null; ms: number | null; status: number | null }
 interface Provider {
   id: string;
   name: string;
@@ -35,11 +55,18 @@ interface Provider {
   last_error: string | null;
   created_by: string | null;
   updated_at: string;
+  quota: Quota | null;
+  quota_checked_at: string | null;
+  priority: number;
 }
 interface Providers {
   providers: Provider[];
   env: { available: boolean; baseUrl?: string; model?: string; keyHint?: string; imported?: boolean };
   active: 'provider' | 'env' | 'none';
+  serving: string | null;
+  skipped: string[];
+  warnPct: number;
+  failover: boolean;
   canEdit: boolean;
 }
 interface Usage {
@@ -49,8 +76,8 @@ interface Usage {
   staff: { questions: number; tokens: number };
 }
 
-const BOOL_KEYS = ['signupsOpen', 'signupEmailCode', 'platformAiForBusinesses', 'businessAssistant', 'staffAssistant', 'devQuickstartMail'] as const;
-const NUM_KEYS = ['defaultAiDailyCap', 'staffAssistantDailyCap', 'maxBusinessesPerOwner'] as const;
+const BOOL_KEYS = ['signupsOpen', 'signupEmailCode', 'platformAiForBusinesses', 'businessAssistant', 'staffAssistant', 'aiFailover', 'devQuickstartMail'] as const;
+const NUM_KEYS = ['defaultAiDailyCap', 'staffAssistantDailyCap', 'maxBusinessesPerOwner', 'aiQuotaWarnPct'] as const;
 
 function SettingsPanel() {
   const { t } = useI18n();
@@ -106,6 +133,82 @@ function SettingsPanel() {
   );
 }
 
+function QuotaView({ q, warnPct }: { q: Quota | null; warnPct: number }) {
+  const { t, locale } = useI18n();
+  const x = t.platform.ai.quota;
+  if (!q) return <span className="text-[11px] text-[var(--ng-admin-text-muted)]">{x.unknown}</span>;
+  if (!q.supported) return <span className="text-[11px] text-[var(--ng-admin-text-muted)]">{x.unsupported}</span>;
+  if (q.error) return <span className="text-[11px] text-[var(--ng-deny)]">{q.error}</span>;
+  const total = q.tokensTotal ?? 0;
+  const left = q.tokensRemaining ?? 0;
+  const pct = total ? Math.round((left / total) * 100) : 0;
+  const low = total > 0 && pct < warnPct;
+  const days = q.expiresAt ? Math.ceil((new Date(q.expiresAt).getTime() - Date.now()) / 86_400_000) : null;
+  const fmt = (n: number) => new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+  const bad = q.expired || q.exhausted || q.active === false || q.maintenance;
+  return (
+    <div className="min-w-[180px] space-y-1">
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="font-mono-tabular font-semibold">{fill(x.left, { left: fmt(left), total: fmt(total) })}</span>
+        <span className={`font-mono-tabular ${low ? 'text-[var(--ng-deny)]' : 'text-[var(--ng-admin-text-muted)]'}`}>{pct}%</span>
+      </div>
+      <div className="h-1.5 w-full bg-[var(--ng-admin-hover)]" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={x.meter}>
+        <div className={`h-1.5 ${low || bad ? 'bg-[var(--ng-deny)]' : 'bg-[var(--ng-allow)]'}`} style={{ width: `${pct}%` }} />
+      </div>
+      <p className="text-[10.5px] text-[var(--ng-admin-text-muted)]">
+        {days != null && fill(days >= 0 ? x.expires : x.expired, { n: Math.abs(days) })}
+        {q.rateLimitPerMin ? ` · ${fill(x.rate, { n: q.rateLimitPerMin })}` : ''}
+        {q.service?.level ? ` · ${fill(x.service, { level: q.service.level })}` : ''}
+      </p>
+      {bad && <Pill tone="bad">{q.maintenance ? x.maintenance : q.expired ? x.isExpired : q.exhausted ? x.exhausted : x.inactive}</Pill>}
+      {low && !bad && <Pill tone="warn">{x.low}</Pill>}
+    </div>
+  );
+}
+
+function HistoryView({ id, onClose }: { id: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const x = t.platform.ai.history;
+  const [page, setPage] = useState(1);
+  const { data, error, loading, reload } = usePoll<{ rows: HistoryRow[] | null; pagination: { page: number; total: number; total_pages: number } | null }>(`/ops/ai/providers/${id}/history?page=${page}`, 0);
+  return (
+    <div className="mt-4 border border-[var(--ng-admin-text)] p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-sm font-semibold">{x.title}</p>
+        <Btn onClick={onClose}>{x.close}</Btn>
+      </div>
+      {!data ? (
+        <LoadState loading={loading} error={error} onRetry={reload} />
+      ) : !data.rows ? (
+        <p className="text-xs text-[var(--ng-admin-text-muted)]">{x.unsupported}</p>
+      ) : (
+        <>
+          <Table head={[x.cols.at, x.cols.model, x.cols.input, x.cols.output, x.cols.cache, x.cols.ms, 'HTTP']} empty={data.rows.length ? false : x.empty}>
+            {data.rows.map((r, i) => (
+              <tr key={i}>
+                <Td mono className="whitespace-nowrap text-[11.5px]">{r.at}</Td>
+                <Td mono className="text-[11.5px]">{r.model}</Td>
+                <Td mono>{r.input?.toLocaleString() ?? '—'}</Td>
+                <Td mono>{r.output?.toLocaleString() ?? '—'}</Td>
+                <Td mono>{r.cacheRead?.toLocaleString() ?? '—'}</Td>
+                <Td mono>{r.ms == null ? '—' : `${(r.ms / 1000).toFixed(1)} s`}</Td>
+                <Td mono className={r.status && r.status >= 400 ? 'text-[var(--ng-deny)]' : ''}>{r.status ?? '—'}</Td>
+              </tr>
+            ))}
+          </Table>
+          {data.pagination && (
+            <div className="mt-2 flex items-center gap-2 text-[11.5px]">
+              <Btn disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</Btn>
+              <span className="font-mono-tabular">{fill(x.page, { page: data.pagination.page, pages: data.pagination.total_pages, total: data.pagination.total })}</span>
+              <Btn disabled={page >= data.pagination.total_pages} onClick={() => setPage(page + 1)}>›</Btn>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function ProvidersPanel() {
   const { t, locale } = useI18n();
   const x = t.platform.ai;
@@ -116,6 +219,7 @@ function ProvidersPanel() {
   const [models, setModels] = useState<Array<{ id: string; name: string }>>([]);
   const [note, setNote] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [editing, setEditing] = useState<{ id: string; name: string; model: string; apiKey: string } | null>(null);
+  const [history, setHistory] = useState<string | null>(null);
   if (!data) return <LoadState loading={loading} error={error} onRetry={reload} />;
   const can = data.canEdit;
   const activeText = data.active === 'provider' ? x.activeProvider : data.active === 'env' ? x.activeEnv : x.activeNone;
@@ -160,23 +264,60 @@ function ProvidersPanel() {
         </div>
       )}
 
-      <Table head={[x.cols.name, x.cols.address, x.cols.model, x.cols.key, x.cols.status, '']} empty={data.providers.length ? false : x.empty}>
+      <p className="mb-2 text-[11.5px] text-[var(--ng-admin-text-secondary)]">{data.failover ? x.failoverOn : x.failoverOff}</p>
+      <Table head={[x.cols.name, x.cols.address, x.cols.model, x.cols.quota, x.cols.status, '']} empty={data.providers.length ? false : x.empty}>
         {data.providers.map((p) => (
           <tr key={p.id}>
             <Td>
               <span className="font-semibold">{p.name}</span>
               <span className="block text-[11px] text-[var(--ng-admin-text-muted)]">{p.source === 'env' ? x.fromEnv : x.manual}</span>
-              {p.is_default && <Pill tone="info">{x.default}</Pill>}
+              <span className="flex flex-wrap gap-1">
+                {p.is_default && <Pill tone="info">{x.default}</Pill>}
+                {data.serving === p.id && <Pill tone="ok">{x.serving}</Pill>}
+                {data.skipped.includes(p.id) && <Pill tone="warn">{x.skipped}</Pill>}
+              </span>
             </Td>
             <Td mono className="text-[11.5px]">{p.base_url}</Td>
-            <Td mono className="text-[11.5px]">{p.model}</Td>
-            <Td mono className="text-[11.5px]">{p.key_hint}</Td>
+            <Td mono className="text-[11.5px]">
+              {p.model}
+              <span className="block text-[10.5px] text-[var(--ng-admin-text-muted)]">{p.key_hint}</span>
+            </Td>
+            <Td>
+              <QuotaView q={p.quota} warnPct={data.warnPct} />
+            </Td>
             <Td className="text-[11.5px]">
               {!p.enabled ? <Pill tone="neutral">{x.off}</Pill> : p.last_error ? <span className="text-[var(--ng-deny)]">{p.last_error}</span> : p.last_ok_at ? <span className="text-[var(--ng-allow)]">{fill(x.okAt, { when: fmtTime(p.last_ok_at, locale) })}</span> : '—'}
             </Td>
             <Td>
+              <div className="flex flex-wrap gap-1.5">
+                <Btn
+                  busy={act.busy === `q-${p.id}`}
+                  title={x.checkQuotaHint}
+                  onClick={() =>
+                    void act.run(`q-${p.id}`, async () => {
+                      await api.post(`/ops/ai/providers/${p.id}/quota`);
+                      await reload();
+                    })
+                  }
+                >
+                  <Gauge size={13} aria-hidden="true" /> {x.checkQuota}
+                </Btn>
+                <Btn onClick={() => setHistory(history === p.id ? null : p.id)}>
+                  <ClockCounterClockwise size={13} aria-hidden="true" /> {x.historyBtn}
+                </Btn>
+              </div>
               {can && (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {!p.is_default && (
+                    <>
+                      <Btn title={x.up} aria-label={x.up} onClick={() => void act.run(`u-${p.id}`, async () => { await api.post(`/ops/ai/providers/${p.id}/priority`, { priority: Math.max(0, p.priority - 10) }); await reload(); })}>
+                        <ArrowUp size={13} aria-hidden="true" />
+                      </Btn>
+                      <Btn title={x.down} aria-label={x.down} onClick={() => void act.run(`dn-${p.id}`, async () => { await api.post(`/ops/ai/providers/${p.id}/priority`, { priority: Math.min(1000, p.priority + 10) }); await reload(); })}>
+                        <ArrowDown size={13} aria-hidden="true" />
+                      </Btn>
+                    </>
+                  )}
                   <Btn
                     busy={act.busy === `t-${p.id}`}
                     onClick={() =>
@@ -221,6 +362,8 @@ function ProvidersPanel() {
           </tr>
         ))}
       </Table>
+
+      {history && <HistoryView id={history} onClose={() => setHistory(null)} />}
 
       {editing && (
         <form

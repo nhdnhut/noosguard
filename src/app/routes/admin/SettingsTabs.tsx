@@ -485,6 +485,7 @@ export function AiTab() {
   const [f, setF] = useState<{ mode: AiSettings['mode']; baseUrl: string; apiKey: string; model: string; dailyCap: string } | null>(null);
   const [models, setModels] = useState<Array<{ id: string; name: string }>>([]);
   const [note, setNote] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+  const [quota, setQuota] = useState<{ supported: boolean; tokensTotal?: number | null; tokensRemaining?: number | null; expiresAt?: string | null; error?: string } | null>(null);
   const act = useAction();
   const can = allowed('manage');
 
@@ -635,7 +636,31 @@ export function AiTab() {
             {a.mode === 'own' && <li className="text-[var(--ng-admin-text-secondary)]">{a.baseUrl} · {a.model}</li>}
             {a.lastOkAt && <li className="text-[var(--ng-allow)]">{fill(x.lastOk, { when: fmtTime(a.lastOkAt, locale) })}</li>}
             {a.lastError && <li className="text-[var(--ng-deny)]">{fill(x.lastError, { error: a.lastError })}</li>}
+            {quota &&
+              (quota.error ? (
+                <li className="text-[var(--ng-deny)]">{quota.error}</li>
+              ) : !quota.supported ? (
+                <li className="text-[var(--ng-admin-text-muted)]">{x.quotaUnsupported}</li>
+              ) : (
+                <li>
+                  {fill(x.quotaLeft, { left: (quota.tokensRemaining ?? 0).toLocaleString(), total: (quota.tokensTotal ?? 0).toLocaleString() })}
+                  {quota.expiresAt ? ` · ${fill(x.quotaExpires, { when: fmtTime(quota.expiresAt, locale) })}` : ''}
+                </li>
+              ))}
           </ul>
+          {a.mode === 'own' && can && (
+            <Btn
+              className="mt-3"
+              busy={act.busy === 'quota'}
+              onClick={() =>
+                void act.run('quota', async () => {
+                  setQuota((await api.post<{ quota: typeof quota }>(tp('/settings/ai/quota'))).quota);
+                })
+              }
+            >
+              {x.checkQuota}
+            </Btn>
+          )}
           <p className="mt-3 text-[11.5px] text-[var(--ng-admin-text-muted)]">{x.where}</p>
         </Panel>
       )}

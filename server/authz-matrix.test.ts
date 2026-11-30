@@ -167,8 +167,9 @@ describe('each account signs in only at its own address', () => {
     const me = await app.request('/api/auth/me', { headers: { cookie } });
     expect(me.headers.get('cache-control')).toBe('no-store');
     const out = await app.request('/api/auth/logout', { method: 'POST', headers: { cookie, 'x-noosguard-console': '1', 'content-type': 'application/json' }, body: '{}' });
-    expect(out.headers.get('clear-site-data')).toBe('"cache"');
-    // The automatic sign-out of a reopened site does not hold the page on a cache wipe.
+    expect(out.headers.get('clear-site-data')).toBeNull();
+    expect(out.headers.get('set-cookie')).toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/i);
+    // A reopened site signs out the same way.
     const reopened = await app.request('/api/auth/logout', { method: 'POST', headers: { 'x-noosguard-console': '1', 'content-type': 'application/json' }, body: '{"closedSite":true}' });
     expect(reopened.status).toBe(200);
     expect(reopened.headers.get('clear-site-data')).toBeNull();

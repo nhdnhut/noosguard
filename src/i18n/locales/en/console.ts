@@ -589,6 +589,10 @@ export const consoleEn = {
       badChat: 'Enter a numeric chat ID or @channel name.',
     },
     ai: {
+      checkQuota: 'Check quota',
+      quotaUnsupported: 'This provider publishes no quota.',
+      quotaLeft: '{left} of {total} tokens left',
+      quotaExpires: 'expires {when}',
       title: 'AI analysis',
       subtitle: 'NoosAI always explains every decision with its own model. You can also turn on Claude to write a more readable explanation for reviewers. Claude only suggests; you still decide.',
       modes: {
@@ -1454,7 +1458,7 @@ export const consoleEn = {
     network: 'Could not reach NoosGuard. Check your connection and try again.',
     title: 'Sign in to NoosGuard Console',
     subtitle: 'Role-scoped access for platform admins, FraudOps analysts, merchant approvers and auditors.',
-    email: 'Email',
+    email: 'Email or user name',
     password: 'Password',
     submit: 'Sign in',
     submitting: 'Signing in…',

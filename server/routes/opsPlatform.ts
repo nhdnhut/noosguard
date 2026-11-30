@@ -5,7 +5,7 @@ import type { Db } from '../db';
 import { type ConsoleUser, isPlatform } from '../lib/access';
 import { encryptSecret, sha256Hex, uuid } from '../lib/crypto';
 import { ApiError, forbidden, notFound, parse, readJson } from '../lib/http';
-import { checkBaseUrl, envAi, keyHint, listAiModels, platformAi, safeError, testAi, type AiTarget } from '../services/aiProvider';
+import { checkBaseUrl, checkQuota, envAi, keyHint, listAiModels, platformAi, quotaHistory, safeError, testAi, unusable, type AiTarget, type Quota } from '../services/aiProvider';
 import { ChatInput } from '../services/assistant';
 import { logStaffChat, staffChat, staffChatsToday } from '../services/staffAssistant';
 import { audit } from '../services/audit';
@@ -53,7 +53,7 @@ export function opsPlatformRoutes(db: Db) {
 
   /* ---------------------------------------------------- AI providers */
 
-  type Row = { id: string; name: string; base_url: string; api_key_enc: string; key_hint: string; model: string; is_default: boolean; enabled: boolean; source: string; last_ok_at: string | null; last_error: string | null; created_by: string | null; created_at: string; updated_at: string };
+  type Row = { id: string; name: string; base_url: string; api_key_enc: string; key_hint: string; model: string; is_default: boolean; enabled: boolean; source: string; last_ok_at: string | null; last_error: string | null; created_by: string | null; created_at: string; updated_at: string; quota: Quota | null; quota_checked_at: string | null; priority: number };
   const publicRow = ({ api_key_enc: _k, ...r }: Row) => r;
   const target = (r: { base_url: string; api_key_enc: string; model: string }): AiTarget => ({ mode: 'platform', baseURL: r.base_url, apiKey: decryptSecret(r.api_key_enc), model: r.model, dailyCap: 1 });
   const load = async (id: string) => {
@@ -71,8 +71,21 @@ export function opsPlatformRoutes(db: Db) {
     }
   };
 
+  const refreshQuota = async (r: Row) => {
+    const q = await checkQuota(target(r));
+    await db.query(`UPDATE ai_providers SET quota=$2::jsonb, quota_checked_at=NOW() WHERE id=$1`, [r.id, JSON.stringify(q)]);
+    return q;
+  };
+
   app.get('/ai/providers', async (c) => {
-    const rows = await db.query<Row>(`SELECT * FROM ai_providers ORDER BY is_default DESC, created_at`);
+    let rows = await db.query<Row>(`SELECT * FROM ai_providers ORDER BY is_default DESC, priority, created_at`);
+    // Quotas older than 5 minutes are refreshed (in parallel, bounded by the 10 s fetch timeout).
+    const stale = rows.filter((r) => r.enabled && (!r.quota_checked_at || Date.now() - new Date(r.quota_checked_at).getTime() > 5 * 60_000));
+    if (stale.length) {
+      await Promise.all(stale.map((r) => refreshQuota(r).catch(() => undefined)));
+      rows = await db.query<Row>(`SELECT * FROM ai_providers ORDER BY is_default DESC, priority, created_at`);
+    }
+    const serving = await platformAi(db);
     const env = envAi();
     const envHash = env ? sha256Hex(`${env.baseURL}\n${env.apiKey}`) : null;
     const imported = env ? rows.some((r) => r.source === 'env' && sha256Hex(`${r.base_url}\n${decryptSecret(r.api_key_enc)}`) === envHash) : false;
@@ -81,6 +94,11 @@ export function opsPlatformRoutes(db: Db) {
       env: env ? { available: true, baseUrl: env.baseURL, model: env.model, keyHint: keyHint(env.apiKey), imported } : { available: false },
       // What businesses choosing "NoosGuard's Claude" get right now.
       active: rows.find((r) => r.is_default && r.enabled) ? 'provider' : env ? 'env' : 'none',
+      // Which provider answers right now (after failover), and why another was skipped.
+      serving: serving?.id ?? (serving ? 'env' : null),
+      skipped: rows.filter((r) => r.enabled && unusable(r.quota)).map((r) => r.id),
+      warnPct: (await platformSettings(db)).aiQuotaWarnPct,
+      failover: (await platformSettings(db)).aiFailover,
       canEdit: c.get('user').role === 'PLATFORM_ADMIN',
     });
   });
@@ -172,6 +190,31 @@ export function opsPlatformRoutes(db: Db) {
     return c.json({ ok: true });
   });
 
+  app.post('/ai/providers/:id/quota', async (c) => {
+    const cur = await load(c.req.param('id'));
+    return c.json({ quota: await refreshQuota(cur) });
+  });
+
+  app.get('/ai/providers/:id/history', async (c) => {
+    const cur = await load(c.req.param('id'));
+    try {
+      const h = await quotaHistory(target(cur), Number(c.req.query('page') ?? 1) || 1);
+      return c.json(h ?? { rows: null, pagination: null });
+    } catch (err) {
+      throw new ApiError(400, 'ai_history', `The provider's history could not be read: ${safeError(err, decryptSecret(cur.api_key_enc))}`);
+    }
+  });
+
+  /** Failover order: lower first (the default always first). */
+  app.post('/ai/providers/:id/priority', async (c) => {
+    const actor = admin(c.get('user'));
+    const cur = await load(c.req.param('id'));
+    const b = parse(z.object({ priority: z.number().int().min(0).max(1000) }), await readJson(c));
+    await db.query(`UPDATE ai_providers SET priority=$2, updated_at=NOW() WHERE id=$1`, [cur.id, b.priority]);
+    await audit(db, actor, 'platform.ai_provider_priority', { target: cur.id, detail: { priority: b.priority } });
+    return c.json({ ok: true });
+  });
+
   app.post('/ai/providers/:id/test', async (c) => {
     admin(c.get('user'));
     const cur = await load(c.req.param('id'));
@@ -179,7 +222,8 @@ export function opsPlatformRoutes(db: Db) {
     try {
       const r = await testAi(t);
       await record(cur.id, null);
-      return c.json(r);
+      const quota = await refreshQuota(cur).catch(() => null);
+      return c.json({ ...r, quota });
     } catch (err) {
       const error = safeError(err, t.apiKey);
       await record(cur.id, error);

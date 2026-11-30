@@ -591,6 +591,10 @@ export const consoleVi: ConsoleMessages = {
       badChat: 'Nhập chat ID dạng số hoặc tên @kênh.',
     },
     ai: {
+      checkQuota: 'Kiểm tra quota',
+      quotaUnsupported: 'Nhà cung cấp này không công bố quota.',
+      quotaLeft: 'Còn {left} / {total} token',
+      quotaExpires: 'hết hạn {when}',
       title: 'AI phân tích',
       subtitle: 'NoosAI luôn tự giải thích mọi quyết định bằng mô hình của chính nó. Bạn có thể bật thêm Claude để viết lời giải thích dễ đọc hơn cho người rà soát. Claude chỉ gợi ý, người quyết định vẫn là bạn.',
       modes: {
@@ -1456,7 +1460,7 @@ export const consoleVi: ConsoleMessages = {
     network: 'Không kết nối được NoosGuard. Kiểm tra mạng và thử lại.',
     title: 'Đăng nhập NoosGuard Console',
     subtitle: 'Quyền theo vai trò cho quản trị nền tảng, analyst FraudOps, người duyệt của merchant và kiểm toán viên.',
-    email: 'Email',
+    email: 'Email hoặc tên đăng nhập',
     password: 'Mật khẩu',
     submit: 'Đăng nhập',
     submitting: 'Đang đăng nhập…',

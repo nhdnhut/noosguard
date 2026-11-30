@@ -4,7 +4,7 @@ import type { Db } from '../db';
 import { type ConsoleUser, tenantContext } from '../lib/access';
 import { decryptSecret, encryptSecret, randomToken, uuid } from '../lib/crypto';
 import { ApiError, badRequest, notFound, parse, readJson } from '../lib/http';
-import { ANTHROPIC_URL, checkBaseUrl, clearAiSettings, listAiModels, loadAiSettings, platformAi, publicAiSettings, recordAiResult, resolveAi, safeError, saveAiSettings, testAi, type AiTarget } from '../services/aiProvider';
+import { ANTHROPIC_URL, checkBaseUrl, checkQuota, clearAiSettings, listAiModels, loadAiSettings, platformAi, publicAiSettings, recordAiResult, resolveAi, safeError, saveAiSettings, testAi, type AiTarget } from '../services/aiProvider';
 import { audit } from '../services/audit';
 import { paypalToken } from '../services/connectors';
 import { mailConfigured } from '../services/mail';
@@ -288,6 +288,15 @@ export function settingsRoutes(db: Db) {
       await recordAiResult(db, t.tenant.id, error);
       return c.json({ ok: false, error });
     }
+  });
+
+  /** The own key's quota, when the gateway publishes one. */
+  app.post('/ai/quota', async (c) => {
+    const t = await ctx(c);
+    t.require('connectors.manage');
+    const target = await resolveAi(db, t.tenant.id);
+    if (!target || target.mode !== 'own') return c.json({ quota: null });
+    return c.json({ quota: await checkQuota(target) });
   });
 
   /** Models the provider offers, for the picker. Uses typed values or the stored key. */

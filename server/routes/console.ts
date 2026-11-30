@@ -20,6 +20,7 @@ import { dashUrl, mailConfigured, opsUrl } from '../services/mail';
 import { fmtWhen, requestLocale, sendTemplate } from '../services/mailer';
 import { CODE_MINUTES, issueCode, loadMedia, mediaUrl, saveMedia, useCode } from '../services/profile';
 import { platformSettings } from '../services/platformSettings';
+import { isJudge, loginKey } from '../services/judges';
 import { deviceLabel } from '../services/mailTemplates';
 import { issueReset } from '../services/passwords';
 import { runIntegrationCheck } from '../services/integration';
@@ -82,6 +83,23 @@ export function normalizeWebsite(input: string): string | null {
 }
 
 const MEMBER_ROLES = ['OWNER', 'ADMIN', 'ANALYST', 'APPROVER', 'VIEWER'] as const;
+
+/** Judge accounts (shared with a jury): everything except taking over
+    accounts, removing people, breaking the live shop integration, or
+    replacing NoosGuard's own AI keys and staff. */
+const JUDGE_LOCKED = [
+  /\/auth\/password$/,
+  /\/auth\/email(\/verify)?$/,
+  /\/auth\/2fa\//,
+  /\/tenants\/[^/]+\/members/,
+  /\/tenants\/[^/]+\/keys\/[^/]+\/revoke$/,
+  /\/tenants\/[^/]+\/webhook-secret$/,
+  /\/tenants\/[^/]+\/sites\/[^/]+\/delete$/,
+  /\/ops\/users/,
+  /\/ops\/keys\/[^/]+\/revoke$/,
+  /\/ops\/ai\/providers(\/import-env)?$/,
+  /\/ops\/ai\/providers\/[^/]+$/, // change or remove a provider (test, quota, default stay open)
+];
 
 /** Console paths a shared demo account may not mutate (demo mode only). */
 const DEMO_LOCKED = [
@@ -256,8 +274,9 @@ export function consoleRoutes(db: Db) {
   });
 
   app.post('/auth/login', async (c) => {
-    const body = parse(z.object({ email: z.string().email(), password: z.string().min(1).max(200) }), await readJson(c));
-    const key = body.email.toLowerCase();
+    // An email, or a judge's user name (no @).
+    const body = parse(z.object({ email: z.string().trim().min(3).max(200), password: z.string().min(1).max(200) }), await readJson(c));
+    const key = loginKey(body.email);
     // Per account+IP (no targeted lockout of the real user from elsewhere) and
     // per IP across accounts (password spraying).
     const ip = clientIp(c);
@@ -526,11 +545,9 @@ export function consoleRoutes(db: Db) {
     const token = getCookie(c, COOKIE);
     if (token) await db.query(`DELETE FROM console_sessions WHERE token_hash=$1`, [sha256Hex(token)]);
     deleteCookie(c, COOKIE, { path: '/' });
-    // Clearing the cache can hold the response for seconds in a browser with a
-    // large cache, so only a person signing out asks for it — not the automatic
-    // sign-out of a reopened site, which the page waits on before it shows.
-    const body = (await c.req.json().catch(() => ({}))) as { closedSite?: boolean };
-    if (token && body.closedSite !== true) c.header('clear-site-data', '"cache"');
+    // No Clear-Site-Data: in a browser with a large cache it can hold this
+    // response for a long time and sign-out looks broken. API answers are
+    // never cached (no-store), so there is nothing to clear.
     return c.json({ ok: true });
   });
 
@@ -564,6 +581,9 @@ export function consoleRoutes(db: Db) {
     c.set('user', u);
     // Shared demo accounts may explore and operate, but not take account-wide
     // actions that would lock other judges out or break the shop integration.
+    if (isJudge(u.email) && c.req.method !== 'GET' && JUDGE_LOCKED.some((r) => r.test(c.req.path))) {
+      throw forbidden('Judge accounts can use every feature but cannot change sign-in details, people, live keys or NoosGuard\'s AI keys. Ask the NoosGuard team for these.');
+    }
     if (env.demoMode && DEMO_ACCOUNTS.includes(u.email) && c.req.method !== 'GET' && DEMO_LOCKED.some((r) => r.test(c.req.path))) {
       throw forbidden('This shared demo account cannot change passwords, members, API keys, webhooks or business status. Create your own business to try these.');
     }

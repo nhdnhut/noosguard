@@ -32,9 +32,22 @@ beforeAll(async () => {
       const key = String(req.headers.authorization ?? '').replace(/^Bearer /, '') || String(req.headers['x-api-key'] ?? '');
       const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
       bodies.push(body);
+      if (req.url?.startsWith('/service-status')) {
+        res.setHeader('content-type', 'application/json');
+        return res.end(JSON.stringify({ providers: { claude: { level: 'ok', upstream: { description: 'All good' } } } }));
+      }
       if (key !== GOOD && key !== OTHER) {
         res.writeHead(401, { 'content-type': 'application/json' });
         return res.end(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid key' } }));
+      }
+      if (req.url?.startsWith('/api/key-info/history')) {
+        res.setHeader('content-type', 'application/json');
+        return res.end(JSON.stringify({ usage_history: [{ created_at: '2026-11-30 06:33:34', model: 'gw/opus', input_tokens: 10, output_tokens: 5, total_tokens: 15, cache_read: 0, duration_ms: 900, status_code: 200 }], usage_history_pagination: { page: 1, limit: 30, total: 1, total_pages: 1 } }));
+      }
+      if (req.url?.startsWith('/api/key-info')) {
+        res.setHeader('content-type', 'application/json');
+        const out = key === OTHER;
+        return res.end(JSON.stringify({ name: 'k', provider: 'claude', tokens_total: 1000, tokens_used: out ? 1000 : 100, tokens_remaining: out ? 0 : 900, rate_limit_per_min: 40, expires_at: '2026-12-30T00:00:00Z', is_active: true, is_expired: false, is_exhausted: out, maintenance: false }));
       }
       if (req.url?.startsWith('/v1/models')) {
         res.setHeader('content-type', 'application/json');
@@ -148,6 +161,26 @@ describe('AI providers', () => {
 
     const usage = await (await call('analyst', '/ops/ai/usage?days=7')).json();
     expect(usage.modes.platform).toBeGreaterThanOrEqual(1);
+  });
+
+  it('quota: read from the gateway, history listed, and failover skips an exhausted default', async () => {
+    const list = await (await call('admin', '/ops/ai/providers')).json();
+    const env = list.providers.find((p: { source: string }) => p.source === 'env');
+    const second = list.providers.find((p: { name: string }) => p.name === 'Second');
+    expect(env.quota).toMatchObject({ supported: true, tokensRemaining: 900, rateLimitPerMin: 40, service: { level: 'ok' } });
+    const h = await (await call('analyst', `/ops/ai/providers/${env.id}/history`)).json();
+    expect(h.rows[0]).toMatchObject({ model: 'gw/opus', input: 10 });
+    // Make the exhausted key the default: failover serves from the other one.
+    await call('admin', `/ops/ai/providers/${second.id}/default`, 'POST');
+    await call('admin', `/ops/ai/providers/${second.id}/quota`, 'POST');
+    expect((await platformAi(db))?.model).toBe('gw/env-model');
+    const l2 = await (await call('admin', '/ops/ai/providers')).json();
+    expect(l2.serving).toBe(env.id);
+    expect(l2.skipped).toContain(second.id);
+    await call('admin', '/ops/settings', 'PATCH', { aiFailover: false });
+    expect((await platformAi(db))?.model).toBe('gw/opus');
+    await call('admin', '/ops/settings', 'PATCH', { aiFailover: true });
+    await call('admin', `/ops/ai/providers/${env.id}/default`, 'POST');
   });
 
   it('the staff assistant streams an answer after reading a business through tenant_tool', async () => {

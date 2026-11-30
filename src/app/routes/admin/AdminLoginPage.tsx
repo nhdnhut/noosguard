@@ -96,7 +96,7 @@ export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops
             </>
           ) : (
             <>
-              <Field label={c.login.email} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Field label={c.login.email} type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
               <Field
                 label={c.login.password}
                 type="password"

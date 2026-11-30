@@ -65,10 +65,16 @@ export async function platformAi(q: Queryable, opts: { forBusinesses?: boolean }
     const { platformSettings } = await import('./platformSettings');
     if (!(await platformSettings(q)).platformAiForBusinesses) return null;
   }
-  const [p] = await q.query<{ id: string; name: string; base_url: string; api_key_enc: string; model: string }>(
-    `SELECT id, name, base_url, api_key_enc, model FROM ai_providers WHERE is_default AND enabled LIMIT 1`,
+  // The default first, then the others by priority; skip any whose last quota
+  // check says it cannot serve (expired, out of tokens, off, maintenance) when
+  // failover is on.
+  const rows = await q.query<{ id: string; name: string; base_url: string; api_key_enc: string; model: string; quota: Quota | null }>(
+    `SELECT id, name, base_url, api_key_enc, model, quota FROM ai_providers WHERE enabled ORDER BY is_default DESC, priority, created_at`,
   );
-  if (p) return { id: p.id, name: p.name, baseURL: p.base_url, apiKey: decryptSecret(p.api_key_enc), model: p.model };
+  const { platformSettings } = await import('./platformSettings');
+  const failover = (await platformSettings(q)).aiFailover;
+  const pick = failover ? (rows.find((r) => !unusable(r.quota)) ?? rows[0]) : rows[0];
+  if (pick) return { id: pick.id, name: pick.name, baseURL: pick.base_url, apiKey: decryptSecret(pick.api_key_enc), model: pick.model };
   return envAi();
 }
 
@@ -219,3 +225,107 @@ export async function publicAiSettings(q: Queryable, s: AiSettingsRow) {
     platformModel: p?.model ?? null,
   };
 }
+
+/* ------------------------------------------------------------ quota */
+
+/* Some Anthropic-compatible gateways publish the key's quota at
+   GET <base>/api/key-info (Bearer key) and their health at /service-status.
+   The Anthropic API itself has no such endpoint: `supported: false`. */
+
+export interface Quota {
+  supported: boolean;
+  name?: string | null;
+  tokensTotal?: number | null;
+  tokensUsed?: number | null;
+  tokensRemaining?: number | null;
+  rateLimitPerMin?: number | null;
+  activatedAt?: string | null;
+  expiresAt?: string | null;
+  active?: boolean;
+  expired?: boolean;
+  exhausted?: boolean;
+  maintenance?: boolean;
+  maintenanceMessage?: string | null;
+  service?: { level: string | null; upstream: string | null } | null;
+  error?: string;
+  checkedAt: string;
+}
+
+const numOrNull = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+async function gatewayGet(t: Pick<AiTarget, 'mode' | 'baseURL' | 'apiKey'>, path: string, auth = true) {
+  if (t.mode === 'own') await assertPublicDestination(t.baseURL);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 10_000);
+  try {
+    const r = await fetch(`${t.baseURL}${path}`, { headers: { accept: 'application/json', ...(auth ? { authorization: `Bearer ${t.apiKey}` } : {}) }, signal: ctl.signal, redirect: 'error' });
+    const type = r.headers.get('content-type') ?? '';
+    const body = type.includes('json') ? ((await r.json().catch(() => null)) as Record<string, unknown> | null) : null;
+    return { status: r.status, body };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function checkQuota(t: Pick<AiTarget, 'mode' | 'baseURL' | 'apiKey'>): Promise<Quota> {
+  const checkedAt = new Date().toISOString();
+  if (new URL(t.baseURL).host === 'api.anthropic.com') return { supported: false, checkedAt };
+  try {
+    const r = await gatewayGet(t, '/api/key-info');
+    const b = r.body;
+    if (!b || r.status === 404 || !('tokens_total' in b || 'tokens_remaining' in b)) {
+      if (r.status === 401 || r.status === 403) return { supported: true, error: (b?.error as { message?: string } | undefined)?.message?.slice(0, 160) ?? 'The gateway refused this key.', checkedAt };
+      return { supported: false, checkedAt };
+    }
+    let service: Quota['service'] = null;
+    try {
+      const s = await gatewayGet(t, '/service-status', false);
+      const p = (s.body?.providers as Record<string, { level?: string; upstream?: { description?: string } }> | undefined)?.[String(b.provider ?? 'claude')];
+      service = p ? { level: p.level ?? null, upstream: p.upstream?.description ?? null } : null;
+    } catch {
+      service = null;
+    }
+    return {
+      supported: true,
+      name: typeof b.name === 'string' ? b.name.slice(0, 80) : null,
+      tokensTotal: numOrNull(b.tokens_total),
+      tokensUsed: numOrNull(b.tokens_used),
+      tokensRemaining: numOrNull(b.tokens_remaining),
+      rateLimitPerMin: numOrNull(b.rate_limit_per_min),
+      activatedAt: typeof b.activated_at === 'string' ? b.activated_at : null,
+      expiresAt: typeof b.expires_at === 'string' ? b.expires_at : null,
+      active: b.is_active !== false,
+      expired: b.is_expired === true,
+      exhausted: b.is_exhausted === true,
+      maintenance: b.maintenance === true,
+      maintenanceMessage: typeof b.maintenance_message === 'string' ? b.maintenance_message.slice(0, 200) : null,
+      service,
+      checkedAt,
+    };
+  } catch (err) {
+    return { supported: true, error: safeError(err, t.apiKey), checkedAt };
+  }
+}
+
+/** The gateway's own log of this key's recent requests (when it publishes one). */
+export async function quotaHistory(t: Pick<AiTarget, 'mode' | 'baseURL' | 'apiKey'>, page = 1) {
+  const r = await gatewayGet(t, `/api/key-info/history?page=${Math.max(1, Math.min(500, page))}&limit=30`);
+  const rows = (r.body?.usage_history as Array<Record<string, unknown>> | undefined) ?? null;
+  if (!rows) return null;
+  return {
+    rows: rows.slice(0, 30).map((x) => ({
+      at: String(x.created_at ?? ''),
+      model: String(x.model ?? ''),
+      input: numOrNull(x.input_tokens),
+      output: numOrNull(x.output_tokens),
+      total: numOrNull(x.total_tokens),
+      cacheRead: numOrNull(x.cache_read),
+      ms: numOrNull(x.duration_ms),
+      status: numOrNull(x.status_code),
+    })),
+    pagination: (r.body?.usage_history_pagination as { page: number; total: number; total_pages: number } | undefined) ?? null,
+  };
+}
+
+/** A provider that cannot serve requests right now (by its last quota check). */
+export const unusable = (q: Quota | null | undefined) => Boolean(q && q.supported && !q.error && (q.expired || q.exhausted || q.active === false || q.maintenance));

@@ -17,6 +17,10 @@ export const PLATFORM_SETTINGS = {
   businessAssistant: { schema: z.boolean(), default: true },
   /** Staff assistant in the admin site. */
   staffAssistant: { schema: z.boolean(), default: true },
+  /** Switch to the next AI provider when the default is out of quota, expired or in maintenance. */
+  aiFailover: { schema: z.boolean(), default: true },
+  /** Warn when a provider has less than this share of its token quota left (percent). */
+  aiQuotaWarnPct: { schema: z.number().int().min(1).max(90), default: 10 },
   /** Daily limit for the staff assistant (all staff together). */
   staffAssistantDailyCap: { schema: z.number().int().min(1).max(10000), default: 500 },
   /** Most businesses one person may own. */

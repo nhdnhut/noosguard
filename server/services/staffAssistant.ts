@@ -216,7 +216,18 @@ const TOOLS: StaffTool[] = [
       const health = await opsHealth(db).catch(() => null);
       const runs = await db.query<Record<string, unknown>>(`SELECT status, trigger, created_at, finished_at, summary FROM test_runs ORDER BY created_at DESC LIMIT 3`);
       const { staffInbox: _s, ...mail } = mailStatus();
-      return { uptime: status.targets.map(({ url: _u, ...x }) => x), health, mail, e2e: runs, settings: await platformSettings(db), pages: ['/ops/status', '/ops/system', '/ops/tests'] };
+      const ai = await db.query<{ name: string; model: string; is_default: boolean; enabled: boolean; quota: Record<string, unknown> | null; last_error: string | null }>(
+        `SELECT name, model, is_default, enabled, quota, last_error FROM ai_providers ORDER BY is_default DESC, priority`,
+      );
+      return {
+        uptime: status.targets.map(({ url: _u, ...x }) => x),
+        health,
+        mail,
+        e2e: runs,
+        settings: await platformSettings(db),
+        aiProviders: ai.map((p) => ({ name: p.name, model: p.model, default: p.is_default, enabled: p.enabled, lastError: p.last_error, quota: p.quota ? { tokensRemaining: p.quota.tokensRemaining, tokensTotal: p.quota.tokensTotal, expiresAt: p.quota.expiresAt, exhausted: p.quota.exhausted, expired: p.quota.expired, maintenance: p.quota.maintenance, service: p.quota.service } : null })),
+        pages: ['/ops/status', '/ops/system', '/ops/tests', '/ops/settings'],
+      };
     },
   },
   {

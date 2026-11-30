@@ -162,7 +162,8 @@ export function ConsoleAuthProvider({ children }: { children: ReactNode }) {
       setMe,
       notice: me?.notice ?? '',
       logout: async () => {
-        await api.post('/auth/logout').catch(() => undefined);
+        // Never let a slow network keep someone signed in on screen.
+        await Promise.race([api.post('/auth/logout').catch(() => undefined), new Promise((r) => window.setTimeout(r, 3000))]);
         setMe(null);
         setTenants([]);
       },
