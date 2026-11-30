@@ -66,7 +66,7 @@ export const consoleVi: ConsoleMessages = {
     states: { pass: 'đã qua', stopped: 'đã chặn', held: 'đã tạm giữ', skipped: 'không dùng', pending: 'đang chờ' },
     risk: 'Điểm rủi ro',
     threshold: 'Ngưỡng tạm giữ {t}',
-    baselineNote: 'Chấm bằng mô hình nền NoosAI (huấn luyện trên dữ liệu mô phỏng của Sandbox Lab) vì doanh nghiệp chưa có mô hình riêng được duyệt.',
+    baselineNote: 'Mô hình nền NoosAI (huấn luyện trên dữ liệu mô phỏng của Sandbox Lab) chấm và giải thích giao dịch này để tham khảo, vì doanh nghiệp chưa có mô hình riêng được duyệt. Mô hình nền không tự giữ đơn.',
     noModel: 'Chưa có mô hình AI chạy khi giao dịch này được chấm điểm.',
     factors: 'Mô hình đã cân nhắc gì',
     raises: 'làm tăng rủi ro',

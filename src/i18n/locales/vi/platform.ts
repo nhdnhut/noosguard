@@ -131,7 +131,7 @@ export const platformVi: PlatformMessages = {
   baseline: {
     title: 'Mô hình nền NoosAI',
     none: 'Chưa có',
-    body: 'Doanh nghiệp chưa có mô hình riêng được duyệt (maker-checker) vẫn được NoosAI chấm điểm bằng mô hình nền này. Mô hình nền chỉ huấn luyện trên kết quả mô phỏng của Sandbox Lab — không dùng dữ liệu khách hàng thật của doanh nghiệp nào. Khi doanh nghiệp có mô hình riêng, mô hình đó thay thế.',
+    body: 'Doanh nghiệp chưa có mô hình riêng được duyệt (maker-checker) vẫn được NoosAI chấm điểm và giải thích bằng mô hình nền này — chỉ để tham khảo, mô hình nền không tự giữ đơn. Mô hình nền chỉ huấn luyện trên kết quả mô phỏng của Sandbox Lab — không dùng dữ liệu khách hàng thật của doanh nghiệp nào. Khi doanh nghiệp có mô hình riêng, mô hình đó thay thế.',
     examples: 'Phiên huấn luyện',
     auc: 'AUC kiểm định',
     usage: 'Đã chấm 7 ngày',

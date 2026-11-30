@@ -140,5 +140,8 @@ describe('Sandbox Lab', () => {
     await run('baseline', { orders: 3 });
     const [row] = await db.query<{ scores: { champion?: { baseline?: boolean; version: string } } }>(`SELECT scores FROM tx_features ORDER BY created_at DESC LIMIT 1`);
     expect(row.scores.champion).toMatchObject({ baseline: true, version: expect.stringMatching(/^ng-baseline-/) });
+    // Advisory only: a baseline score never holds a payment.
+    const held = await db.query(`SELECT 1 FROM tx_sessions WHERE reasons::text LIKE '%ng-baseline-%'`);
+    expect(held).toHaveLength(0);
   });
 });

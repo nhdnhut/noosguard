@@ -9,7 +9,11 @@ import type { ModelParams } from './models';
 
    Every business scores payments with its own champion model once it has one
    (trained on its own labels, promoted by maker-checker). Until then the
-   baseline scores them, so NoosAI is active from the first payment.
+   baseline scores and explains them, so NoosAI is active from the first
+   payment — but it is ADVISORY: it never holds or waives a payment (see
+   playbooks.ts). Lab data is synthetic; e.g. "no bound device" separates
+   attackers from shoppers there far better than in a real shop, so letting it
+   decide would hold real first-time customers.
 
    Trained ONLY on Sandbox Lab ground truth: sessions whose order starts with
    LAB- and whose label came from the Lab simulator (source 'lab') — synthetic

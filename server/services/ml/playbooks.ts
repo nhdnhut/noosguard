@@ -78,12 +78,14 @@ export async function recentRuns(q: Queryable, s: Scope) {
 export async function riskHold(q: Queryable, s: Scope, sessionId: string, orderRef: string) {
   const pb = await playbook(q, s, 'hold_high_risk');
   if (!pb.enabled) return null;
-  const [row] = await q.query<{ scores: { champion?: { p: number; version: string; top?: Array<{ feature: string }> } } }>(
+  const [row] = await q.query<{ scores: { champion?: { p: number; version: string; baseline?: boolean; top?: Array<{ feature: string }> } } }>(
     `SELECT scores FROM tx_features WHERE session_id=$1`,
     [sessionId],
   );
   const c = row?.scores?.champion;
-  if (!c || c.p < pb.params.threshold) return null;
+  // The NoosAI baseline (Lab-trained) only advises: it scores and explains,
+  // but only a business's own approved champion may hold payments.
+  if (!c || c.baseline || c.p < pb.params.threshold) return null;
   const why = (c.top ?? []).map((t) => t.feature).join(', ');
   await fired(q, s, 'hold_high_risk', orderRef, { p: Math.round(c.p * 1000) / 1000, version: c.version, sessionId });
   return `noosai:txn risk ${c.p.toFixed(2)} ≥ ${pb.params.threshold} (${c.version}${why ? `; ${why}` : ''}) — human review required`;
@@ -106,8 +108,9 @@ export async function waiveChallenge(
   // The challenge asks for step-up; a NoosID passkey approval is that step-up, and so is a
   // card this customer already paid with from this same device. Device-level velocity
   // (a device cycling cards) is never waived.
-  const [row] = await q.query<{ scores: { champion?: { p: number; version: string } } }>(`SELECT scores FROM tx_features WHERE session_id=$1`, [sessionId]);
-  const c = row?.scores?.champion;
+  const [row] = await q.query<{ scores: { champion?: { p: number; version: string; baseline?: boolean } } }>(`SELECT scores FROM tx_features WHERE session_id=$1`, [sessionId]);
+  // Advisory baseline scores neither hold nor waive anything.
+  const c = row?.scores?.champion?.baseline ? undefined : row?.scores?.champion;
   const riskOk = !c || c.p < 0.5;
   if (riskOk && (stepUp.passkey || stepUp.returningCard)) {
     return stepUp.passkey ? 'pulse:CHALLENGE satisfied — approved with a NoosID passkey' : 'pulse:CHALLENGE satisfied — returning card on this customer’s own device';

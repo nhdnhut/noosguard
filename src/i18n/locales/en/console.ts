@@ -64,7 +64,7 @@ export const consoleEn = {
     states: { pass: 'passed', stopped: 'stopped it', held: 'held it', skipped: 'not used', pending: 'waiting' },
     risk: 'Risk score',
     threshold: 'Hold threshold {t}',
-    baselineNote: 'Scored by the NoosAI baseline (trained on Sandbox Lab simulations) because this business has no approved model of its own yet.',
+    baselineNote: 'The NoosAI baseline (trained on Sandbox Lab simulations) scores and explains this payment for reference, because this business has no approved model of its own yet. The baseline never holds payments.',
     noModel: 'No AI model was active when this payment was scored.',
     factors: 'What the model weighed',
     raises: 'raises risk',

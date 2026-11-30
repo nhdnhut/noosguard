@@ -129,7 +129,7 @@ export const platformEn = {
   baseline: {
     title: 'NoosAI baseline model',
     none: 'None',
-    body: 'Businesses with no approved model of their own (maker-checker) are still scored by NoosAI with this baseline. It is trained only on Sandbox Lab simulation outcomes — never on any business\'s real customers. Once a business has its own model, that model takes over.',
+    body: 'Businesses with no approved model of their own (maker-checker) are still scored and explained by NoosAI with this baseline — advisory only, it never holds payments. It is trained only on Sandbox Lab simulation outcomes — never on any business\'s real customers. Once a business has its own model, that model takes over.',
     examples: 'Training sessions',
     auc: 'Validation AUC',
     usage: 'Scored in 7 days',
