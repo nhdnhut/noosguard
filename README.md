@@ -10,7 +10,7 @@ mạng lưới gian lận (NoosAI). Kết quả: **cho qua / giữ lại để n
 Trợ lý AI (Claude) đọc dữ liệu thật của doanh nghiệp, phân tích, hướng dẫn tích hợp — và **làm thay thao tác
 khi người dùng bấm “Đồng ý”**, bằng đúng quyền của họ, có nhật ký kiểm toán.
 
-Hướng dẫn sử dụng 1 trang (link + tài khoản dùng thử) nằm trong `docs/submission/`.
+Hướng dẫn sử dụng 1 trang (link + tài khoản dùng thử), slide và **sơ đồ hệ thống** (kiến trúc, luồng giao dịch, trợ lý AI, bản đồ API, cấu trúc mã, hệ thống thiết kế — `docs/submission/NoosGuard-SoDo.pdf`) nằm trong `docs/submission/`.
 
 ---
 
