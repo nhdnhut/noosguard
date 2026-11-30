@@ -33,6 +33,7 @@ import { mlRoutes } from './ml';
 import { opsRoutes } from './ops';
 import { platformRoutes } from './platform';
 import { settingsRoutes } from './settings';
+import { assistantRoutes } from './assistant';
 import { caseRoutes } from './cases';
 import { maskDeep, maskText, PII_KEYS_RE } from '../lib/pii';
 import { type BuiltinMemberRole, MEMBER_PERMISSIONS, OWNER_ONLY, STAFF_PERMISSIONS, type StaffRole } from '../lib/permissions';
@@ -1249,6 +1250,7 @@ export function consoleRoutes(db: Db) {
   app.route('/', mlRoutes(db));
   app.route('/', opsRoutes(db));
   app.route('/settings', settingsRoutes(db));
+  app.route('/assistant', assistantRoutes(db));
   app.route('/cases', caseRoutes(db));
   app.route('/dev', developerRoutes(db));
   app.route('/team', teamRoutes(db));

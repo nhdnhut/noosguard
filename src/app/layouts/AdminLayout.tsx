@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { AdminTopbar } from '../../components/admin/AdminTopbar';
 import { DemoBanner } from '../../components/admin/DemoBanner';
+import { AssistantLauncher } from '../../console/Assistant';
 import { RequireConsoleAuth, useConsole } from '../../console/ConsoleAuth';
 import { Callout } from '../../console/ui';
 import { usePreferences } from '../../hooks/usePreferences';
@@ -61,6 +62,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
+      <AssistantLauncher />
     </div>
     </RequireConsoleAuth>
   );

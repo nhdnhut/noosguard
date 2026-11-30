@@ -127,7 +127,7 @@ describe('AI provider settings', () => {
 
   it('explanations come from Claude and send only non-identifying facts', async () => {
     const customerRef = `c:secret-${crypto.randomUUID()}`;
-    const start = await ng.checkout.start({ orderRef: `AI-${crypto.randomUUID().slice(0, 8)}`, amountCents: 4200, currency: 'USD', customerRef, email: 'private.person@example.com' });
+    const start = await ng.checkout.start({ orderRef: `AI-${crypto.randomUUID().slice(0, 8)}`, amountCents: 4200, currency: 'USD', customerRef, customerEmail: 'private.person@example.com' });
     seen.length = 0;
     const r = await (await call('GET', `/sessions/${start.sessionId}/detail?locale=vi`)).json();
     expect(r.copilot.llm).toBe(true);

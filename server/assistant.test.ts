@@ -1,0 +1,183 @@
+import crypto from 'node:crypto';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from './app';
+import { migrate, openDb, type Db } from './db';
+import { DEV_API_KEY, seed } from './seed';
+import { runTool } from './services/assistant';
+import { NoosGuard } from '../sdk/node/dist/esm/index.js';
+
+/* The dashboard assistant: a fake Anthropic-compatible gateway streams a tool
+   call, then an answer. Checks the tool loop, streaming to the browser,
+   scoping, the absence of identities, and the content-free usage log. */
+
+const KEY = 'sk-test-assistant-0123456789';
+const requests: Array<Record<string, unknown>> = [];
+let gateway: http.Server;
+let gatewayUrl = '';
+let db: Db;
+let app: ReturnType<typeof buildApp>;
+let ng: NoosGuard;
+let cookie = '';
+let tenantId = '';
+const customerRef = `c:hidden-${crypto.randomUUID()}`;
+
+const sse = (res: http.ServerResponse, events: Array<[string, object]>) => {
+  res.writeHead(200, { 'content-type': 'text/event-stream' });
+  for (const [event, data] of events) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  res.end();
+};
+const start = (model: string) => ['message_start', { type: 'message_start', message: { id: 'msg_x', type: 'message', role: 'assistant', model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } }] as [string, object];
+
+const call = (method: string, path: string, body?: unknown) =>
+  app.request(`/api${path}${path.includes('?') ? '&' : '?'}tenant=${tenantId}&mode=test`, {
+    method,
+    headers: { cookie, 'content-type': 'application/json', 'x-noosguard-console': '1', 'x-ng-locale': 'vi' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+beforeAll(async () => {
+  gateway = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => (raw += c));
+    req.on('end', () => {
+      const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      requests.push(body);
+      const msgs = (body.messages ?? []) as Array<{ role: string; content: unknown }>;
+      const model = String(body.model);
+      if (!body.stream) {
+        res.setHeader('content-type', 'application/json');
+        return res.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model, content: [{ type: 'text', text: 'OK' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
+      }
+      const hadTool = msgs.some((m) => Array.isArray(m.content) && (m.content as Array<{ type: string }>).some((b) => b.type === 'tool_result'));
+      if (!hadTool) {
+        return sse(res, [
+          start(model),
+          ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_1', name: 'list_payments', input: {} } }],
+          ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '{"filter":"recent","limit":5}' } }],
+          ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+          ['message_delta', { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 12 } }],
+          ['message_stop', { type: 'message_stop' }],
+        ]);
+      }
+      sse(res, [
+        start(model),
+        ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }],
+        ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Có 1 giao dịch ' } }],
+        ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'gần đây.' } }],
+        ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+        ['message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 8 } }],
+        ['message_stop', { type: 'message_stop' }],
+      ]);
+    });
+  });
+  await new Promise<void>((r) => gateway.listen(0, '127.0.0.1', r));
+  gatewayUrl = `http://127.0.0.1:${(gateway.address() as AddressInfo).port}`;
+
+  db = await openDb('memory://');
+  await migrate(db);
+  await seed(db, () => undefined);
+  app = buildApp(db);
+  [{ id: tenantId }] = await db.query<{ id: string }>(`SELECT id FROM tenants ORDER BY created_at LIMIT 1`);
+  const viaApp: typeof fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' ? input : (input as Request).url);
+    return app.request(url.pathname + url.search, init as RequestInit);
+  };
+  ng = new NoosGuard({ apiKey: DEV_API_KEY, baseUrl: 'https://ng.test', fetch: viaApp, maxRetries: 0 });
+  const st = await ng.checkout.start({ orderRef: `AS-${crypto.randomUUID().slice(0, 8)}`, amountCents: 133700, currency: 'USD', customerRef, customerEmail: 'secret.shopper@example.com' });
+  if (st.next !== 'deny') {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    await ng.devices.enroll(customerRef, publicKey.export({ format: 'jwk' }) as Record<string, unknown>);
+    const sig = crypto.sign('sha256', Buffer.from(st.canonical.approve), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+    await ng.checkout.complete(st.sessionId, 'approve', sig);
+  }
+  const res = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'owner@amazoo.local', password: 'NoosGuard!2026-demo' }),
+  });
+  cookie = res.headers.get('set-cookie')!.split(';')[0];
+});
+
+afterAll(() => new Promise<void>((r) => gateway.close(() => r())));
+
+describe('assistant', () => {
+  it('is off until the business turns AI on, and says where', async () => {
+    expect((await (await call('GET', '/assistant/status')).json()).enabled).toBe(false);
+    const r = await call('POST', '/assistant/chat', { messages: [{ role: 'user', content: 'Xin chào' }] });
+    expect(r.status).toBe(409);
+    expect((await r.json()).error.code).toBe('ai_off');
+  });
+
+  it('streams an answer after running a read-only tool; nothing identifying reaches the model; usage is logged without content', async () => {
+    const put = await call('PUT', '/settings/ai', { mode: 'own', baseUrl: gatewayUrl, apiKey: KEY, model: 'gw/model-x', dailyCap: 3 });
+    expect(put.status).toBe(200);
+    expect((await (await call('GET', '/assistant/status')).json()).enabled).toBe(true);
+    requests.length = 0;
+    const r = await call('POST', '/assistant/chat', { messages: [{ role: 'user', content: 'Gần đây có giao dịch nào?' }], page: '/admin/transactions' });
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toContain('text/event-stream');
+    const events = (await r.text())
+      .split('\n\n')
+      .map((c) => c.split('\n').find((l) => l.startsWith('data:'))?.slice(5).trim())
+      .filter(Boolean)
+      .map((d) => JSON.parse(d!));
+    expect(events.find((e) => e.type === 'tool')).toMatchObject({ name: 'list_payments' });
+    expect(events.filter((e) => e.type === 'text').map((e) => e.text).join('')).toBe('Có 1 giao dịch gần đây.');
+    expect(events.at(-1)).toMatchObject({ type: 'done', tools: ['list_payments'] });
+
+    expect(requests).toHaveLength(2);
+    const second = JSON.stringify(requests[1]);
+    expect(second).toContain('tool_result');
+    expect(second).toContain('133700');
+    expect(second).not.toContain(customerRef);
+    expect(second).not.toContain('secret.shopper');
+    expect(String((requests[0] as { system: string }).system)).toContain('Amazoo');
+
+    const [log] = await db.query<Record<string, unknown>>(`SELECT * FROM ai_chat_log WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 1`, [tenantId]);
+    expect(log).toMatchObject({ model: 'gw/model-x', tools: ['list_payments'], error: null });
+    expect(JSON.stringify(log)).not.toContain('Gần đây');
+  });
+
+  it('enforces the daily cap and validates input', async () => {
+    expect((await call('POST', '/assistant/chat', { messages: [{ role: 'assistant', content: 'x' }] })).status).toBe(400);
+    await (await call('POST', '/assistant/chat', { messages: [{ role: 'user', content: 'a' }] })).text();
+    await (await call('POST', '/assistant/chat', { messages: [{ role: 'user', content: 'b' }] })).text();
+    const r = await call('POST', '/assistant/chat', { messages: [{ role: 'user', content: 'c' }] });
+    expect(r.status).toBe(429);
+    expect((await r.json()).error.code).toBe('ai_cap');
+  });
+});
+
+describe('assistant tools', () => {
+  const scope = () => ({ id: tenantId, livemode: false });
+
+  it('simulates a protection change without changing settings', async () => {
+    const before = await db.query(`SELECT * FROM ai_playbooks WHERE tenant_id=$1`, [tenantId]);
+    const out = (await runTool(db, scope(), true, 'simulate_protection', { threshold: 0.5, holdAboveMinorUnits: 100000, days: 30 })) as {
+      payments: number; proposed: { flagged: number; threshold: number }; current: { flagged: number };
+    };
+    expect(out.payments).toBeGreaterThan(0);
+    expect(out.proposed.threshold).toBe(0.5);
+    // The 1 337,00 USD payment is above the proposed amount hold.
+    expect(out.proposed.flagged).toBeGreaterThanOrEqual(1);
+    expect(await db.query(`SELECT * FROM ai_playbooks WHERE tenant_id=$1`, [tenantId])).toEqual(before);
+  });
+
+  it('refuses payment data without sessions.read, bad input and unknown tools; finds payments by short id only in scope', async () => {
+    expect(await runTool(db, scope(), false, 'list_payments', { filter: 'recent' })).toMatchObject({ error: expect.stringContaining('sessions.read') });
+    expect(await runTool(db, scope(), true, 'list_payments', { filter: 'everything' })).toMatchObject({ error: expect.stringContaining('Invalid input') });
+    expect(await runTool(db, scope(), true, 'drop_tables', {})).toMatchObject({ error: expect.stringContaining('Unknown tool') });
+    const [s] = await db.query<{ id: string }>(`SELECT id FROM tx_sessions WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 1`, [tenantId]);
+    const hit = (await runTool(db, scope(), true, 'explain_payment', { id: s.id.slice(0, 8) })) as { id: string };
+    expect(hit.id).toBe(s.id);
+    expect(JSON.stringify(hit)).not.toContain(customerRef);
+    expect(await runTool(db, { id: crypto.randomUUID(), livemode: false }, true, 'explain_payment', { id: s.id })).toMatchObject({ error: expect.any(String) });
+    const setup = (await runTool(db, scope(), false, 'get_setup', {})) as { protection: { threshold: number }; activeApiKeys: number };
+    expect(setup.protection.threshold).toBeGreaterThan(0);
+    expect(setup.activeApiKeys).toBeGreaterThan(0);
+    const rings = (await runTool(db, scope(), true, 'fraud_rings', {})) as { clusters: number };
+    expect(typeof rings.clusters).toBe('number');
+  });
+});
