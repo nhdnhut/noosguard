@@ -11,3 +11,4 @@ data/*.sqlite-shm
 
 # NoosGuard embedded database
 .data/
+docs/submission/*.local.html
