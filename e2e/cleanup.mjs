@@ -42,7 +42,9 @@ const amazooRefs = await withDb(process.env.AMAZOO_DB_URL, async (c) => {
 await withDb(process.env.NG_DB_URL, async (c) => {
   const pat = run === '*' ? 'E2EPG-%' : `E2EPG-${run}`;
   report.hostedPages = (await c.query(`DELETE FROM tx_sessions WHERE order_ref LIKE $1`, [pat])).rowCount;
-  await c.query(`DELETE FROM devices WHERE customer_ref LIKE 'guest:e2e-%'`);
+  // Only this run's guest devices (another run's sessions may still use theirs).
+  const guests = run === '*' ? 'guest:e2e-%' : `guest:e2e-${run}%`;
+  await c.query(`DELETE FROM devices d WHERE d.customer_ref LIKE $1 AND NOT EXISTS (SELECT 1 FROM tx_sessions s WHERE s.device_id = d.id)`, [guests]);
 });
 
 // WooCommerce test shop (optional): its NoosGuard business is a test fixture,
