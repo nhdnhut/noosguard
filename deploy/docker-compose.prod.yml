@@ -72,6 +72,10 @@ services:
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       NG_STAFF_EMAIL: ${NG_STAFF_EMAIL:-}
+      # Claude access NoosGuard offers businesses for explanations (optional; they opt in under Settings → AI).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      NG_AI_MODEL: ${NG_AI_MODEL:-}
       NG_DASH_URL: https://${NG_HOST_DASH:-${NG_DOMAIN}}
       NG_ADMIN_URL: https://${NG_HOST_ADMIN:-${NG_HOST_DASH:-${NG_DOMAIN}}}
       # Phase 5: end-to-end runner (shared token) and uptime monitoring.

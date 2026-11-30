@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ConnectorsTab, ListsTab, NotificationsTab, ProtectionTab } from './SettingsTabs';
+import { AiTab, ConnectorsTab, ListsTab, NotificationsTab, ProtectionTab } from './SettingsTabs';
 import { api } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
@@ -26,7 +26,7 @@ export default function AdminSettingsPage() {
   useDocumentMeta({ title: `${s.title} | NoosGuard Console`, description: s.subtitle, canonicalPath: ROUTES.adminSettings });
 
   const [params, setParams] = useSearchParams();
-  const TABS = ['general', 'protection', 'lists', 'notifications', 'connectors'] as const;
+  const TABS = ['general', 'protection', 'lists', 'notifications', 'connectors', 'ai'] as const;
   const tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as (typeof TABS)[number]) : 'general';
 
   useEffect(() => {
@@ -59,6 +59,7 @@ export default function AdminSettingsPage() {
         {tab === 'lists' && <ListsTab />}
         {tab === 'notifications' && <NotificationsTab />}
         {tab === 'connectors' && <ConnectorsTab />}
+        {tab === 'ai' && <AiTab />}
       </div>
     );
   }

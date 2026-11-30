@@ -1029,7 +1029,7 @@ export function consoleRoutes(db: Db) {
     const detail = await sessionDetail(db, { id: t.tenant.id, livemode: t.livemode }, c.req.param('id'));
     if (!detail) throw notFound('Session not found.');
     const explanation = await explain(db, detail, t.tenant.id, locale);
-    return c.json({ detail, explanation, copilot: { llm: llmEnabled() }, can: { review: t.can('review'), cases: t.can('cases') } });
+    return c.json({ detail, explanation, copilot: { llm: await llmEnabled(db, t.tenant.id) }, can: { review: t.can('review'), cases: t.can('cases') } });
   });
 
   app.get('/devices', async (c) => {

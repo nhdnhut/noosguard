@@ -452,3 +452,192 @@ export function ConnectorsTab() {
     </div>
   );
 }
+
+interface AiSettings {
+  mode: 'noosai' | 'platform' | 'own';
+  baseUrl: string | null;
+  keySet: boolean;
+  keyHint: string | null;
+  model: string | null;
+  dailyCap: number;
+  lastOkAt: string | null;
+  lastError: string | null;
+  updatedBy: string | null;
+  updatedAt: string | null;
+  platformAvailable: boolean;
+  platformModel: string | null;
+}
+interface AiCheck {
+  ok: boolean;
+  model?: string;
+  latencyMs?: number;
+  error?: string;
+}
+
+/** Which Claude, if any, writes the explanations reviewers read. */
+export function AiTab() {
+  const { t, locale } = useI18n();
+  const x = t.console.prefs.ai;
+  const { allowed } = useConsole();
+  const tp = useTenantPath();
+  const { data, reload, error, loading } = usePoll<{ ai: AiSettings; usedToday: number }>(tp('/settings/ai'), 0);
+  const [f, setF] = useState<{ mode: AiSettings['mode']; baseUrl: string; apiKey: string; model: string; dailyCap: string } | null>(null);
+  const [models, setModels] = useState<Array<{ id: string; name: string }>>([]);
+  const [note, setNote] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+  const act = useAction();
+  const can = allowed('manage');
+
+  useEffect(() => {
+    if (!data) return;
+    const a = data.ai;
+    setF({ mode: a.mode, baseUrl: a.baseUrl ?? 'https://api.anthropic.com', apiKey: '', model: a.model ?? 'claude-opus-5-5', dailyCap: String(a.dailyCap) });
+  }, [data]);
+  if (!f || !data) return <LoadState loading={loading} error={error} onRetry={reload} />;
+  const a = data.ai;
+  const own = f.mode === 'own';
+  const thirdParty = own && !/^https:\/\/api\.anthropic\.com\/?$/.test(f.baseUrl.trim());
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    setNote(null);
+    void act.run('save', async () => {
+      const r = await api.put<{ check: AiCheck | null }>(tp('/settings/ai'), {
+        mode: f.mode,
+        dailyCap: Number(f.dailyCap) || a.dailyCap,
+        ...(own ? { baseUrl: f.baseUrl.trim(), model: f.model.trim(), ...(f.apiKey.trim() ? { apiKey: f.apiKey.trim() } : {}) } : {}),
+      });
+      await reload();
+      setNote({ tone: 'ok', text: r.check ? fill(x.saved, { model: r.check.model ?? '', ms: r.check.latencyMs ?? 0 }) : x.savedNoosai });
+    });
+  };
+  const loadModels = () =>
+    act.run('models', async () => {
+      const r = await api.post<{ models: Array<{ id: string; name: string }> }>(tp('/settings/ai/models'), {
+        mode: 'own',
+        baseUrl: f.baseUrl.trim(),
+        ...(f.apiKey.trim() ? { apiKey: f.apiKey.trim() } : {}),
+      });
+      setModels(r.models);
+      setNote({ tone: 'ok', text: fill(x.modelsFound, { n: r.models.length }) });
+    });
+  const test = () =>
+    act.run('test', async () => {
+      const r = await api.post<AiCheck>(tp('/settings/ai/test'));
+      await reload();
+      setNote(r.ok ? { tone: 'ok', text: fill(x.testOk, { model: r.model ?? '', ms: r.latencyMs ?? 0 }) } : { tone: 'warn', text: fill(x.lastError, { error: r.error ?? '' }) });
+    });
+
+  const statusPill =
+    a.mode === 'noosai' ? <Pill tone="neutral">{x.modes.noosai.title}</Pill> : a.lastError ? <Pill tone="warn">{x.status}: !</Pill> : <Pill tone={a.lastOkAt ? 'ok' : 'neutral'}>{a.mode === 'own' ? x.modes.own.title : x.modes.platform.title}</Pill>;
+
+  return (
+    <div className="space-y-5">
+      <Panel title={x.title} aside={statusPill}>
+        <form onSubmit={save} className="space-y-5">
+          <p className="text-xs leading-relaxed text-[var(--ng-admin-text-secondary)]">{x.subtitle}</p>
+          <Choice
+            name="ai-mode"
+            value={f.mode}
+            disabled={!can}
+            onChange={(mode) => {
+              setNote(null);
+              setF({ ...f, mode });
+            }}
+            options={[
+              { value: 'noosai', title: x.modes.noosai.title, hint: x.modes.noosai.hint },
+              ...(a.platformAvailable ? [{ value: 'platform' as const, title: x.modes.platform.title, hint: `${x.modes.platform.hint}${a.platformModel ? ` (${a.platformModel})` : ''}` }] : []),
+              { value: 'own', title: x.modes.own.title, hint: x.modes.own.hint },
+            ]}
+          />
+          {own && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label={x.baseUrl} type="url" required value={f.baseUrl} disabled={!can} spellCheck={false} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} hint={x.baseUrlHint} />
+              <Field
+                label={x.apiKey}
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                required={!a.keySet}
+                value={f.apiKey}
+                disabled={!can}
+                placeholder={a.keySet && a.keyHint ? a.keyHint : 'sk-…'}
+                onChange={(e) => setF({ ...f, apiKey: e.target.value })}
+                hint={a.keySet && a.keyHint ? fill(x.apiKeyKept, { hint: a.keyHint }) : x.apiKeyHint}
+              />
+              <div>
+                <Field label={x.model} required list="ai-models" value={f.model} disabled={!can} spellCheck={false} onChange={(e) => setF({ ...f, model: e.target.value })} hint={x.modelHint} />
+                <datalist id="ai-models">
+                  {models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </datalist>
+                {can && (
+                  <Btn className="mt-2" busy={act.busy === 'models'} disabled={!f.baseUrl.trim() || (!a.keySet && !f.apiKey.trim())} onClick={() => void loadModels()}>
+                    {x.loadModels}
+                  </Btn>
+                )}
+              </div>
+              <Field label={x.dailyCap} type="number" min={1} max={5000} value={f.dailyCap} disabled={!can} onChange={(e) => setF({ ...f, dailyCap: e.target.value })} hint={x.dailyCapHint} />
+            </div>
+          )}
+          {f.mode !== 'noosai' && (
+            <div className="border border-[var(--ng-admin-border)] p-3">
+              <p className="text-xs font-semibold">{x.sentTitle}</p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--ng-admin-text-secondary)]">{x.sent}</p>
+              {thirdParty && <p className="mt-2 text-[11.5px] font-medium text-[var(--ng-review)]">{x.thirdParty}</p>}
+            </div>
+          )}
+          <ErrorNote error={act.error} />
+          {note && (
+            <Callout tone={note.tone} live>
+              {note.text}
+            </Callout>
+          )}
+          {can && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Btn type="submit" variant="primary" busy={act.busy === 'save'}>
+                {x.save}
+              </Btn>
+              {a.mode !== 'noosai' && (
+                <Btn busy={act.busy === 'test'} onClick={() => void test()}>
+                  {x.test}
+                </Btn>
+              )}
+              {a.keySet && (
+                <Btn
+                  variant="danger"
+                  busy={act.busy === 'rm'}
+                  onClick={() => {
+                    if (!window.confirm(x.removeConfirm)) return;
+                    void act.run('rm', async () => {
+                      await api.del(tp('/settings/ai'));
+                      setModels([]);
+                      setNote(null);
+                      await reload();
+                    });
+                  }}
+                >
+                  {x.remove}
+                </Btn>
+              )}
+              {f.mode !== 'noosai' && <span className="text-[11.5px] text-[var(--ng-admin-text-muted)]">{x.saveHint}</span>}
+            </div>
+          )}
+        </form>
+      </Panel>
+      {a.mode !== 'noosai' && (
+        <Panel title={x.status}>
+          <ul className="space-y-1 font-mono-tabular text-[12px]">
+            <li>{fill(x.usage, { used: data.usedToday, cap: a.dailyCap })}</li>
+            {a.mode === 'own' && <li className="text-[var(--ng-admin-text-secondary)]">{a.baseUrl} · {a.model}</li>}
+            {a.lastOkAt && <li className="text-[var(--ng-allow)]">{fill(x.lastOk, { when: fmtTime(a.lastOkAt, locale) })}</li>}
+            {a.lastError && <li className="text-[var(--ng-deny)]">{fill(x.lastError, { error: a.lastError })}</li>}
+          </ul>
+          <p className="mt-3 text-[11.5px] text-[var(--ng-admin-text-muted)]">{x.where}</p>
+        </Panel>
+      )}
+    </div>
+  );
+}
