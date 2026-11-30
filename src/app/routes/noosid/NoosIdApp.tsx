@@ -226,6 +226,7 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
   const n = t.noosid;
   const [view, setView] = useState<'welcome' | 'register' | 'recover' | 'codes' | 'judge'>('welcome');
   const [form, setForm] = useState({ name: '', email: '', label: '', code: '', user: '', password: '' });
+  const [showPw, setShowPw] = useState(false);
   const [judgeOn, setJudgeOn] = useState(false);
   useEffect(() => {
     noosid.judgeEnabled().then(setJudgeOn, () => setJudgeOn(false));
@@ -287,7 +288,10 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         <h1 className="g-display text-[28px]">{n.judge.title}</h1>
         <p className="text-[14px] leading-relaxed text-[var(--ng-text-secondary)]">{n.judge.body}</p>
         <Input label={n.judge.user} value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} autoComplete="username" autoCapitalize="none" spellCheck={false} />
-        <Input label={n.judge.password} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="current-password" />
+        <Input label={n.judge.password} type={showPw ? 'text' : 'password'} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="current-password" />
+        <label className="-mt-2 flex items-center gap-2 text-[13px] text-[var(--ng-text-secondary)]">
+          <input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} /> {t.console.signup.showPassword}
+        </label>
         <ErrorLine error={a.error} />
         <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={form.user.trim().length < 3 || !form.password}>
           {n.judge.submit}

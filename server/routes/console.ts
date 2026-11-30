@@ -248,14 +248,13 @@ export function consoleRoutes(db: Db) {
   /** Demo accounts to try: always outside production; in production only when
       NG_DEMO_MODE=true (a judged demo). */
   app.get('/public/demo', (c) => {
-    if (!env.demoMode && env.mode === 'production') return c.json({ enabled: false });
-    // Production demo: only the demo business accounts — never platform staff.
-    const listed = env.mode === 'production' ? SEED_USERS.filter((u) => DEMO_ACCOUNTS.includes(u.email)) : SEED_USERS;
+    // Accounts and passwords are never published on a production deployment.
+    if (env.mode === 'production') return c.json({ enabled: false });
     return c.json({
       enabled: true,
       judged: env.demoMode,
       password: env.seedPassword || 'NoosGuard!2026-demo',
-      accounts: listed.map((u) => ({ email: u.email, name: u.name, role: 'membership' in u ? u.membership : u.role })),
+      accounts: SEED_USERS.map((u) => ({ email: u.email, name: u.name, role: 'membership' in u ? u.membership : u.role })),
     });
   });
 
