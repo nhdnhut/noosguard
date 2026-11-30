@@ -128,7 +128,23 @@ describe('security emails', () => {
       body: { accountType: 'BUSINESS', company: 'Mail Shop', name: 'Mai', email: 'mai@mail.test', password: 'Mail-shop-pass-2026' },
       headers: { 'x-forwarded-for': '198.51.100.60', 'x-ng-locale': 'vi' },
     });
-    expect(r.status).toBe(201);
+    // Email works here: the account waits for the code sent to the address.
+    expect(r.status).toBe(202);
+    const pending = (await r.json()) as { verify: boolean; verificationId: string };
+    expect(pending.verify).toBe(true);
+    const [{ id: noUser }] = await db.query<{ id: string | null }>(`SELECT (SELECT id FROM users WHERE email='mai@mail.test') AS id`);
+    expect(noUser).toBeNull();
+    const mail = sent.filter((m) => m.to === 'mai@mail.test').at(-1)!;
+    const code = /\b(\d{6})\b/.exec(mail.subject)![1];
+    expect(mail.html).toContain(`>${code[0]}</td>`);
+    const wrong = await call('/api/auth/signup/verify', { body: { verificationId: pending.verificationId, code: code === '000000' ? '111111' : '000000' } });
+    expect(wrong.status).toBe(400);
+    expect((await wrong.json()).error.message).toContain('4 tries left');
+    const ok = await call('/api/auth/signup/verify', { body: { verificationId: pending.verificationId, code } });
+    expect(ok.status).toBe(201);
+    expect((await ok.json()).user.emailVerified).toBe(true);
+    const again = await call('/api/auth/signup/verify', { body: { verificationId: pending.verificationId, code } });
+    expect(again.status).toBe(400);
     await new Promise((ok) => setTimeout(ok, 50));
     const [w] = await lastTo('mai@mail.test', 'welcome');
     expect(w).toMatchObject({ locale: 'vi' });
@@ -154,6 +170,27 @@ describe('security emails', () => {
     expect(r.status).toBe(200);
     await new Promise((ok) => setTimeout(ok, 50));
     expect(await lastTo('mai@mail.test', 'password_changed')).toHaveLength(1);
+  });
+});
+
+describe('email change', () => {
+  it('needs the password and the code sent to the new address; both addresses are told', async () => {
+    const cookie = await login('mai@mail.test', 'Mail-shop-pass-2027!', { 'x-forwarded-for': '198.51.100.61', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36' });
+    expect((await call('/api/auth/email', { body: { newEmail: 'mai.new@mail.test', password: 'wrong-password' }, cookie })).status).toBe(400);
+    expect((await call('/api/auth/email', { body: { newEmail: 'owner@amazoo.local', password: 'Mail-shop-pass-2027!' }, cookie })).status).toBe(409);
+    const r = await call('/api/auth/email', { body: { newEmail: 'mai.new@mail.test', password: 'Mail-shop-pass-2027!' }, cookie });
+    expect(r.status).toBe(200);
+    const { verificationId } = (await r.json()) as { verificationId: string };
+    const code = /\b(\d{6})\b/.exec(sent.filter((m) => m.to === 'mai.new@mail.test').at(-1)!.subject)![1];
+    // Another person's session cannot use this code.
+    const other = await login('owner@amazoo.local', 'NoosGuard!2026-demo');
+    expect((await call('/api/auth/email/verify', { body: { verificationId, code }, cookie: other })).status).toBe(400);
+    const v = await call('/api/auth/email/verify', { body: { verificationId, code }, cookie });
+    expect(v.status).toBe(200);
+    expect((await v.json()).user.email).toBe('mai.new@mail.test');
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(sent.some((m) => m.to === 'mai@mail.test' && /email/i.test(m.subject))).toBe(true);
+    await login('mai.new@mail.test', 'Mail-shop-pass-2027!', { 'x-forwarded-for': '198.51.100.61', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36' });
   });
 });
 

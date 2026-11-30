@@ -20,7 +20,18 @@ test('1 · a small seller signs up, onboards in three steps and sees a stolen ca
     await page.locator('input[autocomplete=name]').fill(seller.name);
     await page.locator('input[type=email]').fill(seller.email);
     await page.locator('input[type=password]').fill(seller.password);
+    const answer = page.waitForResponse((r) => r.url().endsWith('/api/auth/signup') && r.request().method() === 'POST');
     await page.locator('button[type=submit]').click();
+    const res = await answer;
+    if (res.status() === 202) {
+      // Email confirmation is on: test addresses have no mailbox, so the runner asks for the code.
+      const { verificationId } = (await res.json()) as { verificationId: string };
+      const r = await page.request.post(`${E.dash}/api/internal/signup-code`, { headers: { 'x-ng-runner-token': E.runnerToken }, data: { verificationId } });
+      expect(r.ok(), 'runner token needed to confirm a test sign-up').toBeTruthy();
+      const { code } = (await r.json()) as { code: string };
+      await page.locator('#signup-code').fill(code);
+      await page.locator('button[type=submit]').click();
+    }
     await expect(page).toHaveURL(/\/admin\/onboarding/);
   });
   await step('Skip website and connection for now', async () => {

@@ -44,11 +44,33 @@ export interface AiSettingsRow {
   updated_at: string | null;
 }
 
-export const platformAi = () => {
+export interface PlatformAi {
+  id: string | null;
+  name: string;
+  baseURL: string;
+  apiKey: string;
+  model: string;
+}
+
+/** The environment's Claude access, if any (the starting point staff can import). */
+export const envAi = (): PlatformAi | null => {
   const apiKey = process.env.ANTHROPIC_API_KEY ?? '';
   if (!apiKey) return null;
-  return { baseURL: normaliseBaseUrl(process.env.ANTHROPIC_BASE_URL || ANTHROPIC_URL), apiKey, model: process.env.NG_AI_MODEL || DEFAULT_MODEL };
+  return { id: null, name: 'Environment', baseURL: normaliseBaseUrl(process.env.ANTHROPIC_BASE_URL || ANTHROPIC_URL), apiKey, model: process.env.NG_AI_MODEL || DEFAULT_MODEL };
 };
+
+/** NoosGuard's own Claude: the default provider staff set in the admin site, else the environment. */
+export async function platformAi(q: Queryable, opts: { forBusinesses?: boolean } = {}): Promise<PlatformAi | null> {
+  if (opts.forBusinesses) {
+    const { platformSettings } = await import('./platformSettings');
+    if (!(await platformSettings(q)).platformAiForBusinesses) return null;
+  }
+  const [p] = await q.query<{ id: string; name: string; base_url: string; api_key_enc: string; model: string }>(
+    `SELECT id, name, base_url, api_key_enc, model FROM ai_providers WHERE is_default AND enabled LIMIT 1`,
+  );
+  if (p) return { id: p.id, name: p.name, baseURL: p.base_url, apiKey: decryptSecret(p.api_key_enc), model: p.model };
+  return envAi();
+}
 
 /** The SDK adds /v1/messages itself: accept a pasted ".../v1" too. */
 export function normaliseBaseUrl(raw: string) {
@@ -80,15 +102,18 @@ export async function loadAiSettings(q: Queryable, tenantId: string): Promise<Ai
     `SELECT mode, base_url, api_key_enc, key_hint, model, daily_cap, last_ok_at, last_error, updated_by, updated_at FROM tenant_ai_settings WHERE tenant_id=$1`,
     [tenantId],
   );
-  return r ?? { mode: 'noosai', base_url: null, api_key_enc: null, key_hint: null, model: null, daily_cap: 200, last_ok_at: null, last_error: null, updated_by: null, updated_at: null };
+  if (r) return r;
+  const { platformSettings } = await import('./platformSettings');
+  const cap = (await platformSettings(q)).defaultAiDailyCap;
+  return { mode: 'noosai', base_url: null, api_key_enc: null, key_hint: null, model: null, daily_cap: cap, last_ok_at: null, last_error: null, updated_by: null, updated_at: null };
 }
 
 /** Where this business's Claude requests go, or null for the built-in model only. */
 export async function resolveAi(q: Queryable, tenantId: string): Promise<AiTarget | null> {
   const s = await loadAiSettings(q, tenantId);
   if (s.mode === 'platform') {
-    const p = platformAi();
-    return p ? { mode: 'platform', ...p, dailyCap: s.daily_cap } : null;
+    const p = await platformAi(q, { forBusinesses: true });
+    return p ? { mode: 'platform', baseURL: p.baseURL, apiKey: p.apiKey, model: p.model, dailyCap: s.daily_cap } : null;
   }
   if (s.mode === 'own' && s.api_key_enc && s.base_url && s.model) {
     return { mode: 'own', baseURL: s.base_url, apiKey: decryptSecret(s.api_key_enc), model: s.model, dailyCap: s.daily_cap };
@@ -140,7 +165,7 @@ export async function saveAiSettings(
   let keyEnc = cur.api_key_enc;
   let hint = cur.key_hint;
   let model = cur.model;
-  if (input.mode === 'platform' && !platformAi()) throw new ApiError(400, 'ai_platform_off', 'NoosGuard has no Claude access configured. Use your own key instead.');
+  if (input.mode === 'platform' && !(await platformAi(q, { forBusinesses: true }))) throw new ApiError(400, 'ai_platform_off', 'NoosGuard has no Claude access configured. Use your own key instead.');
   if (input.mode === 'own') {
     baseUrl = checkBaseUrl(input.baseUrl || cur.base_url || ANTHROPIC_URL);
     if (input.apiKey) {
@@ -177,8 +202,8 @@ export async function recordAiResult(q: Queryable, tenantId: string, error: stri
   );
 }
 
-export function publicAiSettings(s: AiSettingsRow) {
-  const p = platformAi();
+export async function publicAiSettings(q: Queryable, s: AiSettingsRow) {
+  const p = await platformAi(q, { forBusinesses: true });
   return {
     mode: s.mode,
     baseUrl: s.base_url,

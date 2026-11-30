@@ -11,6 +11,8 @@ export const E = {
   merchantPassword: process.env.E2E_MERCHANT_PASSWORD || '',
   staffEmail: process.env.E2E_STAFF_EMAIL || 'admin@noosguard.local',
   staffPassword: process.env.E2E_STAFF_PASSWORD || '',
+  /** Lets a run confirm sign-ups of reserved test addresses (never printed). */
+  runnerToken: process.env.NG_RUNNER_TOKEN || process.env.E2E_RUNNER_TOKEN || '',
   /** Everything a run creates carries this marker so it can be cleaned up afterwards. */
   run: process.env.E2E_RUN || String(Date.now()),
 };

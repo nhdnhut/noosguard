@@ -228,8 +228,8 @@ export function settingsRoutes(db: Db) {
   /** The target a form would use: typed values first, then what is stored. */
   async function draftTarget(tenantId: string, b: { mode: string; baseUrl?: string; apiKey?: string; model?: string }): Promise<AiTarget | null> {
     if (b.mode === 'platform') {
-      const p = platformAi();
-      return p ? { mode: 'platform', ...p, dailyCap: 1 } : null;
+      const p = await platformAi(db, { forBusinesses: true });
+      return p ? { mode: 'platform', baseURL: p.baseURL, apiKey: p.apiKey, model: p.model, dailyCap: 1 } : null;
     }
     if (b.mode !== 'own') return null;
     const cur = await loadAiSettings(db, tenantId);
@@ -246,14 +246,14 @@ export function settingsRoutes(db: Db) {
       `SELECT COUNT(*) AS n FROM ai_explanations WHERE tenant_id=$1 AND source='claude' AND created_at > NOW() - interval '1 day'`,
       [t.tenant.id],
     );
-    return c.json({ ai: publicAiSettings(await loadAiSettings(db, t.tenant.id)), usedToday: Number(n) });
+    return c.json({ ai: await publicAiSettings(db, await loadAiSettings(db, t.tenant.id)), usedToday: Number(n) });
   });
 
   app.put('/ai', async (c) => {
     const t = await ctx(c);
     t.require('connectors.manage');
     const body = parse(aiInput, await readJson(c));
-    if (body.mode === 'platform' && !platformAi()) throw new ApiError(400, 'ai_platform_off', 'NoosGuard has no Claude access configured. Use your own key instead.');
+    if (body.mode === 'platform' && !(await platformAi(db, { forBusinesses: true }))) throw new ApiError(400, 'ai_platform_off', 'NoosGuard has no Claude access configured. Use your own key instead.');
     // Prove the address, key and model work before anything is saved.
     const target = await draftTarget(t.tenant.id, body);
     let check: Awaited<ReturnType<typeof testAi>> | null = null;
@@ -271,7 +271,7 @@ export function settingsRoutes(db: Db) {
       target: body.mode,
       detail: { baseUrl: target?.mode === 'own' ? target.baseURL : undefined, model: target?.model, keyChanged: Boolean(body.apiKey), dailyCap: body.dailyCap },
     });
-    return c.json({ ai: publicAiSettings(await loadAiSettings(db, t.tenant.id)), check });
+    return c.json({ ai: await publicAiSettings(db, await loadAiSettings(db, t.tenant.id)), check });
   });
 
   app.post('/ai/test', async (c) => {
@@ -309,7 +309,7 @@ export function settingsRoutes(db: Db) {
     t.require('connectors.manage');
     await clearAiSettings(db, t.tenant.id, t.actor.label);
     await audit(db, t.actor, 'settings.ai_removed', { tenantId: t.tenant.id });
-    return c.json({ ai: publicAiSettings(await loadAiSettings(db, t.tenant.id)) });
+    return c.json({ ai: await publicAiSettings(db, await loadAiSettings(db, t.tenant.id)) });
   });
 
   return app;

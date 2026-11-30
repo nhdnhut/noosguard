@@ -17,13 +17,13 @@ const FAKE = '00000000-0000-4000-8000-000000000000';
 
 /** Routes anyone may call without a console session. */
 const PUBLIC = [
-  /^\/api\/auth\/(login|login\/2fa|signup|forgot|reset|state|logout)$/,
+  /^\/api\/auth\/(login|login\/2fa|signup|signup\/verify|signup\/resend|forgot|reset|state|logout)$/,
   /^\/api\/public\//,
   /^\/api\/internal\//, // runner token, checked separately
 ];
 /** Mutations a read-only member may make: their own account and their own new business. */
 const VIEWER_ALLOWED = [
-  /^\/api\/auth\/(logout|password|2fa\/setup|2fa\/enable|2fa\/disable)$/,
+  /^\/api\/auth\/(logout|password|2fa\/setup|2fa\/enable|2fa\/disable|profile|avatar|email|email\/verify)$/,
   /^\/api\/auth\/sessions\/:id\/revoke$/,
   /^\/api\/tenants$/,
 ];

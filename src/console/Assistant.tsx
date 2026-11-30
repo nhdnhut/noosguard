@@ -176,6 +176,11 @@ export function AssistantLauncher() {
   }, [open]);
 
   const close = () => setOpen(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener('ng:assistant-open', show);
+    return () => window.removeEventListener('ng:assistant-open', show);
+  }, []);
 
   async function send(text: string) {
     const q = text.trim();

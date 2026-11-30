@@ -1,8 +1,8 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { CheckCircle, RocketLaunch } from '@phosphor-icons/react';
+import { ArrowLeft, CheckCircle, EnvelopeSimple, RocketLaunch } from '@phosphor-icons/react';
 import { BrandLogo } from '../../../components/common/BrandLogo';
-import { ConsoleApiError } from '../../../console/api';
+import { ConsoleApiError, type SignupPending } from '../../../console/api';
 import { useConsole } from '../../../console/ConsoleAuth';
 import { Btn, Callout, Field, fill, PasswordField } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
@@ -20,7 +20,16 @@ export default function AdminSignupPage() {
   const s = t.console.signup;
   const e = s.errors;
   const { adminTheme } = usePreferences();
-  const { user, ready, signup, tenant } = useConsole();
+  const { user, ready, signup, verifySignup, resendSignup, tenant } = useConsole();
+  const [pending, setPending] = useState<SignupPending | null>(null);
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = window.setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [cooldown]);
   const [kind, setKind] = useState<Kind>('INDIVIDUAL');
   const [form, setForm] = useState<Record<Key, string>>({ company: '', name: '', email: '', password: '', website: '' });
   const [errors, setErrors] = useState<Partial<Record<Key, string>>>({});
@@ -55,7 +64,7 @@ export default function AdminSignupPage() {
     }
     setBusy(true);
     try {
-      await signup({
+      const res = await signup({
         accountType: kind,
         company: form.company.trim() || undefined,
         name: form.name.trim(),
@@ -63,6 +72,12 @@ export default function AdminSignupPage() {
         password: form.password,
         website: form.website.trim() || undefined,
       });
+      if ('verify' in res) {
+        setPending(res);
+        setCode('');
+        setCodeError(null);
+        setCooldown(60);
+      }
     } catch (err) {
       const code = err instanceof ConsoleApiError ? err.code : '';
       if (code === 'email_taken') {
@@ -89,6 +104,88 @@ export default function AdminSignupPage() {
       {label}
     </a>
   );
+  const v = s.verify;
+  const confirm = async (ev: FormEvent) => {
+    ev.preventDefault();
+    if (!pending) return;
+    if (!/^\d{6}$/.test(code.trim())) {
+      setCodeError(v.codeFormat);
+      return;
+    }
+    setBusy(true);
+    setCodeError(null);
+    try {
+      await verifySignup(pending.verificationId, code.trim());
+    } catch (err) {
+      const c = err instanceof ConsoleApiError ? err : null;
+      setCodeError(c?.code === 'email_taken' ? e.emailTaken : (c?.message ?? e.generic));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const resend = async () => {
+    if (!pending || cooldown > 0) return;
+    setCodeError(null);
+    try {
+      const id = await resendSignup(pending.verificationId);
+      setPending({ ...pending, verificationId: id });
+      setCooldown(60);
+      setCode('');
+    } catch (err) {
+      setCodeError(err instanceof ConsoleApiError ? err.message : e.generic);
+    }
+  };
+
+  if (pending) {
+    return (
+      <div data-admin-theme={adminTheme} className="ng-sheet min-h-screen px-4 py-10 text-[var(--ng-admin-text)]">
+        <div className="mx-auto w-full max-w-md">
+          <BrandLogo />
+          <form onSubmit={confirm} className="cf-admin-panel mt-8 space-y-4 p-6" noValidate>
+            <EnvelopeSimple size={28} className="text-[var(--ng-accent)]" aria-hidden="true" />
+            <h1 className="font-display text-2xl font-bold leading-tight">{v.title}</h1>
+            <p className="text-sm leading-relaxed text-[var(--ng-admin-text-secondary)]">{fill(v.body, { email: pending.email, minutes: pending.minutes })}</p>
+            <div>
+              <label htmlFor="signup-code" className="block text-xs font-medium text-[var(--ng-admin-text-secondary)]">
+                {v.code}
+              </label>
+              <input
+                id="signup-code"
+                name="code"
+                autoFocus
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                aria-invalid={codeError ? true : undefined}
+                aria-describedby={codeError ? 'signup-code-err' : undefined}
+                onChange={(ev) => setCode(ev.target.value.replace(/\D/g, '').slice(0, 6))}
+                className={`mt-1 h-14 w-full border bg-[var(--ng-admin-card)] px-4 text-center font-mono-tabular text-3xl tracking-[0.5em] outline-none focus-visible:border-[var(--ng-accent)] focus-visible:ring-1 focus-visible:ring-[var(--ng-accent)] ${codeError ? 'border-[var(--ng-deny)]' : 'border-[var(--ng-admin-text)]'}`}
+              />
+              {codeError && (
+                <p id="signup-code-err" role="alert" className="mt-1 text-[12px] font-medium text-[var(--ng-deny)]">
+                  {codeError}
+                </p>
+              )}
+            </div>
+            <Btn type="submit" variant="primary" busy={busy} className="w-full" disabled={code.length !== 6}>
+              {v.confirm}
+            </Btn>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+              <button type="button" onClick={() => setPending(null)} className="inline-flex items-center gap-1 text-[var(--ng-admin-text-secondary)] hover:text-[var(--ng-admin-text)]">
+                <ArrowLeft size={13} aria-hidden="true" /> {v.back}
+              </button>
+              <button type="button" onClick={() => void resend()} disabled={cooldown > 0} className="font-semibold text-[var(--ng-accent-text)] hover:underline disabled:cursor-not-allowed disabled:text-[var(--ng-admin-text-muted)] disabled:no-underline">
+                {cooldown > 0 ? fill(v.resendIn, { s: cooldown }) : v.resend}
+              </button>
+            </div>
+            <p className="text-[11.5px] text-[var(--ng-admin-text-muted)]">{v.spam}</p>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   const [agreeA, agreeRest] = s.agree.split('{terms}');
   const [agreeB, agreeC] = (agreeRest ?? '').split('{privacy}');
 

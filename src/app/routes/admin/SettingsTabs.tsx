@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { prepareImage } from '../../../console/imageUpload';
 import { api, ConsoleApiError } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
@@ -638,6 +639,140 @@ export function AiTab() {
           <p className="mt-3 text-[11.5px] text-[var(--ng-admin-text-muted)]">{x.where}</p>
         </Panel>
       )}
+    </div>
+  );
+}
+
+/** Business profile: logo and the details shown to the team and on receipts. */
+export function BusinessTab() {
+  const { t } = useI18n();
+  const b = t.console.bizProfile;
+  const { tenant, tenantId, refreshTenants, allowed } = useConsole();
+  const act = useAction();
+  const can = allowed('manage');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [f, setF] = useState<Record<string, string> | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tenant) return;
+    setF({
+      name: tenant.name ?? '',
+      legalName: tenant.legal_name ?? '',
+      taxId: tenant.tax_id ?? '',
+      accountType: tenant.account_type ?? 'BUSINESS',
+      industry: tenant.industry ?? '',
+      website: tenant.website ?? '',
+      country: tenant.country ?? 'VN',
+      phone: tenant.phone ?? '',
+      supportEmail: tenant.support_email ?? '',
+      address: tenant.address ?? '',
+    });
+  }, [tenant]);
+  if (!tenant || !f) return null;
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+
+  const pickLogo = async (file: File | undefined) => {
+    if (!file) return;
+    setLogoError(null);
+    try {
+      const image = await prepareImage(file, { max: 512 });
+      await act.run('logo', async () => {
+        await api.put(`/tenants/${tenantId}/logo`, { image });
+        await refreshTenants();
+      });
+    } catch (err) {
+      setLogoError(err instanceof ConsoleApiError ? err.message : b.logoBad);
+    } finally {
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    setSaved(false);
+    void act.run('save', async () => {
+      const blank = (v: string) => (v.trim() ? v.trim() : null);
+      await api.patch(`/tenants/${tenantId}`, {
+        name: f.name.trim(),
+        legalName: blank(f.legalName),
+        taxId: blank(f.taxId),
+        accountType: f.accountType,
+        industry: blank(f.industry),
+        website: blank(f.website),
+        country: f.country.trim().toUpperCase() || 'VN',
+        phone: blank(f.phone),
+        supportEmail: blank(f.supportEmail) ?? '',
+        address: blank(f.address),
+      });
+      await refreshTenants();
+      setSaved(true);
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      <Panel title={b.logoTitle}>
+        <div className="flex flex-wrap items-center gap-4">
+          {tenant.logo_url ? (
+            <img src={tenant.logo_url} alt={b.logoAlt} className="h-20 w-20 border border-[var(--ng-admin-border)] bg-white object-contain p-1" />
+          ) : (
+            <span aria-hidden="true" className="inline-flex h-20 w-20 items-center justify-center border border-dashed border-[var(--ng-admin-text-muted)] font-display text-2xl font-bold text-[var(--ng-admin-text-muted)]">
+              {tenant.name.slice(0, 2).toUpperCase()}
+            </span>
+          )}
+          <div className="space-y-2">
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => void pickLogo(e.target.files?.[0])} />
+            {can && (
+              <div className="flex flex-wrap gap-2">
+                <Btn variant="primary" busy={act.busy === 'logo'} onClick={() => fileRef.current?.click()}>
+                  {tenant.logo_url ? b.changeLogo : b.addLogo}
+                </Btn>
+                {tenant.logo_url && (
+                  <Btn variant="danger" busy={act.busy === 'rmlogo'} onClick={() => void act.run('rmlogo', async () => { await api.del(`/tenants/${tenantId}/logo`); await refreshTenants(); })}>
+                    {b.removeLogo}
+                  </Btn>
+                )}
+              </div>
+            )}
+            <p className="text-[11.5px] text-[var(--ng-admin-text-muted)]">{b.logoHint}</p>
+            {logoError && <p className="text-[11.5px] font-medium text-[var(--ng-deny)]">{logoError}</p>}
+          </div>
+        </div>
+      </Panel>
+      <Panel title={b.title}>
+        <form onSubmit={save} className="space-y-4">
+          <p className="text-xs text-[var(--ng-admin-text-secondary)]">{b.subtitle}</p>
+          <Choice
+            name="account-type"
+            value={f.accountType as 'BUSINESS' | 'INDIVIDUAL'}
+            disabled={!can}
+            onChange={(v) => setF({ ...f, accountType: v })}
+            options={[
+              { value: 'INDIVIDUAL', title: t.console.signup.kinds.INDIVIDUAL.title, hint: t.console.signup.kinds.INDIVIDUAL.hint },
+              { value: 'BUSINESS', title: t.console.signup.kinds.BUSINESS.title, hint: t.console.signup.kinds.BUSINESS.hint },
+            ]}
+          />
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label={b.name} required minLength={2} value={f.name} disabled={!can} onChange={set('name')} />
+            <Field label={b.legalName} value={f.legalName} disabled={!can} onChange={set('legalName')} hint={b.legalHint} />
+            <Field label={b.taxId} value={f.taxId} disabled={!can} onChange={set('taxId')} />
+            <Field label={b.industry} value={f.industry} disabled={!can} onChange={set('industry')} />
+            <Field label={b.website} value={f.website} disabled={!can} placeholder="https://shop.example.vn" onChange={set('website')} />
+            <Field label={b.country} value={f.country} maxLength={2} disabled={!can} onChange={set('country')} hint={b.countryHint} />
+            <Field label={b.phone} type="tel" value={f.phone} disabled={!can} onChange={set('phone')} />
+            <Field label={b.supportEmail} type="email" value={f.supportEmail} disabled={!can} onChange={set('supportEmail')} hint={b.supportHint} />
+          </div>
+          <Field label={b.address} value={f.address} disabled={!can} onChange={set('address')} />
+          <ErrorNote error={act.error} />
+          {saved && <Callout tone="ok" live>{b.saved}</Callout>}
+          {can && (
+            <Btn type="submit" variant="primary" busy={act.busy === 'save'} disabled={f.name.trim().length < 2}>
+              {b.save}
+            </Btn>
+          )}
+        </form>
+      </Panel>
     </div>
   );
 }
