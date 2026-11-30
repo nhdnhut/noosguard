@@ -57,7 +57,7 @@ test('2 · NoosGuard staff find the new account, suspend it, and the seller sees
   const merchant = await (await browser.newContext()).newPage();
   await step('Staff sign in to the platform admin', async () => {
     await staff.goto(`${E.admin}/ops/login`);
-    await staff.locator('input[type=email]').fill(E.staffEmail);
+    await staff.locator('input[autocomplete=username]').fill(E.staffEmail);
     await staff.locator('input[type=password]').fill(E.staffPassword);
     await staff.keyboard.press('Enter');
     await expect(staff).toHaveURL(/\/ops$/);
@@ -71,7 +71,7 @@ test('2 · NoosGuard staff find the new account, suspend it, and the seller sees
   });
   await step('The seller sees the suspension in their dashboard', async () => {
     await merchant.goto(`${E.dash}/admin/login`);
-    await merchant.locator('input[type=email]').fill(seller.email);
+    await merchant.locator('input[autocomplete=username]').fill(seller.email);
     await merchant.locator('input[type=password]').fill(seller.password);
     await merchant.keyboard.press('Enter');
     await expect(merchant.getByText(/đang bị NoosGuard tạm khóa|suspended by NoosGuard/i).first()).toBeVisible();
@@ -86,7 +86,7 @@ test('3 · a merchant opens a held payment and reads the AI explanation and advi
   test.skip(!E.merchantPassword, 'E2E_MERCHANT_PASSWORD not set');
   await step('Sign in to the Amazoo business dashboard', async () => {
     await page.goto(`${E.dash}/admin/login`);
-    await page.locator('input[type=email]').fill(E.merchantEmail);
+    await page.locator('input[autocomplete=username]').fill(E.merchantEmail);
     await page.locator('input[type=password]').fill(E.merchantPassword);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/admin(?!\/login)/);
