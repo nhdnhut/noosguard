@@ -158,7 +158,7 @@ function storyboard(n) {
     subs: ['…chỉ ra doanh nghiệp rủi ro nhất và việc cần làm, có bằng chứng.'] });
   scr({ id: 'quota', clip: 'opsai', a: at('opsai', 'quota', -0.5), b: at('opsai', 'history_end', 0), speed: 1.95, url: 'admin.noosguard.workers.dev/ops/settings',
     subs: ['Khóa Claude do admin quản lý: quota, hạn dùng, giới hạn tốc độ…', '…nhật ký từng request, và tự chuyển nhà cung cấp khi hết quota.'] });
-  card('stats', 5.2, `<div class="tag" data-in="0" style="margin:0">NOOSAI · SỐ LIỆU THẬT</div><div class="stats">
+  card('stats', 4.6, `<div class="tag" data-in="0" style="margin:0">NOOSAI · SỐ LIỆU THẬT</div><div class="stats">
     <div class="stat" data-in="0.25"><b>${n.cardTesting}</b><span>lượt dò thẻ bị chặn</span><small>Botnet, nhiều thiết bị</small></div>
     <div class="stat" data-in="0.45"><b>${n.ato}</b><span>lần chiếm tài khoản bị chặn</span><small>Mật khẩu đúng, thiết bị sai</small></div>
     <div class="stat" data-in="0.65"><b>${n.shield}</b><span>cảnh báo NoosShield</span><small>Script đánh cắp thẻ trên trang</small></div>
@@ -168,7 +168,7 @@ function storyboard(n) {
   scr({ id: 'map', clip: 'sec', a: at('sec', 'map', -0.2), b: at('sec', 'map_vn', 0.6), speed: 1.45, url: `${D}/map`, zoom: false,
     subs: ['Bản đồ giao dịch trên bản đồ thật.', 'Cùng một thẻ xuất hiện ở hai nơi — NoosGuard nối chúng lại.'] });
 
-  card('outro', 5.4, `<img class="logo" data-in="0" src="${LOGO}" style="height:100px"><h1 data-in="0.2" style="font-size:104px">NoosGuard</h1><div class="tag" data-in="0.5">HUMAN CENTERED. AI POWERED.</div>
+  card('outro', 4.8, `<img class="logo" data-in="0" src="${LOGO}" style="height:100px"><h1 data-in="0.2" style="font-size:104px">NoosGuard</h1><div class="tag" data-in="0.5">HUMAN CENTERED. AI POWERED.</div>
     <div class="pills"><span class="pill ok" data-in="0.8">NoosID</span><span class="pill ok" data-in="0.9">NoosShield</span><span class="pill ok" data-in="1.0">NoosPulse</span><span class="pill ok" data-in="1.1">NoosAI</span><span class="pill ok" data-in="1.2">Trợ lý AI</span><span class="pill ok" data-in="1.3">API</span></div>
     <div class="line" data-in="1.5" style="font-size:22px;color:#8ea3c4">site.noosguard.workers.dev · by Noosforge · mọi cảnh trong phim đang chạy thật</div>`);
   return S;
