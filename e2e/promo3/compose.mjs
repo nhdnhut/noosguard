@@ -97,7 +97,7 @@ function storyboard(n) {
   const D = 'dash.noosguard.workers.dev/admin';
 
   card('intro', 4, `<img class="logo" data-in="0" src="${LOGO}"><h1 data-in="0.25">NoosGuard</h1><div class="tag" data-in="0.6">HUMAN CENTERED. AI POWERED.</div><div class="line" data-in="1.0">Hạ tầng niềm tin cho mọi giao dịch số — đang chạy thật.</div>`);
-  card('eco', 5.8, `<div class="tag" data-in="0" style="margin:0">HỆ SINH THÁI NOOSGUARD</div><div class="stats eco">
+  card('eco', 5.2, `<div class="tag" data-in="0" style="margin:0">HỆ SINH THÁI NOOSGUARD</div><div class="stats eco">
     <div class="stat" data-in="0.3"><b>NoosID</b><span>Chính chủ duyệt thanh toán bằng passkey</span><small>Người dùng</small></div>
     <div class="stat" data-in="0.5"><b>NoosShield</b><span>Phát hiện script lạ trên trang thanh toán</span><small>Phát hiện</small></div>
     <div class="stat" data-in="0.7"><b>NoosPulse</b><span>Chặn dò thẻ, botnet theo tốc độ</span><small>Ngăn chặn</small></div>
@@ -106,14 +106,14 @@ function storyboard(n) {
 
   chapter('ch1', '01', 'Một cửa hàng gắn NoosGuard', 'Đăng ký → thêm site → tạo khóa → nối cửa hàng. Không sửa một dòng mã.');
   scr({ id: 'signup', clip: 'biz', a: at('biz', 'signup', 0.4), b: at('biz', 'onboarding', 0.8), speed: 2.1, url: `${D}/signup`,
-    subs: ['Lumen Merch, một cửa hàng nhỏ, tạo tài khoản NoosGuard.', 'Bắt đầu ở chế độ test — chưa có tiền thật đi qua.'] });
+    subs: ['Lumen Merch, một cửa hàng nhỏ, tạo tài khoản NoosGuard…', '…và xác nhận email bằng mã 6 số trước khi tài khoản được tạo.'] });
   scr({ id: 'onboard', clip: 'biz', a: at('biz', 'onboarding', 0.6), b: at('biz', 'key', 2.0), speed: 1.7, url: `${D}/onboarding`,
     subs: ['Thêm site của cửa hàng, rồi tạo khóa API.', 'Khóa bí mật chỉ hiện một lần — NoosGuard chỉ lưu bản băm.'] });
   scr({ id: 'webhook', clip: 'biz', a: at('biz', 'integrations', -0.4), b: at('biz', 'integrations_done', 0.3), speed: 1.9, url: `${D}/integrations`,
     subs: ['Đặt webhook: mọi quyết định được gửi về cửa hàng, có chữ ký HMAC.'] });
   scr({ id: 'connect', clip: 'merchadmin', a: at('merchadmin', 'ngc', -0.2), b: at('merchadmin', 'connected', 1.8), speed: 1.55, url: 'merch.noosguard.workers.dev/admin/noosguard',
     subs: ['Chủ cửa hàng dán khóa vào trang quản trị của shop.', 'Shop kiểm tra khóa với NoosGuard, lưu mã hoá — bảo vệ bật ngay.'] });
-  scr({ id: 'buy', clip: 'buyer', a: at('buyer', 'home', -0.2), b: at('buyer', 'checked', 1.6), speed: 1.85, url: 'merch.noosguard.workers.dev',
+  scr({ id: 'buy', clip: 'buyer', a: at('buyer', 'home', -0.2), b: at('buyer', 'checked', 1.6), speed: 2.4, url: 'merch.noosguard.workers.dev',
     subs: ['Một người mua chọn áo và đặt hàng như mọi ngày.', 'Trình duyệt ký đơn bằng khóa của thiết bị — NoosGuard cho qua.'] });
   scr({ id: 'pay', clip: 'buyer', a: at('buyer', 'stripe', -0.2), b: at('buyer', 'paid', 1.6), speed: 2.3, url: 'checkout.stripe.com',
     subs: ['Thanh toán thẻ trên Stripe — thẻ test 4242, không trừ tiền.'] });
@@ -129,9 +129,9 @@ function storyboard(n) {
     subs: ['Người dùng thấy rõ số tiền, cửa hàng và mã đơn…', '…rồi duyệt bằng passkey. Khóa bí mật không rời thiết bị.'] });
 
   chapter('ch3', '03', 'Phát hiện · Ngăn chặn · Phản ứng', 'Mô phỏng tấn công thật trên trang thanh toán — và cách NoosGuard xử lý.');
-  scr({ id: 'skimmer', clip: 'sec', a: at('sec', 'skimmer_start', 0.6), b: at('sec', 'skimmer_respond', 0.8), speed: 1.25, url: `${D}/lab`,
+  scr({ id: 'skimmer', clip: 'sec', a: at('sec', 'skimmer_start', 0.6), b: at('sec', 'skimmer_respond', 0.8), speed: 1.5, url: `${D}/lab`,
     subs: ['Mô phỏng: kẻ gian cài script đánh cắp thẻ vào trang thanh toán.', `NoosShield phát hiện script lạ đọc ô số thẻ — ${n.shield} cảnh báo.`, `Phản ứng: chặn ngay ${n.exposed} thẻ đã bị lộ.`] });
-  scr({ id: 'checker', clip: 'sec', a: at('sec', 'checker_start', 0.6), b: at('sec', 'checker_respond', 0.8), speed: 1.55, url: `${D}/lab`,
+  scr({ id: 'checker', clip: 'sec', a: at('sec', 'checker_start', 0.6), b: at('sec', 'checker_respond', 0.8), speed: 1.9, url: `${D}/lab`,
     subs: ['Botnet dùng nhiều thiết bị dò thẻ hàng loạt.', `NoosPulse chặn ${n.cardTesting} lượt trước khi tới ngân hàng.`, 'Phản ứng: khóa các thiết bị của kẻ tấn công.'] });
   scr({ id: 'ato', clip: 'sec', a: at('sec', 'ato_start', 0.6), b: at('sec', 'ato_end', 1.2), speed: 1.6, url: `${D}/lab`,
     subs: ['Kẻ gian có mật khẩu đúng nhưng dùng thiết bị lạ…', `…không ký được đơn: ${n.ato} lần chiếm tài khoản bị chặn.`] });
@@ -139,25 +139,31 @@ function storyboard(n) {
   chapter('ch4', '04', 'NoosAI phân tích', 'Trên dữ liệu thật của sàn — và con người quyết định cuối cùng.');
   scr({ id: 'shieldpulse', clip: 'ai', a: at('ai', 'shield', -0.2), b: at('ai', 'pulse', 3.4), speed: 1.45, url: `${D}/security`,
     subs: ['NoosShield ghi lại từng script lạ trên trang thanh toán.', 'NoosPulse quyết định theo tốc độ, trước khi giao dịch tới ngân hàng.'] });
-  scr({ id: 'ring', clip: 'ai', a: at('ai', 'network', -0.6), b: at('ai', 'ring_read', 4.2), speed: 1.3, url: `${D}/network`,
+  scr({ id: 'ring', clip: 'ai', a: at('ai', 'network', -0.6), b: at('ai', 'ring_read', 4.2), speed: 1.5, url: `${D}/network`,
     subs: ['NoosAI nối khách hàng qua thiết bị và thẻ dùng chung thành từng cụm.', 'Chọn một cụm rủi ro: 15 khách, 7 thiết bị, chung một thẻ.', 'NoosAI giải thích vì sao cụm này đáng ngờ — và đề xuất chặn.'] });
   scr({ id: 'review', clip: 'ai', a: at('ai', 'review', -0.3), b: at('ai', 'decided', 2.2), speed: 1.35, url: `${D}/ai`,
     subs: ['Đơn bị tạm giữ kèm điểm rủi ro và gợi ý của NoosAI…', '…người rà soát xem và quyết định cuối cùng.'] });
-  chapter('ch5', '05', 'Ứng dụng AI', 'Trợ lý AI đọc dữ liệu thật, phân tích, thử trước — con người quyết định.');
-  scr({ id: 'assist_ask', clip: 'assist', a: at('assist', 'a_open', -0.4), b: at('assist', 'a_ask', 0.9), speed: 2.3, url: `${D}/transactions`,
-    subs: ['Chủ shop hỏi Trợ lý AI ngay trên dashboard.'] });
-  scr({ id: 'assist_stream', clip: 'assist', a: at('assist', 'a_ask', 0.9), b: at('assist', 'a_done', 0.4), speed: 6, url: `${D}/transactions`,
-    subs: ['Trợ lý tự gọi công cụ chỉ-đọc: đơn đang giữ, rủi ro, mô phỏng ngưỡng…', '…trên dữ liệu thật — không gửi email, tên hay số thẻ cho AI.'] });
-  scr({ id: 'assist_read', clip: 'assist', a: at('assist', 'a_read', -0.2), b: at('assist', 'a_end', 0), speed: 2.8, url: `${D}/transactions`,
-    subs: ['Ngưỡng 0,6: thêm 62 đơn gian lận bị chặn, nhưng 14 đơn tốt bị giữ.', 'AI khuyên chưa đổi ngay, kèm link tới đúng trang — người quyết định.'] });
-  scr({ id: 'ops_ask', clip: 'opsai', a: at('opsai', 'o_open', -0.4), b: at('opsai', 'o_ask', 0.9), speed: 2.6, url: 'admin.noosguard.workers.dev/ops',
+  chapter('ch5', '05', 'Ứng dụng AI & vận hành', 'Trợ lý AI đọc dữ liệu thật, phân tích, hướng dẫn — con người quyết định.');
+  scr({ id: 'home', clip: 'assist', a: at('assist', 'home', -0.2), b: at('assist', 'tx', 0), speed: 1.5, url: `${D}`,
+    subs: ['Trang chủ ghi rõ đang ở chế độ TEST hay LIVE.'] });
+  scr({ id: 'assist_ask', clip: 'assist', a: at('assist', 'a_open', -0.4), b: at('assist', 'a_ask', 0.9), speed: 2.4, url: `${D}/transactions`,
+    subs: ['Chủ shop hỏi Trợ lý AI về đơn bị giữ gần nhất.'] });
+  scr({ id: 'assist_stream', clip: 'assist', a: at('assist', 'a_ask', 0.9), b: at('assist', 'a_done', 0.4), speed: 6.5, url: `${D}/transactions`,
+    subs: ['Trợ lý dựng lại quá trình xử lý và hồ sơ hành vi của giao dịch…', '…trên dữ liệu thật — không gửi email, tên hay số thẻ cho AI.'] });
+  scr({ id: 'assist_read', clip: 'assist', a: at('assist', 'a_read', -0.2), b: at('assist', 'a_end', 0), speed: 2.9, url: `${D}/transactions`,
+    subs: ['Từng lớp: Pulse cho qua, thiết bị lạ với khách, NoosAI rủi ro 0,80.', 'Khuyên giữ và xác minh, chưa release — người quyết định.'] });
+  scr({ id: 'ops_ask', clip: 'opsai', a: at('opsai', 'o_open', -0.4), b: at('opsai', 'o_ask', 0.9), speed: 2.8, url: 'admin.noosguard.workers.dev/ops',
     subs: ['Ở site quản trị, nhân viên NoosGuard có trợ lý riêng.'] });
-  scr({ id: 'ops_stream', clip: 'opsai', a: at('opsai', 'o_ask', 0.9), b: at('opsai', 'o_done', 0.4), speed: 6, url: 'admin.noosguard.workers.dev/ops',
+  scr({ id: 'ops_stream', clip: 'opsai', a: at('opsai', 'o_ask', 0.9), b: at('opsai', 'o_done', 0.4), speed: 9, url: 'admin.noosguard.workers.dev/ops',
     subs: ['Nó đọc toàn nền tảng: doanh nghiệp, API, sức khỏe hệ thống…'] });
-  scr({ id: 'ops_read', clip: 'opsai', a: at('opsai', 'o_read', -0.2), b: at('opsai', 'o_end', 0), speed: 2.8, url: 'admin.noosguard.workers.dev/ops',
+  scr({ id: 'ops_read', clip: 'opsai', a: at('opsai', 'o_read', -0.2), b: at('opsai', 'o_end', 0), speed: 3, url: 'admin.noosguard.workers.dev/ops',
     subs: ['…chỉ ra doanh nghiệp rủi ro nhất và việc cần làm, có bằng chứng.'] });
-  scr({ id: 'quota', clip: 'opsai', a: at('opsai', 'quota', -0.5), b: at('opsai', 'history_end', 0), speed: 1.95, url: 'admin.noosguard.workers.dev/ops/settings',
-    subs: ['Khóa Claude do admin quản lý: quota, hạn dùng, giới hạn tốc độ…', '…nhật ký từng request, và tự chuyển nhà cung cấp khi hết quota.'] });
+  scr({ id: 'quota', clip: 'opsai', a: at('opsai', 'quota', -0.5), b: at('opsai', 'history_end', 0), speed: 2.1, url: 'admin.noosguard.workers.dev/ops/settings',
+    subs: ['Khóa Claude do admin quản lý: quota, hạn dùng, nhật ký request, tự dự phòng.'] });
+  scr({ id: 'analytics', clip: 'opsai', a: at('opsai', 'analytics', -0.4), b: at('opsai', 'analytics_end', 0), speed: 1.7, url: 'admin.noosguard.workers.dev/ops/analytics',
+    subs: ['Thống kê: đăng ký mới, truy cập, giao dịch, API và AI theo ngày.'] });
+  scr({ id: 'system', clip: 'opsai', a: at('opsai', 'system', -0.4), b: at('opsai', 'system_end', 0), speed: 1.8, url: 'admin.noosguard.workers.dev/ops/system',
+    subs: ['Sức khỏe hệ thống: CPU, RAM, đĩa, vòng lặp và SQL — có ngưỡng cảnh báo.'] });
   card('stats', 4.6, `<div class="tag" data-in="0" style="margin:0">NOOSAI · SỐ LIỆU THẬT</div><div class="stats">
     <div class="stat" data-in="0.25"><b>${n.cardTesting}</b><span>lượt dò thẻ bị chặn</span><small>Botnet, nhiều thiết bị</small></div>
     <div class="stat" data-in="0.45"><b>${n.ato}</b><span>lần chiếm tài khoản bị chặn</span><small>Mật khẩu đúng, thiết bị sai</small></div>
@@ -165,7 +171,7 @@ function storyboard(n) {
     <div class="stat" data-in="0.85"><b>${n.auc}</b><span>AUC của mô hình đang chạy</span><small>${n.validationN ? `trên ${n.validationN} phiên kiểm định` : 'trên tập kiểm định'}</small></div></div>`);
   scr({ id: 'models', clip: 'sec', a: at('sec', 'models', -0.4), b: at('sec', 'noosai', 2.6), speed: 1.25, url: `${D}/models`,
     subs: ['Mô hình mới chạy song song (shadow) trước.', 'Cần một người thứ hai duyệt mới được đưa vào quyết định.'] });
-  scr({ id: 'map', clip: 'sec', a: at('sec', 'map', -0.2), b: at('sec', 'map_vn', 0.6), speed: 1.45, url: `${D}/map`, zoom: false,
+  scr({ id: 'map', clip: 'sec', a: at('sec', 'map', -0.2), b: at('sec', 'map_vn', 0.6), speed: 2.0, url: `${D}/map`, zoom: false,
     subs: ['Bản đồ giao dịch trên bản đồ thật.', 'Cùng một thẻ xuất hiện ở hai nơi — NoosGuard nối chúng lại.'] });
 
   card('outro', 4.8, `<img class="logo" data-in="0" src="${LOGO}" style="height:100px"><h1 data-in="0.2" style="font-size:104px">NoosGuard</h1><div class="tag" data-in="0.5">HUMAN CENTERED. AI POWERED.</div>

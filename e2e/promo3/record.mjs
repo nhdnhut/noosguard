@@ -231,7 +231,21 @@ if (want('merch')) {
   await biz.type(bp.locator('input[name=email]'), `thuha.${Date.now()}@example.com`, 2.2);
   await biz.type(bp.locator('input[name=password]'), 'Lumen-merch-2026', 2.2);
   await biz.sleep(400);
+  const answer = bp.waitForResponse((r) => r.url().endsWith('/api/auth/signup') && r.request().method() === 'POST');
   await biz.click(bp.locator('button[type=submit]'));
+  const res = await answer;
+  if (res.status() === 202) {
+    // Email confirmation: the 6-digit code (reserved test address → fetched with the runner token).
+    const { verificationId } = await res.json();
+    await bp.locator('#signup-code').waitFor({ timeout: 15_000 });
+    biz.mark('otp');
+    await biz.sleep(1200);
+    const r = await fetch(`${DASH}/api/internal/signup-code`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-ng-runner-token': process.env.NG_RUNNER_TOKEN }, body: JSON.stringify({ verificationId }) });
+    const { code } = await r.json();
+    await biz.type(bp.locator('#signup-code'), code, 1.2);
+    await biz.sleep(500);
+    await biz.click(bp.locator('button[type=submit]'));
+  }
   await bp.waitForURL(/onboarding/, { timeout: 30_000 });
   await biz.ready();
   biz.mark('onboarding');
@@ -628,10 +642,15 @@ if (want('assist')) {
   await ap.locator('button[type=submit]').click();
   await ap.waitForURL((u) => !/login/.test(u.toString()), { timeout: 30_000 });
   await as.settle();
+  await as.ready();
+  await as.sleep(1000);
+  as.mark('home');
+  await as.point(ap.getByText('Chế độ TEST').first());
+  await as.sleep(2200);
   await as.nav('Giao dịch');
   await as.sleep(1200);
   as.mark('tx');
-  await askAssistant(as, 'Phân tích các đơn đang chờ rà soát. Nếu hạ ngưỡng rủi ro xuống 0,6 thì sao, có nên đổi không?', 'a');
+  await askAssistant(as, 'Phân tích quá trình xử lý và hành vi của đơn bị giữ gần nhất. Có đáng ngờ không, nên làm gì?', 'a');
   await as.save();
 }
 
@@ -663,8 +682,26 @@ if (want('opsai')) {
   await oa.sleep(900);
   oa.mark('history');
   await oa.scroll(260, 900);
-  await oa.sleep(2600);
+  await oa.sleep(2400);
   oa.mark('history_end');
+  await oa.nav('Thống kê');
+  await op.getByText('Quyết định mỗi ngày').first().waitFor({ timeout: 20_000 }).catch(() => {});
+  await oa.sleep(1200);
+  oa.mark('analytics');
+  await oa.point(op.getByText('Quyết định mỗi ngày').first());
+  await oa.sleep(1400);
+  await oa.scroll(520, 1400);
+  await oa.sleep(1800);
+  oa.mark('analytics_end');
+  await oa.nav('Sức khỏe hệ thống');
+  await op.getByText('Tài nguyên máy chủ').first().waitFor({ timeout: 20_000 }).catch(() => {});
+  await oa.sleep(1200);
+  oa.mark('system');
+  await oa.point(op.getByText('Tài nguyên máy chủ').first());
+  await oa.sleep(1400);
+  await oa.scroll(420, 1200);
+  await oa.sleep(2200);
+  oa.mark('system_end');
   await oa.save();
 }
 
