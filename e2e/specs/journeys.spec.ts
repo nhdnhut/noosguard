@@ -153,7 +153,13 @@ test('4 · a shopper signs up on Amazoo, links NoosID with a passkey and approve
     const idPhone = await virtualPasskey(page.context(), id);
     await idPhone.add(await phone.credentials());
     await id.goto(approveUrl);
-    await id.getByRole('button', { name: /Duyệt bằng passkey/ }).click();
+    // If NoosID was closed while the shopper was on Amazoo, it asks for the passkey
+    // again first (closing a site always signs out); then it shows the approval.
+    const approve = id.getByRole('button', { name: /Duyệt bằng passkey/ });
+    const signIn = id.getByRole('button', { name: /Đăng nhập bằng passkey/i });
+    await expect(approve.or(signIn)).toBeVisible();
+    if (await signIn.isVisible()) await signIn.click();
+    await approve.click();
     await expect(id.getByText(/Đã duyệt/)).toBeVisible();
     await id.close();
   });

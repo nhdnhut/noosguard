@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { qrDataUrl } from '../lib/qr';
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -276,9 +277,11 @@ export async function sessionUser(q: Queryable, token: string | undefined) {
   if (!token) return null;
   const [row] = await q.query<{ id: string; email: string; display_name: string; recovery: boolean; signed_in_at: Date }>(
     `SELECT u.id, u.email, u.display_name, s.recovery, s.created_at AS signed_in_at FROM noosid_sessions s JOIN noosid_users u ON u.id = s.user_id
-     WHERE s.token_hash=$1 AND s.expires_at > NOW() AND u.status='ACTIVE'`,
+     WHERE s.token_hash=$1 AND s.expires_at > NOW() AND s.last_seen_at > NOW() - interval '30 minutes' AND u.status='ACTIVE'`,
     [sha256Hex(token)],
   );
+  // An open app keeps its session alive; one left unused for 30 minutes is over.
+  if (row) await q.query(`UPDATE noosid_sessions SET last_seen_at=NOW() WHERE token_hash=$1 AND last_seen_at < NOW() - interval '1 minute'`, [sha256Hex(token)]);
   return row ?? null;
 }
 
@@ -381,7 +384,8 @@ export async function createLinkCode(q: Queryable, tenant: Tenant, customerRef: 
     [code, tenant.id, tenant.livemode, customerRef, expiresAt],
   );
   const url = `${env.publicUrl}/id/link/${code}`;
-  return { code, url, qrUrl: `${env.publicUrl}/sdk/qr.svg?u=${encodeURIComponent(url)}`, expiresAt: expiresAt.toISOString() };
+  // qrUrl is a data: URL so any shop page shows it, whatever its image policy.
+  return { code, url, qrUrl: qrDataUrl(url), expiresAt: expiresAt.toISOString() };
 }
 
 export async function previewLink(q: Queryable, code: string) {
@@ -488,7 +492,7 @@ export async function attachApproval(q: Queryable, tenant: Tenant, sessionId: st
     linked: true as const,
     approvalId: id,
     approveUrl,
-    qrUrl: `${env.publicUrl}/sdk/qr.svg?u=${encodeURIComponent(approveUrl)}`,
+    qrUrl: qrDataUrl(approveUrl),
     expiresAt: expiresAt.toISOString(),
   };
 }

@@ -86,6 +86,18 @@ await withDb(process.env.NG_DB_URL, async (c) => {
 });
 
 await withDb(process.env.AMAZOO_DB_URL, async (c) => {
+  // Orders not yet shipped still hold reserved stock: give it back first, or
+  // every run leaves units reserved forever and the product stops selling.
+  report.amazooStockReleased = (
+    await c.query(
+      `UPDATE inventory i SET reserved = GREATEST(0, i.reserved - x.qty), updated_at = NOW()
+       FROM (SELECT oi.sku_id, SUM(oi.quantity)::int AS qty FROM order_items oi JOIN orders o ON o.id = oi.order_id
+             WHERE lower(o.customer_email) LIKE $1 AND o.fulfillment_status IN ('PENDING','CONFIRMED','PROCESSING','PACKED')
+             GROUP BY oi.sku_id) x
+       WHERE i.sku_id = x.sku_id`,
+      [like],
+    )
+  ).rowCount;
   report.amazooOrders = (await c.query(`DELETE FROM orders WHERE lower(customer_email) LIKE $1`, [like])).rowCount;
   report.amazooUsers = (await c.query(`DELETE FROM users WHERE email LIKE $1`, [like])).rowCount;
 });

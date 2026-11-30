@@ -1,3 +1,4 @@
+import { guardClosedSite } from '../../../lib/closedSiteGuard';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -157,6 +158,7 @@ function useProfile() {
   const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
   const reload = useCallback(async () => {
     try {
+      await guardClosedSite('noosid', () => noosid.logout());
       const p = await noosid.state();
       setProfile(p);
       setState(p ? 'in' : 'out');

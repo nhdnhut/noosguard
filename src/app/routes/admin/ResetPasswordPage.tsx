@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandLogo } from '../../../components/common/BrandLogo';
-import { api, ConsoleApiError, type MePayload } from '../../../console/api';
-import { Btn, ErrorNote, PasswordField } from '../../../console/ui';
+import { api, ConsoleApiError } from '../../../console/api';
+import { Btn, Callout, ErrorNote, PasswordField } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { usePreferences } from '../../../hooks/usePreferences';
@@ -18,6 +18,7 @@ export default function ResetPasswordPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const navigate = useNavigate();
   useDocumentMeta({ title: `${r.title} | NoosGuard`, description: r.subtitle, canonicalPath: ROUTES.resetPassword });
 
@@ -26,9 +27,9 @@ export default function ResetPasswordPage() {
     setBusy(true);
     setError(null);
     try {
-      const me = await api.post<MePayload>('/auth/reset', { token, password });
-      // Full reload so the console picks up the new session.
-      window.location.assign(me.user.platform ? ROUTES.ops : ROUTES.admin);
+      // The new password ends every session; nobody is signed in automatically.
+      const res = await api.post<{ loginUrl: string }>('/auth/reset', { token, password });
+      setDone(res.loginUrl);
     } catch (err) {
       setError(err instanceof ConsoleApiError && err.code === 'reset_invalid' ? r.invalid : err instanceof ConsoleApiError && err.code === 'invalid_request' ? t.console.signup.errors.password : err instanceof Error ? err.message : String(err));
     } finally {
@@ -44,7 +45,12 @@ export default function ResetPasswordPage() {
           <h1 className="text-lg font-semibold">{r.title}</h1>
           <p className="mt-1 text-xs text-[var(--ng-admin-text-muted)]">{token ? r.subtitle : r.missing}</p>
         </div>
-        {token && (
+        {done ? (
+          <>
+            <Callout tone="ok" live>{r.done}</Callout>
+            <a href={done} className="block w-full bg-[var(--ng-accent)] px-4 py-2.5 text-center text-sm font-semibold text-white hover:opacity-90">{r.signIn}</a>
+          </>
+        ) : token && (
           <>
             <PasswordField
               label={r.password}

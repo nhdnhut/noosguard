@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
+import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
 import { api } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
@@ -67,20 +67,36 @@ function Graph({ nodes, edges, focus, onPick }: { nodes: GNode[]; edges: GEdge[]
   }, [nodes, edges]);
   useEffect(() => {
     sim.current?.stop();
+    // Clusters stay compact (short links), repel only nearby nodes, and a gentle
+    // pull toward the middle keeps loose groups from drifting to the edges.
+    // The view then zooms to fit whatever shape the graph takes.
+    // Each cluster gets its own spot on a sunflower spiral (largest in the
+    // middle), so clusters read as separate shapes instead of one hairball.
+    const size = new Map<number, number>();
+    for (const n of data.ns) size.set(n.cluster, (size.get(n.cluster) ?? 0) + 1);
+    const order = [...size.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+    const spot = new Map<number, [number, number]>();
+    let acc = 0;
+    order.forEach((c, i) => {
+      acc += Math.sqrt(size.get(c)!);
+      const r = i === 0 ? 0 : 9 * Math.sqrt(acc);
+      spot.set(c, [W / 2 + r * Math.cos(i * 2.39996), H / 2 + r * Math.sin(i * 2.39996) * 0.62]);
+    });
+    for (const n of data.ns) {
+      const [sx, sy] = spot.get(n.cluster)!;
+      n.x ??= sx + (Math.random() - 0.5) * 10;
+      n.y ??= sy + (Math.random() - 0.5) * 10;
+    }
     const s = forceSimulation<GNode>(data.ns)
-      .force('link', forceLink<GNode, GEdge>(data.es).id((d) => d.id).distance(28).strength(0.6))
-      .force('charge', forceManyBody().strength(-26))
-      .force('center', forceCenter(W / 2, H / 2))
-      .force('collide', forceCollide(7))
-      .alphaDecay(0.05)
-      .on('tick', () => {
-        // Keep every node inside the frame.
-        for (const n of data.ns) {
-          n.x = Math.max(10, Math.min(W - 10, n.x ?? W / 2));
-          n.y = Math.max(10, Math.min(H - 10, n.y ?? H / 2));
-        }
-        setTick((t) => t + 1);
-      });
+      .force('link', forceLink<GNode, GEdge>(data.es).id((d) => d.id).distance(20).strength(0.9))
+      .force('charge', forceManyBody().strength(-10).distanceMax(40))
+      .force('x', forceX<GNode>((d) => spot.get(d.cluster)![0]).strength(0.12))
+      .force('y', forceY<GNode>((d) => spot.get(d.cluster)![1]).strength(0.12))
+      .force('collide', forceCollide<GNode>((d) => (d.kind === 'customer' ? 6 : 3.5)))
+      .alphaDecay(0.045)
+      .on('tick', () => setTick((t) => t + 1));
+    // Settle most of the layout before the first paint (no explosion animation).
+    s.tick(120);
     sim.current = s;
     return () => {
       s.stop();
@@ -90,27 +106,42 @@ function Graph({ nodes, edges, focus, onPick }: { nodes: GNode[]; edges: GEdge[]
   useEffect(() => {
     if (reduce) sim.current?.tick(200);
   }, [reduce, data]);
+  // Fit the view to the graph, keeping the frame's aspect ratio.
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const n of data.ns) {
+    if (n.x == null || n.y == null) continue;
+    x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y);
+  }
+  let vb = `0 0 ${W} ${H}`;
+  if (Number.isFinite(x0)) {
+    const pad = 14;
+    let w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    if (w / h > W / H) h = (w * H) / W; else w = (h * W) / H;
+    w = Math.max(w, W * 0.45); h = Math.max(h, H * 0.45);
+    vb = `${cx - w / 2} ${cy - h / 2} ${w} ${h}`;
+  }
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full bg-[var(--ng-admin-elevated)]" role="img" aria-label="Transaction network">
+    <svg viewBox={vb} className="h-auto w-full bg-[var(--ng-admin-elevated)]" role="img" aria-label="Transaction network" style={{ aspectRatio: `${W} / ${H}` }}>
       {data.es.map((e, i) => {
         const s = e.source as unknown as GNode;
         const t = e.target as unknown as GNode;
         if (s.x == null || t.x == null) return null;
         const dim = focus != null && s.cluster !== focus;
-        return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke="var(--ng-admin-text-muted)" strokeOpacity={dim ? 0.12 : 0.55} strokeWidth={Math.min(3, 0.6 + e.sessions * 0.3)} />;
+        return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y} stroke="var(--ng-admin-text-muted)" strokeOpacity={dim ? 0.1 : 0.45} strokeWidth={Math.min(2, 0.5 + e.sessions * 0.2)} />;
       })}
       {data.ns.map((n) => {
         if (n.x == null) return null;
         const dim = focus != null && n.cluster !== focus;
-        const r = n.kind === 'customer' ? 4 + Math.min(6, n.sessions) : 5;
+        const r = n.kind === 'customer' ? 3.5 + Math.min(5, n.sessions * 0.6) : 2.6;
         return (
           <g key={n.id} transform={`translate(${n.x},${n.y})`} opacity={dim ? 0.2 : 1} onClick={() => onPick(n.cluster)} className="cursor-pointer">
             {n.kind === 'customer' ? (
-              <circle r={r} fill={KIND_COLOR.customer} stroke={n.fraud ? 'var(--ng-deny)' : 'var(--ng-admin-card)'} strokeWidth={n.fraud ? 3 : 1.5} />
+              <circle r={r} fill={KIND_COLOR.customer} stroke={n.fraud ? 'var(--ng-deny)' : 'var(--ng-admin-card)'} strokeWidth={n.fraud ? 2 : 1} />
             ) : n.kind === 'device' ? (
-              <rect x={-r} y={-r} width={r * 2} height={r * 2} fill={KIND_COLOR.device} stroke="var(--ng-admin-card)" strokeWidth={1.5} />
+              <rect x={-r} y={-r} width={r * 2} height={r * 2} fill={KIND_COLOR.device} stroke="var(--ng-admin-card)" strokeWidth={0.6} />
             ) : (
-              <path d={`M0 ${-r - 1} L${r + 1} 0 L0 ${r + 1} L${-r - 1} 0 Z`} fill={KIND_COLOR.card} stroke="var(--ng-admin-card)" strokeWidth={1.5} />
+              <path d={`M0 ${-r - 1} L${r + 1} 0 L0 ${r + 1} L${-r - 1} 0 Z`} fill={KIND_COLOR.card} stroke="var(--ng-admin-card)" strokeWidth={0.6} />
             )}
             <title>{`${n.label} · ${n.sessions} sessions${n.fraud ? ` · ${n.fraud} fraud` : ''}${n.deny ? ` · ${n.deny} denied` : ''}`}</title>
           </g>
@@ -118,6 +149,24 @@ function Graph({ nodes, edges, focus, onPick }: { nodes: GNode[]; edges: GEdge[]
       })}
     </svg>
   );
+}
+
+/** How many clusters the graph shows by default: the riskiest and largest. */
+const TOP = 40;
+
+function GraphView({ data, everything, focus, onPick }: { data: Payload; everything: boolean; focus: number | null; onPick: (cluster: number) => void }) {
+  const shown = useMemo(() => {
+    if (everything || data.clusters.length <= TOP) return { nodes: data.nodes, edges: data.edges };
+    const keep = new Set(
+      [...data.clusters].sort((a, b) => b.risk - a.risk || b.nodes - a.nodes).slice(0, TOP).map((c) => c.id),
+    );
+    if (focus != null) keep.add(focus);
+    const nodes = data.nodes.filter((n) => keep.has(n.cluster));
+    const ids = new Set(nodes.map((n) => n.id));
+    const end = (v: GEdge['source']) => (typeof v === 'string' ? v : (v as GNode).id);
+    return { nodes, edges: data.edges.filter((e) => ids.has(end(e.source)) && ids.has(end(e.target))) };
+  }, [data, everything, focus]);
+  return <Graph nodes={shown.nodes} edges={shown.edges} focus={focus} onPick={onPick} />;
 }
 
 export default function AdminNetworkPage() {
@@ -130,6 +179,7 @@ export default function AdminNetworkPage() {
   const [lab, setLab] = useState(true);
   const [focus, setFocus] = useState<number | null>(null);
   const [view, setView] = useState<'graph' | 'table'>('graph');
+  const [everything, setEverything] = useState(false);
   const act = useAction();
   const [done, setDone] = useState<string | null>(null);
   const data = usePoll<Payload>(tp(`/network?days=${days}&min=2${rings ? '&rings=1' : ''}${lab ? '' : '&lab=0'}`), 60_000);
@@ -176,7 +226,12 @@ export default function AdminNetworkPage() {
               <p className="text-xs text-[var(--ng-admin-text-muted)]">{x.empty}</p>
             ) : view === 'graph' ? (
               <>
-                <Graph nodes={data.data.nodes} edges={data.data.edges} focus={focus} onPick={setFocus} />
+                <GraphView data={data.data} everything={everything} focus={focus} onPick={setFocus} />
+                {data.data.clusters.length > TOP && (
+                  <button type="button" className="mt-2 text-xs font-semibold text-[var(--ng-accent-text)] hover:underline" onClick={() => setEverything(!everything)}>
+                    {everything ? fill(x.showTop, { n: TOP }) : fill(x.showAll, { n: data.data.clusters.length })}
+                  </button>
+                )}
                 <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--ng-admin-text-muted)]">
                   <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: KIND_COLOR.customer }} />{x.legend.customer}</span>
                   <span><span className="mr-1 inline-block h-2.5 w-2.5" style={{ background: KIND_COLOR.device }} />{x.legend.device}</span>

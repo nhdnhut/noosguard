@@ -54,7 +54,9 @@ const claimFailures = limiter(10, 10 * 60_000);
 const previewsByIp = limiter(60, 10 * 60_000);
 
 function setSession(c: Context, token: string, maxAge: number) {
-  setCookie(c, COOKIE, token, { httpOnly: true, sameSite: 'Lax', secure: env.mode === 'production', path: '/', maxAge });
+  // No Max-Age: a browser-session cookie, gone when the browser closes (the server keeps its own expiry).
+  void maxAge;
+  setCookie(c, COOKIE, token, { httpOnly: true, sameSite: 'Lax', secure: env.mode === 'production', path: '/' });
 }
 
 export function noosidRoutes(db: Db) {
@@ -117,6 +119,13 @@ export function noosidRoutes(db: Db) {
 
   /* ------------------------------------------------------ authenticated */
 
+  app.post('/logout', async (c) => {
+    const token = getCookie(c, COOKIE);
+    if (token) await endNoosidSession(db, token);
+    deleteCookie(c, COOKIE, { path: '/' });
+    return c.json({ ok: true });
+  });
+
   /** Signed in or not, without a 401 (the app asks on every open). */
   app.get('/state', async (c) => {
     const u = await sessionUser(db, getCookie(c, COOKIE));
@@ -155,13 +164,6 @@ export function noosidRoutes(db: Db) {
   app.get('/me', async (c) => {
     const u = c.get('user');
     return c.json({ ...(await profile(db, u.id)), recovery: u.recovery });
-  });
-
-  app.post('/logout', async (c) => {
-    const token = getCookie(c, COOKIE);
-    if (token) await endNoosidSession(db, token);
-    deleteCookie(c, COOKIE, { path: '/' });
-    return c.json({ ok: true });
   });
 
   app.post('/passkeys/options', async (c) => c.json(await db.tx((q) => beginAddCredential(q, c.get('user').id))));

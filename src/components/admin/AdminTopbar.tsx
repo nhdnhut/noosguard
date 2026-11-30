@@ -166,28 +166,37 @@ export function AdminTopbar({
               <span>{locale.toUpperCase()}</span>
             </button>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={mode === 'test'}
-              onClick={() => setMode(mode === 'test' ? 'live' : 'test')}
-              title={mode === 'test' ? t.console.mode.banner : t.console.mode.liveBanner}
-              className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-2 border px-3 font-display text-xs font-semibold uppercase tracking-[0.03em] ${
-                mode === 'test'
-                  ? 'border-dashed border-[var(--ng-accent)] bg-[var(--ng-accent-tint)] text-[var(--ng-accent-text)]'
-                  : 'border-[var(--ng-admin-text)] bg-[var(--ng-admin-card)] text-[var(--ng-admin-text)]'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`relative inline-block h-4 w-7 transition-colors ${mode === 'test' ? 'bg-[var(--ng-accent)]' : 'bg-[var(--ng-admin-text)]'}`}
-              >
-                <span
-                  className={`absolute top-0.5 h-3 w-3 bg-white transition-transform ${mode === 'test' ? 'translate-x-0.5' : 'translate-x-3.5'}`}
-                />
-              </span>
-              {mode === 'test' ? t.console.mode.test : t.console.mode.live}
-            </button>
+            {/* Test | Live: two clear choices, the active one filled (Test amber, Live green). */}
+            <div role="radiogroup" aria-label={t.console.mode.label} className="inline-flex min-h-[38px] shrink-0 border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] p-0.5">
+              {(['test', 'live'] as const).map((m) => {
+                const on = mode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => !on && setMode(m)}
+                    title={m === 'test' ? t.console.mode.banner : t.console.mode.liveBanner}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 px-2.5 font-display text-[11px] font-bold uppercase tracking-[0.06em] transition-colors ${
+                      on
+                        ? m === 'test'
+                          ? 'bg-[#f59e0b] text-[#1a1206]'
+                          : 'bg-[var(--ng-allow)] text-white'
+                        : 'text-[var(--ng-admin-text-muted)] hover:bg-[var(--ng-admin-hover)] hover:text-[var(--ng-admin-text)]'
+                    }`}
+                  >
+                    {m === 'live' && (
+                      <span aria-hidden="true" className="relative inline-flex h-1.5 w-1.5">
+                        {on && <span className="absolute inset-0 animate-ping rounded-full bg-white/80" />}
+                        <span className={`relative inline-block h-1.5 w-1.5 rounded-full ${on ? 'bg-white' : 'bg-[var(--ng-allow)]'}`} />
+                      </span>
+                    )}
+                    {m === 'test' ? t.console.mode.testShort : t.console.mode.liveShort}
+                  </button>
+                );
+              })}
+            </div>
 
             <button
               type="button"

@@ -1,3 +1,4 @@
+import { guardClosedSite } from '../lib/closedSiteGuard';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { RouteLoader } from '../components/common/RouteLoader';
@@ -79,8 +80,9 @@ export function ConsoleAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    api
-      .get<MePayload | { user: null }>('/auth/state')
+    // A site that was closed starts signed out (see closedSiteGuard).
+    guardClosedSite('console', () => api.post('/auth/logout'))
+      .then(() => api.get<MePayload | { user: null }>('/auth/state'))
       .then(async (res) => {
         if (!res.user) return;
         setMe(res as MePayload);

@@ -51,7 +51,30 @@ export async function mapData(q: Queryable, s: MapScope) {
       w.params,
     ),
   ]);
-  return { range: s.range in MAP_RANGES ? s.range : '7d', totals: totalsRows[0], countries, points, arcs };
+  // Matching: places tied together by the same card or the same account seen
+  // in both within the window — the network view, drawn on the map.
+  const links = await q.query<{ from_country: string; from_city: string; to_country: string; to_city: string; kind: string; shared: number; sessions: number; deny: number; hold: number }>(
+    `WITH x AS (
+       SELECT s.geo_country AS gc, COALESCE(s.geo_city, '') AS city, s.verdict, s.review_status,
+              CASE WHEN s.card_bin IS NOT NULL AND s.card_last4 IS NOT NULL THEN s.card_bin || '·' || s.card_last4 END AS card,
+              s.customer_ref AS acct
+       FROM tx_sessions s WHERE ${w.sql} AND s.geo_lat IS NOT NULL),
+     e AS (
+       SELECT gc, city, 'card' AS kind, card AS ent, verdict, review_status FROM x WHERE card IS NOT NULL
+       UNION ALL SELECT gc, city, 'account', acct, verdict, review_status FROM x WHERE acct IS NOT NULL AND acct NOT LIKE 'guest:%'),
+     pl AS (SELECT DISTINCT kind, ent, gc, city FROM e),
+     risk AS (
+       SELECT kind, ent, COUNT(*)::int AS n, COUNT(*) FILTER (WHERE verdict='DENY')::int AS deny,
+              COUNT(*) FILTER (WHERE verdict='HOLD' OR review_status IS NOT NULL)::int AS hold
+       FROM e GROUP BY kind, ent)
+     SELECT a.gc AS from_country, a.city AS from_city, b.gc AS to_country, b.city AS to_city, a.kind,
+            COUNT(DISTINCT a.ent)::int AS shared, SUM(r.n)::int AS sessions, SUM(r.deny)::int AS deny, SUM(r.hold)::int AS hold
+     FROM pl a JOIN pl b ON a.kind = b.kind AND a.ent = b.ent AND (a.gc, a.city) < (b.gc, b.city)
+     JOIN risk r ON r.kind = a.kind AND r.ent = a.ent
+     GROUP BY a.gc, a.city, b.gc, b.city, a.kind ORDER BY shared DESC LIMIT 300`,
+    w.params,
+  );
+  return { range: s.range in MAP_RANGES ? s.range : '7d', totals: totalsRows[0], countries, points, arcs, links };
 }
 
 /** Sessions from one shopper country (optionally one city), newest first. */

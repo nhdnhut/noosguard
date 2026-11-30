@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { qrDataUrl } from '../lib/qr';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import type { Db } from '../db';
@@ -48,6 +49,8 @@ type Vars = { Variables: { user: ConsoleUser } };
 
 const COOKIE = 'ng_session';
 const SESSION_HOURS = 12;
+/** A session nobody has used for this long is over (open pages refresh it). */
+const IDLE_MINUTES = 30;
 const loginByAccountIp = limiter(5, 5 * 60_000);
 const loginByIp = limiter(30, 15 * 60_000);
 const createBusinessByUser = limiter(10, 24 * 3600_000);
@@ -120,7 +123,7 @@ async function startSession(db: Db, c: Parameters<typeof setCookie>[0], userId: 
     sameSite: 'Strict',
     secure: env.mode === 'production',
     path: '/',
-    maxAge: SESSION_HOURS * 3600,
+    // No Max-Age: a browser-session cookie, gone when the browser closes.
   });
 }
 
@@ -134,6 +137,31 @@ async function mePayload(db: Db, u: ConsoleUser) {
     user: { id: u.id, email: u.email, name: u.name, role: u.role, platform: isPlatform(u) },
     memberships: memberships.map((m) => ({ tenantId: m.tenant_id, role: m.role, name: m.name, slug: m.slug })),
   };
+}
+
+/** Which console this request reached: the platform admin, the business
+    dashboard, or neither (one address for everything, as in development). */
+function consoleArea(c: { req: { header: (n: string) => string | undefined } }): 'admin' | 'dash' | null {
+  const hostOf = (u?: string) => {
+    try {
+      return u ? new URL(u).host.toLowerCase() : '';
+    } catch {
+      return '';
+    }
+  };
+  const admin = hostOf(process.env.NG_ADMIN_URL);
+  const dash = hostOf(process.env.NG_DASH_URL);
+  if (!admin || !dash || admin === dash) return null;
+  const host = (c.req.header('x-forwarded-host') ?? c.req.header('host') ?? '').split(',')[0].trim().toLowerCase();
+  return host === admin ? 'admin' : host === dash ? 'dash' : null;
+}
+
+/** NoosGuard staff sign in only at the platform admin address, businesses only
+    at the dashboard. Nothing ever carries a session from one to the other. */
+function requireOwnArea(c: { req: { header: (n: string) => string | undefined } }, u: ConsoleUser) {
+  const area = consoleArea(c);
+  if (area === 'dash' && isPlatform(u)) throw new ApiError(403, 'use_admin_host', 'NoosGuard staff sign in at the platform admin address.');
+  if (area === 'admin' && !isPlatform(u)) throw new ApiError(403, 'use_dash_host', 'Business accounts sign in at the dashboard address.');
 }
 
 /** Account page link for a person (staff use the platform admin). */
@@ -209,6 +237,12 @@ export function consoleRoutes(db: Db) {
       throw unauthorized('Email or password is incorrect.');
     }
     loginByAccountIp.reset(`${key}|${ip}`);
+    try {
+      requireOwnArea(c, u);
+    } catch (err) {
+      await db.query(`INSERT INTO login_events (user_id, email, ok, reason, ip, user_agent) VALUES ($1,$2,false,'wrong_address',$3,$4)`, [u.id, key, ip, ua]);
+      throw err;
+    }
     if (u.totp_enabled_at) {
       // Password is right; the session starts only after the authenticator code.
       await db.query(`INSERT INTO login_events (user_id, email, ok, reason, ip, user_agent) VALUES ($1,$2,true,'password_ok_awaiting_2fa',$3,$4)`, [u.id, key, ip, ua]);
@@ -233,6 +267,7 @@ export function consoleRoutes(db: Db) {
       [userId],
     );
     if (!u || u.disabled || !u.totp_secret_enc) throw unauthorized('Sign in again.');
+    requireOwnArea(c, u);
     const code = body.code.replace(/\s/g, '');
     let how = 'totp';
     // Each code works once: a step at or before the last accepted one is a replay.
@@ -387,11 +422,21 @@ export function consoleRoutes(db: Db) {
     const [u] = await db.query<ConsoleUser>(`SELECT id, email, name, role FROM users WHERE id=$1 AND NOT disabled`, [userId]);
     if (!u) throw forbidden('This account is disabled.');
     await securityMail(db, u.id, 'password_changed', { ip: clientIp(c), how: 'reset_link' }, (n) => c.req.header(n));
-    await startSession(db, c, u.id);
-    return c.json(await mePayload(db, u));
+    // Every session ended above; the person signs in again at their own address.
+    return c.json({ ok: true, area: isPlatform(u) ? 'admin' : 'dash', loginUrl: isPlatform(u) ? opsUrl('/ops/login') : dashUrl('/admin/login') });
   });
 
   /* ----------------------------------------------------- authenticated */
+
+  /** Ends this browser's session; also fine when there is none (a reopened page calls it). */
+  app.post('/auth/logout', async (c) => {
+    if (c.req.header('x-noosguard-console') !== '1') throw forbidden('Missing console request header.');
+    const token = getCookie(c, COOKIE);
+    if (token) await db.query(`DELETE FROM console_sessions WHERE token_hash=$1`, [sha256Hex(token)]);
+    deleteCookie(c, COOKIE, { path: '/' });
+    c.header('clear-site-data', '"cache"');
+    return c.json({ ok: true });
+  });
 
   /** Who is signed in on this host, without a 401 when nobody is (the console asks on every load). */
   app.get('/auth/state', async (c) => {
@@ -399,28 +444,10 @@ export function consoleRoutes(db: Db) {
     if (!token) return c.json({ user: null });
     const [u] = await db.query<ConsoleUser>(
       `SELECT u.id, u.email, u.name, u.role FROM console_sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND NOT u.disabled`,
-      [sha256Hex(token)],
+       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND COALESCE(s.last_seen_at, s.created_at) > NOW() - ($2 || ' minutes')::interval AND NOT u.disabled`,
+      [sha256Hex(token), String(IDLE_MINUTES)],
     );
     return c.json(u ? await mePayload(db, u) : { user: null });
-  });
-
-  /** Target host: trades a one-time handoff token for a session here, then goes to `next`. */
-  app.get('/auth/handoff', async (c) => {
-    const t = c.req.query('t') ?? '';
-    const next = c.req.query('next') ?? '/';
-    const safeNext = /^\/(?!\/)[A-Za-z0-9/_\-?=&%.]*$/.test(next) ? next : '/';
-    const [h] = /^[A-Za-z0-9_-]{30,80}$/.test(t)
-      ? await db.query<{ user_id: string; mfa: boolean; target: string }>(
-          `UPDATE auth_handoffs SET used_at=NOW() WHERE token_hash=$1 AND used_at IS NULL AND expires_at > NOW() RETURNING user_id, mfa, target`,
-          [sha256Hex(t)],
-        )
-      : [];
-    // One-time and 60 seconds; the intended host is kept for the audit trail.
-    if (!h) return c.redirect(safeNext.startsWith('/ops') ? '/ops/login' : '/admin/login', 302);
-    await audit(db, { id: h.user_id, label: 'session handoff' }, 'console.session_handoff', { detail: { to: h.target } });
-    await startSession(db, c, h.user_id, h.mfa);
-    return c.redirect(safeNext, 302);
   });
 
   app.use('*', async (c, next) => {
@@ -428,12 +455,12 @@ export function consoleRoutes(db: Db) {
     if (!token) throw unauthorized();
     const [u] = await db.query<ConsoleUser>(
       `SELECT u.id, u.email, u.name, u.role FROM console_sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND NOT u.disabled`,
-      [sha256Hex(token)],
+       WHERE s.token_hash=$1 AND s.expires_at > NOW() AND COALESCE(s.last_seen_at, s.created_at) > NOW() - ($2 || ' minutes')::interval AND NOT u.disabled`,
+      [sha256Hex(token), String(IDLE_MINUTES)],
     );
     if (!u) throw unauthorized('Session expired. Please sign in again.');
     void db
-      .query(`UPDATE console_sessions SET last_seen_at=NOW() WHERE token_hash=$1 AND (last_seen_at IS NULL OR last_seen_at < NOW() - interval '5 minutes')`, [sha256Hex(token)])
+      .query(`UPDATE console_sessions SET last_seen_at=NOW() WHERE token_hash=$1 AND (last_seen_at IS NULL OR last_seen_at < NOW() - interval '1 minute')`, [sha256Hex(token)])
       .catch(() => undefined);
     if (c.req.method !== 'GET' && c.req.header('x-noosguard-console') !== '1') {
       throw forbidden('Missing console request header.');
@@ -466,31 +493,7 @@ export function consoleRoutes(db: Db) {
     c.res = new Response(masked, { status: c.res.status, headers });
   });
 
-  app.post('/auth/logout', async (c) => {
-    const token = getCookie(c, COOKIE);
-    if (token) await db.query(`DELETE FROM console_sessions WHERE token_hash=$1`, [sha256Hex(token)]);
-    deleteCookie(c, COOKIE, { path: '/' });
-    return c.json({ ok: true });
-  });
-
   app.get('/auth/me', async (c) => c.json(await mePayload(db, c.get('user'))));
-
-  /** Origin host: a one-time token (60 s) to carry this session to another console host. */
-  app.post('/auth/handoff', async (c) => {
-    const body = parse(z.object({ to: z.string().url().max(500) }), await readJson(c));
-    const target = new URL(body.to);
-    const allowed = (process.env.NG_CONSOLE_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
-    if (target.protocol !== 'https:' || !allowed.includes(target.host.toLowerCase())) throw badRequest('Unknown console address.');
-    const token = getCookie(c, COOKIE);
-    const [cur] = await db.query<{ mfa: boolean }>(`SELECT mfa FROM console_sessions WHERE token_hash=$1`, [token ? sha256Hex(token) : '']);
-    const raw = randomToken(32).replace(/[^A-Za-z0-9_-]/g, 'x');
-    await db.query(`INSERT INTO auth_handoffs (token_hash, user_id, mfa, target, expires_at) VALUES ($1,$2,$3,$4, NOW() + interval '60 seconds')`, [
-      sha256Hex(raw), c.get('user').id, Boolean(cur?.mfa), target.host.toLowerCase(),
-    ]);
-    await db.query(`DELETE FROM auth_handoffs WHERE expires_at < NOW() - interval '1 hour'`);
-    const next = `${target.pathname}${target.search}`;
-    return c.json({ url: `${target.origin}/api/auth/handoff?t=${raw}&next=${encodeURIComponent(next)}` });
-  });
 
   /* ------------------------------------------------ account security */
 
@@ -510,7 +513,8 @@ export function consoleRoutes(db: Db) {
     const secret = newTotpSecret();
     await db.query(`UPDATE users SET totp_secret_enc=$2 WHERE id=$1`, [u.id, encryptSecret(secret)]);
     const uri = otpauthUri(secret, u.email);
-    return c.json({ secret, uri, qr: `/sdk/qr.svg?u=${encodeURIComponent(uri)}` });
+    // The QR is drawn here and sent inline: the secret never goes into a URL (logs, caches).
+    return c.json({ secret, uri, qr: qrDataUrl(uri) });
   });
 
   /** Step 2: the first code turns it on and returns ten one-time recovery codes (shown once). */
@@ -746,6 +750,13 @@ export function consoleRoutes(db: Db) {
       body.platform,
     ]);
     await db.query(`UPDATE tenants SET onboarding = onboarding || '{"site": true}'::jsonb WHERE id=$1`, [t.tenant.id]);
+    // The shop's own page may use the publishable key and noosguard.js (HTTPS only;
+    // localhost keeps its plain-HTTP origin for development).
+    const origin = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(domain) ? `http://${domain}` : `https://${domain}`;
+    await db.query(
+      `UPDATE tenants SET allowed_origins = array_append(COALESCE(allowed_origins, '{}'), $2) WHERE id=$1 AND NOT ($2 = ANY(COALESCE(allowed_origins, '{}')))`,
+      [t.tenant.id, origin],
+    );
     await audit(db, t.actor, 'site.created', { tenantId: t.tenant.id, target: domain });
     return c.json({ id }, 201);
   });

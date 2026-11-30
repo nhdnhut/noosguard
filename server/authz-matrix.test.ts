@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app';
 import { migrate, openDb, type Db } from './db';
@@ -16,7 +17,7 @@ const FAKE = '00000000-0000-4000-8000-000000000000';
 
 /** Routes anyone may call without a console session. */
 const PUBLIC = [
-  /^\/api\/auth\/(login|login\/2fa|signup|forgot|reset|state|handoff)$/,
+  /^\/api\/auth\/(login|login\/2fa|signup|forgot|reset|state|logout)$/,
   /^\/api\/public\//,
   /^\/api\/internal\//, // runner token, checked separately
 ];
@@ -124,28 +125,51 @@ describe('authorization matrix', () => {
   });
 });
 
-describe('session handoff between console hosts', () => {
-  it('a one-time token carries the session to an allowed host, once', async () => {
-    process.env.NG_CONSOLE_HOSTS = 'dash.ng.test,admin.ng.test';
-    const bad = await app.request('/api/auth/handoff', { method: 'POST', headers: { cookie: cookies.owner, 'content-type': 'application/json', 'x-noosguard-console': '1' }, body: JSON.stringify({ to: 'https://evil.test/ops' }) });
-    expect(bad.status).toBe(400);
-    const r = await app.request('/api/auth/handoff', { method: 'POST', headers: { cookie: cookies.owner, 'content-type': 'application/json', 'x-noosguard-console': '1' }, body: JSON.stringify({ to: 'https://admin.ng.test/ops?x=1' }) });
-    const { url } = await r.json();
-    const u = new URL(url);
-    expect(u.host).toBe('admin.ng.test');
-    const first = await app.request(u.pathname + u.search);
-    expect(first.status).toBe(302);
-    expect(first.headers.get('location')).toBe('/ops?x=1');
-    const sess = first.headers.get('set-cookie')!.split(';')[0];
-    expect((await (await app.request('/api/auth/state', { headers: { cookie: sess } })).json()).user.email).toBe('owner@amazoo.local');
-    const again = await app.request(u.pathname + u.search);
-    expect(again.headers.get('set-cookie')).toBeNull();
-    expect(again.headers.get('location')).toBe('/ops/login');
-    expect((await (await app.request('/api/auth/state')).json()).user).toBeNull();
+describe('each account signs in only at its own address', () => {
+  const at = (host: string, email: string, password: string) =>
+    app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-host': host }, body: JSON.stringify({ email, password }) });
+  it('staff only at the platform admin, businesses only at the dashboard; no session is ever carried across', async () => {
+    process.env.NG_ADMIN_URL = 'https://admin.ng.test';
+    process.env.NG_DASH_URL = 'https://dash.ng.test';
+    const staffAtDash = await at('dash.ng.test', 'admin@noosguard.local', 'NoosGuard!2026-demo');
+    expect(staffAtDash.status).toBe(403);
+    expect((await staffAtDash.json()).error.code).toBe('use_admin_host');
+    expect(staffAtDash.headers.get('set-cookie')).toBeNull();
+    const ownerAtAdmin = await at('admin.ng.test', 'owner@amazoo.local', 'NoosGuard!2026-demo');
+    expect(ownerAtAdmin.status).toBe(403);
+    expect((await ownerAtAdmin.json()).error.code).toBe('use_dash_host');
+    expect(ownerAtAdmin.headers.get('set-cookie')).toBeNull();
+    expect((await at('admin.ng.test', 'admin@noosguard.local', 'NoosGuard!2026-demo')).status).toBe(200);
+    expect((await at('dash.ng.test', 'owner@amazoo.local', 'NoosGuard!2026-demo')).status).toBe(200);
+    // The old cross-address handoff is gone.
+    expect((await app.request('/api/auth/handoff?t=' + 'x'.repeat(40))).status).not.toBe(302);
+    delete process.env.NG_ADMIN_URL;
+    delete process.env.NG_DASH_URL;
   });
-  it('the next path cannot leave the host', async () => {
-    const r = await app.request('/api/auth/handoff?t=' + 'x'.repeat(40) + '&next=' + encodeURIComponent('//evil.test/x'));
-    expect(r.headers.get('location')).toBe('/admin/login');
+  it('logout works signed out, but only from the console (CSRF)', async () => {
+    expect((await app.request('/api/auth/logout', { method: 'POST', headers: { 'x-noosguard-console': '1' } })).status).toBe(200);
+    const cookie = await login('owner@amazoo.local', 'NoosGuard!2026-demo');
+    expect((await app.request('/api/auth/logout', { method: 'POST', headers: { cookie } })).status).toBe(403);
+    expect((await app.request('/api/auth/me', { headers: { cookie } })).status).toBe(200);
+  });
+  it('the session cookie lives only as long as the browser, and an unused session expires', async () => {
+    const r = await app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'owner@amazoo.local', password: 'NoosGuard!2026-demo' }) });
+    const set = r.headers.get('set-cookie')!;
+    expect(set).not.toMatch(/Max-Age|Expires/i);
+    const cookie = set.split(';')[0];
+    expect((await app.request('/api/auth/me', { headers: { cookie } })).status).toBe(200);
+    await db.query(`UPDATE console_sessions SET last_seen_at = NOW() - interval '31 minutes' WHERE token_hash=$1`, [createHash('sha256').update(cookie.split('=')[1]).digest('hex')]);
+    expect((await app.request('/api/auth/me', { headers: { cookie } })).status).toBe(401);
+    expect((await (await app.request('/api/auth/state', { headers: { cookie } })).json()).user).toBeNull();
+  });
+  it('after logout the session is dead and nothing is cached', async () => {
+    const cookie = await login('owner@amazoo.local', 'NoosGuard!2026-demo');
+    const me = await app.request('/api/auth/me', { headers: { cookie } });
+    expect(me.headers.get('cache-control')).toBe('no-store');
+    const out = await app.request('/api/auth/logout', { method: 'POST', headers: { cookie, 'x-noosguard-console': '1', 'content-type': 'application/json' }, body: '{}' });
+    expect(out.headers.get('clear-site-data')).toBe('"cache"');
+    expect((await app.request('/api/auth/me', { headers: { cookie } })).status).toBe(401);
+    expect((await (await app.request('/api/auth/state', { headers: { cookie } })).json()).user).toBeNull();
   });
 });
 

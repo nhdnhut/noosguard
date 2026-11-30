@@ -1,4 +1,5 @@
 import type { Db, Queryable } from '../db';
+import { qrDataUrl } from '../lib/qr';
 import { env } from '../env';
 import { decryptSecret, hmacHex, randomToken } from '../lib/crypto';
 import { ApiError, conflict, notFound } from '../lib/http';
@@ -129,7 +130,7 @@ export async function pageView(db: Db, id: string) {
           approvalId: approval.id,
           status: approval.status,
           approveUrl: `${env.publicUrl}/id/approve/${approval.id}`,
-          qrUrl: `${env.publicUrl}/sdk/qr.svg?u=${encodeURIComponent(`${env.publicUrl}/id/approve/${approval.id}`)}`,
+          qrUrl: qrDataUrl(`${env.publicUrl}/id/approve/${approval.id}`),
         }
       : null,
   };

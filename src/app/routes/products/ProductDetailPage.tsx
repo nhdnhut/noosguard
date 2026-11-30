@@ -196,7 +196,7 @@ export default function ProductDetailPage({ forcedSlug }: { forcedSlug?: Product
                 <div
                   role="group"
                   aria-label={detailWidgets.noosid.modeToggleLabel}
-                  className="inline-flex gap-1 rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-1"
+                  className="inline-flex max-w-full flex-wrap gap-1 rounded-full border border-[var(--ng-border-subtle)] bg-[var(--ng-bg-inset)] p-1"
                 >
                   <button
                     type="button"

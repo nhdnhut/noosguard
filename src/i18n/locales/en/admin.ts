@@ -99,7 +99,7 @@ export const adminEn: AdminMessages = {
   },
   integrations: {
     title: 'Integration Management',
-    subtitle: 'Inspect REST contracts, Web SDK references, planned webhooks, and mobile attestation channels.',
+    subtitle: 'Inspect REST contracts, Web SDK references and webhooks.',
     securityBoundaryNotice:
       'Mandatory Security Boundary: Production API secrets are never rendered in browser code, and fake client-side key generation is intentionally disabled. Secret provisioning belongs strictly to server-side KMS/HSM.',
     environmentAll: 'All Environments',

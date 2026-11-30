@@ -13,6 +13,9 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
+		# Stop Cloudflare rewriting pages (its email obfuscation injects a script
+		# our CSP blocks, leaving "[email protected]" where an address should be).
+		+Cache-Control "no-transform"
 	}
 	encode zstd gzip
 }
@@ -23,6 +26,10 @@ http://{$NG_DOMAIN} {
 	handle @edge {
 		reverse_proxy noosguard:8787 {
 			header_up X-Forwarded-For {http.request.header.X-Ng-Client-Ip}
+			# The public address the visitor used (set by the Worker; trusted only
+			# with the edge secret). Caddy would otherwise put the tunnel's host here.
+			header_up X-Forwarded-Host {http.request.header.X-Ng-Host}
+			header_up -X-Ng-Host
 			header_up X-Forwarded-Proto https
 			header_up -X-Ng-Edge-Secret
 			# While a container restarts (deploys), hold the request and retry

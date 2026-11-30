@@ -72,6 +72,9 @@ describe('forgot password', () => {
     const token = decodeURIComponent(link);
     const r1 = await post('/auth/reset', { token, password: 'a-brand-new-pass-1' });
     expect(r1.status).toBe(200);
+    // A reset never signs anyone in: the person logs in again.
+    expect(r1.headers.get('set-cookie')).toBeNull();
+    expect((await r1.json()).loginUrl).toMatch(/\/admin\/login$/);
     const r2 = await post('/auth/reset', { token, password: 'another-new-pass-2' });
     expect((await r2.json()).error.code).toBe('reset_invalid');
     const login = await post('/auth/login', { email: 'lan@shop.vn', password: 'a-brand-new-pass-1' });
@@ -83,5 +86,24 @@ describe('forgot password', () => {
     let last = 0;
     for (let i = 0; i < 6; i++) last = (await post('/auth/forgot', { email: 'x@shop.vn' }, '192.0.2.50')).status;
     expect(last).toBe(429);
+  });
+});
+
+describe('adding a shop site', () => {
+  it('also allows that shop to use the publishable key (its https origin), once', async () => {
+    const r = await post('/auth/signup', { accountType: 'BUSINESS', company: 'Site Shop', name: 'Site Owner', email: 'site@shop.vn', password: 'Site-shop-pass-2026' }, '198.51.100.77');
+    const cookie = r.headers.get('set-cookie')!.split(';')[0];
+    const { tenantId } = await r.json();
+    const add = (domain: string) =>
+      app.request(`/api/tenants/${tenantId}/sites?tenant=${tenantId}&mode=test`, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json', 'x-noosguard-console': '1' },
+        body: JSON.stringify({ name: 'Shop', domain }),
+      });
+    expect((await add('https://shop.lumen.vn')).status).toBe(201);
+    expect((await add('shop.lumen.vn')).status).toBe(201);
+    const t = await (await app.request('/api/tenants', { headers: { cookie } })).json();
+    const origins = t.tenants.find((x: { id: string }) => x.id === tenantId).allowed_origins;
+    expect(origins.filter((o: string) => o === 'https://shop.lumen.vn')).toHaveLength(1);
   });
 });

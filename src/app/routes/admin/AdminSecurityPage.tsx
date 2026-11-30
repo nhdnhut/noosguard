@@ -60,7 +60,7 @@ export default function AdminSecurityPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={s.title} subtitle={s.subtitle} />
-      <div role="tablist" aria-label={s.title} className="inline-flex gap-1.5 rounded-full border border-[var(--ng-admin-border)] p-1">
+      <div role="tablist" aria-label={s.title} className="inline-flex max-w-full gap-1.5 overflow-x-auto rounded-full border border-[var(--ng-admin-border)] p-1 [&>*]:shrink-0">
         {(['shield', 'pulse', 'audit'] as const).map((id) => (
           <button
             key={id}

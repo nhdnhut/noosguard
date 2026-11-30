@@ -286,6 +286,8 @@ export const platformEn = {
     lastRun: 'Last end-to-end run',
   },
   reset: {
+    done: 'Password changed. Every earlier session has ended — sign in again with the new password.',
+    signIn: 'Sign in',
     title: 'Set your password',
     subtitle: 'Choose a password of at least 10 characters.',
     password: 'New password',

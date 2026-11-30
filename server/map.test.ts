@@ -76,6 +76,18 @@ describe('location and the transaction map', () => {
     expect(list.sessions[0].id).toBe(start.sessionId);
   });
 
+  it('links places that share the same card (matching on the map)', async () => {
+    const card = { bin: '545454', last4: '9911', fingerprint: crypto.randomBytes(12).toString('hex') };
+    for (const [city, lat, lon, country] of [['Hà Nội', '21.03', '105.85', 'VN'], ['Frankfurt', '50.11', '8.68', 'DE']]) {
+      const deviceRef = `dev_${crypto.randomUUID().slice(0, 8)}`;
+      await devicePing(deviceRef, { 'x-ng-geo-country': country, 'x-ng-geo-city': encodeURIComponent(city), 'x-ng-geo-lat': lat, 'x-ng-geo-lon': lon });
+      await ng.checkout.start({ orderRef: `LINK-${Date.now()}-${country}`, amountCents: 4200, currency: 'USD', customerRef: `c:${crypto.randomUUID()}`, deviceRef, card });
+    }
+    const map = await (await app.request(`/api/map?tenant=${tenantId}&mode=test&range=24h`, { headers: { cookie } })).json();
+    const link = map.links.find((l: { kind: string; from_city: string; to_city: string }) => l.kind === 'card' && [l.from_city, l.to_city].sort().join('|') === 'Frankfurt|Hà Nội');
+    expect(link).toMatchObject({ shared: 1, sessions: 2 });
+  });
+
   it('ignores location headers unless they come through the trusted edge, and needs an allowed origin', async () => {
     process.env.NG_TRUST_GEO = 'false';
     const deviceRef = `dev_${crypto.randomUUID().slice(0, 8)}`;

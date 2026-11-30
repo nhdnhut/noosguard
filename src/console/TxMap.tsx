@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { geoCentroid, geoEqualEarth, geoGraticule10, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
@@ -8,6 +8,33 @@ import world from 'world-atlas/countries-110m.json';
 import { useI18n } from '../i18n/I18nProvider';
 import { NUMERIC_TO_ALPHA2 } from './isoCountries';
 import { usePoll } from './usePoll';
+import type { GeoLink } from './GeoMap';
+
+// The map code loads on demand; one retry covers a flaky connection, then a
+// clear message with a reload button instead of a broken page.
+const GeoMap = lazy(() =>
+  import('./GeoMap')
+    .catch(() => new Promise<typeof import('./GeoMap')>((ok, fail) => setTimeout(() => import('./GeoMap').then(ok, fail), 1500)))
+    .then((m) => ({ default: m.GeoMap }))
+    .catch(() => ({
+      default: () => (
+        <div className="flex h-[520px] flex-col items-center justify-center gap-3 bg-[#08101f] text-sm text-white/80">
+          <p>Map could not load · Không tải được bản đồ</p>
+          <button type="button" className="border border-white/40 px-3 py-1.5 text-xs font-semibold hover:bg-white/10" onClick={() => window.location.reload()}>
+            ↻
+          </button>
+        </div>
+      ),
+    })),
+);
+const hasWebgl = (() => {
+  try {
+    const c = document.createElement('canvas');
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+})();
 import { fill, fmtMoney, fmtTime, LoadState, Panel, Pill, Table, Td, verdictTone } from './ui';
 
 /* Transaction map. Countries shaded by volume (one hue); city clusters as
@@ -27,6 +54,7 @@ interface MapPayload {
   countries: Array<Counts & { country: string }>;
   points: Array<Counts & { country: string; city: string | null; lat: number; lon: number }>;
   arcs: Array<Counts & { from: string; to: string }>;
+  links: GeoLink[];
 }
 interface SessionRow {
   id: string;
@@ -70,6 +98,8 @@ export function TxMap({ base, sessionHref, extraQuery = '', controls }: { base: 
   const [view, setView] = useState<'map' | 'table'>('map');
   const [pick, setPick] = useState<{ country: string; city: string | null } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
+  const [proj, setProj] = useState<'globe' | 'mercator'>('globe');
+  const [focus, setFocus] = useState<{ lon: number; lat: number; zoom: number; key: number } | null>(null);
   const sep = base.includes('?') ? '&' : '?';
   const q = `range=${range}${verdict ? `&verdict=${verdict}` : ''}${extraQuery}`;
   const { data, error, loading, reload } = usePoll<MapPayload>(`${base}/map${sep}${q}`, 30_000);
@@ -89,10 +119,23 @@ export function TxMap({ base, sessionHref, extraQuery = '', controls }: { base: 
       return a2;
     }
   };
+  const glHover = (h: { kind: 'point' | 'arc' | 'link'; i: number } | null) => {
+    if (!h || !data) return setHover(null);
+    if (h.kind === 'point') {
+      const p = data.points[h.i];
+      return p && setHover(`${p.city ?? name(p.country)} · ${fill(m.tip, { n: p.sessions, a: p.allow, h: p.hold, d: p.deny })}`);
+    }
+    if (h.kind === 'arc') {
+      const a = data.arcs[h.i];
+      return a && setHover(`${name(a.from)} → ${name(a.to)} · ${m.arcLegend} · ${fill(m.tip, { n: a.sessions, a: a.allow, h: a.hold, d: a.deny })}`);
+    }
+    const l = data.links[h.i];
+    return l && setHover(fill(m.linkTip, { a: l.from_city || name(l.from_country), b: l.to_city || name(l.to_country), n: l.shared, kind: l.kind === 'card' ? m.linkCard : m.linkAccount, s: l.sessions, d: l.deny }));
+  };
   const pct = (n: number, d: number) => (!d ? '—' : n && n / d < 0.01 ? '<1%' : `${Math.round((n / d) * 100)}%`);
 
   const seg = <T extends string>(value: T, options: Array<[T, string]>, onChange: (v: T) => void, label: string) => (
-    <div role="radiogroup" aria-label={label} className="inline-flex border border-[var(--ng-admin-border)]">
+    <div role="radiogroup" aria-label={label} className="inline-flex border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)]">
       {options.map(([v, l]) => (
         <button
           key={v || 'all'}
@@ -121,12 +164,13 @@ export function TxMap({ base, sessionHref, extraQuery = '', controls }: { base: 
         <LoadState loading={loading} error={error} onRetry={reload} />
       ) : (
         <>
-          <dl className="grid grid-cols-3 border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)]">
+          <dl className="grid grid-cols-2 sm:grid-cols-4 border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)]">
             {(
               [
                 [m.sessions, String(data.totals.sessions)],
                 [m.located, `${data.totals.located} · ${pct(data.totals.located, data.totals.sessions)}`],
                 [m.mismatch, String(data.totals.mismatch)],
+                [m.links, String((data.links ?? []).length)],
               ] as const
             ).map(([k, v], i) => (
               <div key={k} className={`p-3 ${i ? 'border-l border-[var(--ng-admin-border)]' : ''}`}>
@@ -141,6 +185,31 @@ export function TxMap({ base, sessionHref, extraQuery = '', controls }: { base: 
             <Panel title={m.title}>
               {view === 'map' ? (
                 <div className="relative -m-4">
+                  {hasWebgl ? (
+                    <>
+                      <div className="absolute left-3 top-3 z-10 flex flex-wrap gap-2">
+                        {seg(proj, [['globe', m.globe], ['mercator', m.flat]], setProj, m.projection)}
+                        <div className="inline-flex border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)]">
+                          <button type="button" className="px-3 py-1.5 text-xs font-semibold hover:bg-[var(--ng-admin-hover)]" onClick={() => setFocus({ lon: 106.2, lat: 15.8, zoom: 4.3, key: Date.now() })}>
+                            {m.focusVn}
+                          </button>
+                          <button type="button" className="border-l border-[var(--ng-admin-border)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--ng-admin-hover)]" onClick={() => setFocus({ lon: 60, lat: 20, zoom: 1.3, key: Date.now() })}>
+                            {m.focusWorld}
+                          </button>
+                        </div>
+                      </div>
+                      <Suspense fallback={<div className="h-[520px] animate-pulse bg-[#08101f]" aria-hidden="true" />}>
+                        <GeoMap
+                          data={{ countries: data.countries, points: data.points, arcs: data.arcs, links: data.links ?? [] }}
+                          projection={proj}
+                          focus={focus}
+                          label={fill(m.aria, { n: data.totals.located })}
+                          onHover={glHover}
+                          onPick={(p) => setPick({ country: p.country, city: p.city })}
+                        />
+                      </Suspense>
+                    </>
+                  ) : (
                   <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={fill(m.aria, { n: data.totals.located })} className="block h-auto w-full bg-[var(--ng-admin-elevated)]">
                     <path d={path(geoGraticule10()) ?? ''} fill="none" stroke="var(--ng-admin-border)" strokeWidth={0.5} />
                     {land.features.map((f) => {
@@ -204,6 +273,7 @@ export function TxMap({ base, sessionHref, extraQuery = '', controls }: { base: 
                       );
                     })}
                   </svg>
+                  )}
                   <p aria-live="polite" className="min-h-[34px] border-t border-[var(--ng-admin-border)] px-4 py-2 font-mono-tabular text-[11.5px] text-[var(--ng-admin-text-secondary)]">
                     {hover ?? m.hint}
                   </p>
@@ -224,6 +294,12 @@ export function TxMap({ base, sessionHref, extraQuery = '', controls }: { base: 
                         <path d="M1 7 Q11 -2 21 7" fill="none" stroke="var(--ng-review)" strokeWidth="1.5" strokeDasharray="3 2" />
                       </svg>
                       {m.arcLegend}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <svg width="22" height="8" aria-hidden="true">
+                        <path d="M1 7 Q11 -2 21 7" fill="none" stroke="#60a5fa" strokeWidth="2" />
+                      </svg>
+                      {m.linkLegend}
                     </span>
                   </div>
                 </div>

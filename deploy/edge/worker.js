@@ -21,11 +21,6 @@ function canonical(request, url, env) {
   else if (p === '/' && url.host === env.ID_HOST) { host = env.ID_HOST; path = '/id'; }
   else if (p === '/' && env.ADMIN_HOST && url.host === env.ADMIN_HOST) { host = env.ADMIN_HOST; path = '/ops'; }
   if (host === url.host && path === p) return null;
-  // Between the two console addresses (dash ↔ admin) with a session: serve the
-  // app here so it can carry the session over with a one-time handoff token.
-  // A plain redirect would land on the other address signed out.
-  const consoles = [env.DASH_HOST, env.ADMIN_HOST].filter(Boolean);
-  if (consoles.includes(url.host) && consoles.includes(host) && /(^|;\s*)ng_session=/.test(request.headers.get('cookie') ?? '')) return null;
   return Response.redirect(`https://${host}${path}${url.search}`, 302);
 }
 
@@ -40,6 +35,8 @@ export default {
     headers.set('x-ng-edge-secret', env.EDGE_SECRET);
     headers.set('x-ng-client-ip', request.headers.get('cf-connecting-ip') ?? '');
     headers.set('x-forwarded-host', url.host);
+    // Cloudflare rewrites X-Forwarded-Host on the way to the tunnel; this one arrives intact.
+    headers.set('x-ng-host', url.host);
     // Visitor location from the edge; never trust what the client sent.
     for (const h of ['x-ng-geo-country', 'x-ng-geo-city', 'x-ng-geo-lat', 'x-ng-geo-lon']) headers.delete(h);
     const cf = request.cf || {};

@@ -11,7 +11,7 @@ import { errorResponse } from './lib/http';
 import { consoleRoutes } from './routes/console';
 import { v1Routes } from './routes/v1';
 import { noosidRoutes } from './routes/noosid';
-import QRCode from 'qrcode';
+import { qrSvg } from './lib/qr';
 import { setLabTransport } from './services/lab/runner';
 import { setApprovalNotifier } from './services/noosid';
 import { statusReport } from './services/monitor';
@@ -45,6 +45,7 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   app.use('*', async (c, next) => {
     await next();
     c.header('x-content-type-options', 'nosniff');
+    if (c.req.path.startsWith('/api/') && !c.res.headers.get('cache-control')) c.header('cache-control', 'no-store');
     c.header('referrer-policy', 'strict-origin-when-cross-origin');
     if (!c.req.path.startsWith('/sdk/') && !c.res.headers.get('x-frame-options')) c.header('x-frame-options', 'DENY');
     // The console, site and NoosID pages load only our own bundles (plus Google
@@ -104,7 +105,7 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   app.get('/sdk/qr.svg', async (c) => {
     const u = c.req.query('u') ?? '';
     if (!u.startsWith(`${env.publicUrl}/id/`) || u.length > 300) return c.text('Unsupported QR payload.', 400);
-    const svg = await QRCode.toString(u, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0b1b33', light: '#ffffff' } });
+    const svg = qrSvg(u);
     c.header('content-type', 'image/svg+xml');
     c.header('cache-control', 'public, max-age=600');
     c.header('cross-origin-resource-policy', 'cross-origin');
@@ -158,6 +159,45 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   app.route('/api/public/inquiries', inquiryRoutes(db));
   app.route('/api', consoleRoutes(db));
 
+  /* Crawlers: the public site is indexable and lists its pages; the consoles,
+     NoosID and the API are not. Built from the address the request came to. */
+  const SITE_PAGES = ['/', '/platform', '/enterprise', '/products', '/products/noosid', '/products/noosai', '/products/api', '/products/noosshield', '/products/noospulse', '/solutions', '/ecosystem', '/about', '/contact', '/architecture', '/security', '/privacy', '/terms'];
+  const siteHost = () => {
+    try {
+      return new URL(process.env.NG_SITE_URL ?? '').host;
+    } catch {
+      return '';
+    }
+  };
+  const requestHost = (c: { req: { header: (n: string) => string | undefined } }) => (c.req.header('x-forwarded-host') ?? c.req.header('host') ?? '').split(',')[0].trim();
+  app.get('/robots.txt', (c) => {
+    const host = requestHost(c);
+    const isSite = !siteHost() || host === siteHost();
+    c.header('cache-control', 'public, max-age=3600');
+    return c.text(
+      isSite
+        ? `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /ops\nDisallow: /id\nDisallow: /api/\nDisallow: /pay/\n\nSitemap: https://${host}/sitemap.xml\n`
+        : 'User-agent: *\nDisallow: /\n',
+    );
+  });
+  /** RFC 9116: where to report a security problem. */
+  app.get('/.well-known/security.txt', (c) => {
+    const site = process.env.NG_SITE_URL ?? `https://${requestHost(c)}`;
+    const expires = new Date(Date.now() + 180 * 86400_000).toISOString().slice(0, 10);
+    return c.text(
+      `Contact: mailto:${process.env.NG_STAFF_EMAIL || 'contact.noosforgelab@gmail.com'}\nExpires: ${expires}T00:00:00.000Z\nPreferred-Languages: vi, en\nCanonical: ${site}/.well-known/security.txt\nPolicy: ${site}/security\n`,
+    );
+  });
+  app.get('/sitemap.xml', (c) => {
+    const host = requestHost(c);
+    if (siteHost() && host !== siteHost()) return c.text('Not found', 404);
+    c.header('content-type', 'application/xml; charset=utf-8');
+    c.header('cache-control', 'public, max-age=3600');
+    return c.body(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PAGES.map((p) => `  <url><loc>https://${host}${p}</loc></url>`).join('\n')}\n</urlset>\n`,
+    );
+  });
+
   if (opts.serveSpa) {
     const root = path.resolve(env.staticDir);
     app.use('/assets/*', serveStatic({ root }));
@@ -167,6 +207,8 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
       if (file.startsWith(root) && fs.existsSync(file) && fs.statSync(file).isFile()) {
         return serveStatic({ root })(c, next);
       }
+      // A missing file (a path with an extension) is a real 404, not the app page.
+      if (/\.[a-z0-9]{2,5}$/i.test(c.req.path)) return c.text('Not found', 404);
       const index = path.join(root, 'index.html');
       if (!fs.existsSync(index)) return c.text('Console build not found. Run npm run build.', 404);
       return c.html(fs.readFileSync(index, 'utf8'));
