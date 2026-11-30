@@ -651,6 +651,35 @@ if (want('assist')) {
   await as.sleep(1200);
   as.mark('tx');
   await askAssistant(as, 'Phân tích quá trình xử lý và hành vi của đơn bị giữ gần nhất. Có đáng ngờ không, nên làm gì?', 'a');
+
+  // Agentic: say what to do; the assistant prepares it; the owner agrees.
+  await as.type(ap.locator('#ng-assistant-input'), 'Mở hồ sơ gian lận cho đơn này và giao cho tôi.', 1.6);
+  await as.sleep(300);
+  as.log.keys.push({ t: now(), kind: 'key' });
+  await ap.keyboard.press('Enter');
+  as.mark('g_ask');
+  const proposal = ap.getByRole('group', { name: 'Đề xuất thao tác' }).last();
+  await proposal.waitFor({ timeout: 240_000 });
+  await ap.getByRole('button', { name: 'Gửi' }).waitFor({ timeout: 240_000 });
+  await proposal.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  await as.sleep(700);
+  as.mark('g_card');
+  await as.point(proposal.locator('p').nth(1));
+  await as.sleep(2200);
+  await as.click(proposal.getByRole('button', { name: 'Đồng ý' }));
+  await proposal.getByText('Đã thực hiện').waitFor({ timeout: 30_000 });
+  await as.sleep(900);
+  as.mark('g_done');
+  await as.sleep(1400);
+  await as.click(proposal.getByRole('link', { name: 'Mở trang' }));
+  await as.settle();
+  await as.ready();
+  await as.sleep(600);
+  as.mark('g_case');
+  const assigned = ap.getByText(/momotech|owner@amazoo/).first();
+  if (await assigned.count()) await as.point(assigned);
+  await as.sleep(2800);
+  as.mark('g_end');
   await as.save();
 }
 

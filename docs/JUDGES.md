@@ -1,36 +1,28 @@
 # Hướng dẫn cho Ban giám khảo · Judge guide
 
-> Địa chỉ thật được điền sau khi triển khai (`deploy/bootstrap.sh` in ra đầy đủ).
-> Real URLs are filled in after deployment (`deploy/bootstrap.sh` prints them).
+Bản in 1 trang: `docs/submission/NoosGuard-HuongDan.pdf` (nguồn: `docs/submission/guide.html`).
 
-| | Địa chỉ | Tài khoản |
+| Ứng dụng | Địa chỉ | Tài khoản (mật khẩu chung do ban tổ chức nhận trong hướng dẫn) |
 |---|---|---|
-| Console NoosGuard | `https://<NG_DOMAIN>/admin` | Trang đăng nhập liệt kê sẵn tài khoản demo — bấm để điền. Hoặc **tự tạo doanh nghiệp** ở "Tạo tài khoản doanh nghiệp". |
-| App NoosID (điện thoại) | `https://<NG_DOMAIN>/id` | Tự tạo bằng passkey (Face ID / vân tay / khóa bảo mật). |
-| Cửa hàng Amazoo | `https://<SHOP_DOMAIN>` | Khách: `alex.customer@amazoo.local` / `AmazooShop!2026` |
-| Admin Amazoo | `https://<SHOP_DOMAIN>/admin` | `admin@amazoo.local` (xem), `finance@amazoo.local` (duyệt/từ chối đơn bị giữ) — mật khẩu do ban tổ chức cung cấp |
+| Website | https://site.noosguard.workers.dev | — |
+| Dashboard doanh nghiệp | https://dash.noosguard.workers.dev/admin | `momotech-admin-dash` (chủ Amazoo, NoosForge Store, WP Test Shop) — hoặc tự tạo tài khoản |
+| Quản trị nền tảng | https://admin.noosguard.workers.dev/ops | `momotech-admin-site` |
+| NoosID | https://id.noosguard.workers.dev | `momotech-admin-noosid` (“Đăng nhập dành cho giám khảo”) — hoặc tạo bằng passkey |
+| Amazoo | https://amazoo.noosguard.workers.dev | mua: `momotech-user-amazoo` · quản trị: `momotech-admin-amazoo` |
+| NoosForge Merch | https://merch.noosguard.workers.dev | quản trị: `momotech-admin-merch` |
 
-Dữ liệu demo đã được nạp sẵn: 10.000 thẻ giả lập, 300 khách hàng với điện thoại ảo, các lượt tấn công và một mô hình NoosAI đã huấn luyện, đã qua phê duyệt hai người.
+Tài khoản giám khảo được tạo từ biến môi trường khi khởi động (`NG_JUDGE_*`, `AMAZOO_JUDGE_*`,
+`STORE_JUDGE_*`); trang đăng nhập không công khai tài khoản hay mật khẩu nào.
 
-## Kịch bản gợi ý (15 phút)
-
-1. **Bảo vệ thanh toán thật (3')** — Vào Amazoo, mua một món, thanh toán thẻ: NoosPulse kiểm tra, khóa thiết bị ký đúng nội dung giao dịch, NoosGuard trả kết quả.
-2. **Duyệt bằng passkey (3')** — Mở `/id` trên điện thoại, tạo NoosID. Trong Amazoo, ở trang thanh toán bấm "Approve payments with the NoosID app", quét QR để liên kết; lần thanh toán sau sẽ chờ bạn duyệt trên điện thoại (thấy đúng số tiền và cửa hàng).
-3. **Tấn công thử (4')** — Console → **Sandbox Lab** (chế độ Test): chạy "Auto card checker" với 20 thiết bị bot; xem từng bước, lớp phòng thủ nào chặn. Chạy "Card skimmer" rồi bấm "Chặn thẻ bị lộ" và "Chạy rút tiền".
-4. **AI học từ con người (3')** — Console → **Mô hình & huấn luyện**: dữ liệu nhãn, chỉ số kiểm định, mô hình đang vận hành (đề xuất bởi Owner, phê duyệt bởi Approver), playbook tự động.
-5. **Hai bảng quản trị (2')** — Admin Amazoo → **Fraud & risk**: hàng đợi rà soát, "Release" một đơn → đơn được thanh toán qua webhook ký số. So sánh với Console NoosGuard.
+## Lộ trình gợi ý (10 phút)
+1. Mua ở Amazoo hoặc Merch (Stripe test `4242 4242 4242 4242`, hoặc PayPal sandbox) → xem quyết định ở Dashboard → Giao dịch.
+2. Liên kết NoosID (Amazoo → Account → Security) và duyệt đơn bằng passkey trên điện thoại.
+3. Dashboard (chế độ Test) → Sandbox Lab: chạy skimmer, card checker, chiếm tài khoản.
+4. NoosAI: Mạng lưới giao dịch, NoosAI & rà soát, Mô hình & huấn luyện, Bản đồ.
+5. Trợ lý AI: hỏi phân tích, rồi “Mở hồ sơ cho đơn này và giao cho tôi” → **Đồng ý**.
 
 ## Lưu ý trung thực
-- Đây là môi trường **sandbox**: không có tiền thật, cổng thanh toán và ngân hàng là giả lập.
-- Chỉ số AI đo trên dữ liệu Lab giả lập nên lạc quan; trang Mô hình hiển thị cảnh báo này.
-- Passkey gắn với tên miền triển khai; khóa tạo ở môi trường khác không dùng được ở đây.
-
----
-
-## English summary
-Use the demo accounts listed on the console login page, or create your own business. Suggested 15-minute
-path: (1) pay at Amazoo and watch NoosGuard decide; (2) create a NoosID with a passkey, link it from Amazoo's
-card page, approve the next payment on your phone; (3) Console → Sandbox Lab: run the card-checker botnet,
-the skimmer, block exposed cards, run the cash-out; (4) Console → Models & training: labels, validation
-metrics, champion approved by a second person, playbooks; (5) Amazoo admin → Fraud & risk: release a held
-order and see it settle. Everything is sandbox — no real money moves.
+- Môi trường **sandbox**: không có tiền thật (Stripe test mode, PayPal sandbox).
+- Chỉ số AI đo trên dữ liệu mô phỏng của Sandbox Lab.
+- Đơn đầu tiên từ thiết bị mới có thể bị giữ để duyệt — đó là tính năng (NoosAI & rà soát).
+- Passkey gắn với tên miền triển khai.

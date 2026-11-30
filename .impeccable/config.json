@@ -1,0 +1,13 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "petch",
+        "createdAt": "2026-11-30T16:08:53.114Z"
+      }
+    ]
+  }
+}

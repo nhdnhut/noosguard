@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>NoosGuard — Slides</title>
+<style>
+@font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-400-vietnamese.woff2) format('woff2'); font-weight: 400; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-400-latin.woff2) format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-600-vietnamese.woff2) format('woff2'); font-weight: 600; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-600-latin.woff2) format('woff2'); font-weight: 600; }
+@font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-700-vietnamese.woff2) format('woff2'); font-weight: 700; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-700-latin.woff2) format('woff2'); font-weight: 700; }
+@font-face { font-family: 'Chakra Petch'; src: url(../../public/fonts/chakra-petch-700-vietnamese.woff2) format('woff2'); font-weight: 700; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Chakra Petch'; src: url(../../public/fonts/chakra-petch-700-latin.woff2) format('woff2'); font-weight: 700; }
+@page { size: 1600px 900px; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --bg: #070d18; --panel: #0e1828; --line: #1f2d44; --ink: #eef3fa; --muted: #8ea3c4; --sky: #38b6f2; --ok: #2fbf8a; --hold: #f2b53a; --deny: #f2665a; }
+body { background: var(--bg); color: var(--ink); font-family: 'Be Vietnam Pro', sans-serif; }
+.s { width: 1600px; height: 900px; padding: 72px 88px 64px; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; }
+.s::after { content: attr(data-n); position: absolute; right: 88px; bottom: 36px; font: 700 18px 'Chakra Petch'; color: #3a4c6b; letter-spacing: .1em; }
+.k { font: 700 18px 'Chakra Petch'; letter-spacing: .22em; color: var(--sky); text-transform: uppercase; }
+h1 { font: 700 112px/1 'Chakra Petch'; letter-spacing: .01em; }
+h2 { font: 700 56px/1.08 'Chakra Petch'; margin-top: 14px; max-width: 1300px; }
+p, li { font-size: 25px; line-height: 1.45; color: #c9d5e8; }
+b { color: var(--ink); }
+.row { display: flex; gap: 40px; margin-top: 40px; flex: 1; min-height: 0; }
+.col { flex: 1; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); padding: 26px 28px; }
+.card h3 { font: 700 26px 'Chakra Petch'; color: var(--ink); margin-bottom: 8px; letter-spacing: .02em; }
+.card p { font-size: 21px; }
+.shot { border: 1px solid var(--line); background: #0b1322; overflow: hidden; display: flex; align-items: flex-start; justify-content: center; }
+.shot img { width: 100%; display: block; }
+ul { list-style: none; display: grid; gap: 12px; }
+ul li { padding-left: 30px; position: relative; font-size: 23px; }
+ul li::before { content: ''; position: absolute; left: 0; top: 14px; width: 14px; height: 3px; background: var(--sky); }
+.flow { display: flex; align-items: stretch; gap: 0; margin-top: 30px; }
+.step { flex: 1; background: var(--panel); border: 1px solid var(--line); border-right: 0; padding: 18px 16px; position: relative; }
+.step:last-child { border-right: 1px solid var(--line); }
+.step small { font: 700 14px 'Chakra Petch'; color: var(--sky); letter-spacing: .14em; }
+.step b { display: block; font-size: 20px; margin-top: 6px; }
+.step span { display: block; font-size: 16px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+.pill { display: inline-block; padding: 6px 16px; border: 1px solid var(--line); font: 700 17px 'Chakra Petch'; letter-spacing: .1em; margin-right: 10px; }
+.ok { color: var(--ok); } .hold { color: var(--hold); } .deny { color: var(--deny); }
+.big { font: 700 64px/1 'Chakra Petch'; color: var(--ink); }
+.stat { background: var(--panel); border: 1px solid var(--line); padding: 26px; }
+.stat span { display: block; font-size: 19px; color: var(--muted); margin-top: 10px; line-height: 1.35; }
+.mono { font-family: ui-monospace, 'JetBrains Mono', monospace; font-size: 20px; color: var(--sky); }
+.foot { margin-top: auto; font-size: 18px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<section class="s" data-n="01" style="justify-content:center">
+  <img src="../../public/noos-mark-sky.png" alt="" style="height:120px;width:auto;align-self:flex-start;margin-bottom:28px">
+  <h1>NoosGuard</h1>
+  <p class="k" style="margin-top:22px">Human Centered. AI Powered.</p>
+  <p style="font-size:36px;margin-top:34px;max-width:1150px;color:var(--ink)">Hạ tầng niềm tin cho mọi giao dịch số — chặn gian lận thanh toán trước khi tiền đi, để con người quyết định với sự trợ giúp của AI.</p>
+  <div style="margin-top:46px"><span class="pill">TRỢ LÝ AI</span><span class="pill">AN NINH MẠNG</span><span class="pill">CHỐNG GIAN LẬN</span></div>
+  <p class="foot">Đang chạy thật: <span class="mono">site.noosguard.workers.dev</span> · by Noosforge</p>
+</section>
+
+<section class="s" data-n="02">
+  <p class="k">Vấn đề</p>
+  <h2>Gian lận thanh toán online đánh vào người bán nhỏ trước tiên</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card"><h3>Dò thẻ bằng botnet</h3><p>Hàng trăm lượt thanh toán thử từ nhiều thiết bị. Cửa hàng chịu phí giao dịch và bị cổng thanh toán đánh dấu rủi ro.</p></div>
+      <div class="card"><h3>Script đánh cắp thẻ</h3><p>Mã độc chèn vào trang thanh toán (Magecart) đọc số thẻ khi khách gõ. Chủ shop thường không biết.</p></div>
+    </div>
+    <div class="col">
+      <div class="card"><h3>Chiếm đoạt tài khoản</h3><p>Kẻ gian có mật khẩu đúng và mua bằng thẻ đã lưu. Khách thật phát hiện khi đã mất tiền.</p></div>
+      <div class="card"><h3>Hộp đen, chặn nhầm</h3><p>Công cụ chống gian lận thường không giải thích vì sao chặn. Cửa hàng nhỏ không có đội rà soát, nên hoặc mất tiền, hoặc mất khách thật.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-n="03">
+  <p class="k">Giải pháp</p>
+  <h2>Một lớp kiểm tra chạy cạnh cổng thanh toán — phát hiện, ngăn chặn, phản ứng</h2>
+  <div class="row">
+    <div class="col">
+      <div class="card"><h3>NoosShield · Phát hiện</h3><p>Theo dõi script lạ đọc ô số thẻ trên trang thanh toán; chặn ngay các thẻ đã bị lộ.</p></div>
+      <div class="card"><h3>NoosPulse + chữ ký thiết bị · Ngăn chặn</h3><p>Chặn dò thẻ theo tốc độ; mỗi đơn được ký bằng khóa không xuất được của thiết bị — sai thiết bị thì không ký được.</p></div>
+    </div>
+    <div class="col">
+      <div class="card"><h3>NoosID · Chính chủ duyệt</h3><p>Đơn giá trị cao chờ chủ tài khoản duyệt bằng passkey trên điện thoại, thấy đúng số tiền và cửa hàng.</p></div>
+      <div class="card"><h3>NoosAI + Trợ lý AI · Phân tích &amp; phản ứng</h3><p>Chấm điểm, nối mạng lưới gian lận, giải thích; giữ đơn cho người duyệt, mở hồ sơ, chặn, báo về shop qua webhook.</p></div>
+    </div>
+  </div>
+  <p style="margin-top:26px">Kết quả mỗi đơn: <b class="ok">CHO QUA</b> · <b class="hold">GIỮ ĐỂ NGƯỜI DUYỆT</b> · <b class="deny">TỪ CHỐI</b> — luôn kèm lý do. Tích hợp bằng SDK Node, plugin WooCommerce hoặc trang thanh toán dựng sẵn.</p>
+</section>
+
+<section class="s" data-n="04">
+  <p class="k">Một giao dịch đi qua NoosGuard</p>
+  <h2>Mỗi lớp có thể giải thích quyết định của nó</h2>
+  <div class="flow">
+    <div class="step"><small>01</small><b>NoosPulse</b><span>tốc độ, botnet, danh sách chặn</span></div>
+    <div class="step"><small>02</small><b>Chữ ký thiết bị</b><span>khóa P-256 ký đúng 10 trường của đơn</span></div>
+    <div class="step"><small>03</small><b>NoosID</b><span>passkey khi cần chính chủ</span></div>
+    <div class="step"><small>04</small><b>Chính sách</b><span>ngưỡng, giữ đơn lớn, thiết bị mới</span></div>
+    <div class="step"><small>05</small><b>NoosAI</b><span>mô hình + mạng lưới, điểm rủi ro</span></div>
+    <div class="step"><small>06</small><b>Con người</b><span>duyệt đơn giữ → nhãn → huấn luyện lại</span></div>
+  </div>
+  <div class="row" style="margin-top:28px">
+    <div class="shot" style="flex:1.35"><img src="img/decision.jpg" alt="Trang chi tiết quyết định"></div>
+    <div class="col" style="flex:.65;justify-content:center">
+      <p>Dashboard hiện từng lớp đã kiểm tra, điểm của mô hình và các yếu tố đóng góp — người bán hiểu <b>vì sao</b> đơn được cho qua hay bị giữ.</p>
+      <p>Mọi quyết định được gửi về cửa hàng bằng <b>webhook có chữ ký HMAC</b>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-n="05">
+  <p class="k">AI là lõi · NoosAI</p>
+  <h2>Học từ quyết định của con người, không phải hộp đen</h2>
+  <div class="row">
+    <div class="col" style="flex:.8">
+      <ul>
+        <li><b>Mô hình tăng cường (GBDT) + hồi quy logistic</b>, huấn luyện trên nhãn do người duyệt gán; chạy ngay trong hệ thống, dữ liệu không rời nền tảng.</li>
+        <li><b>Shadow + hai người duyệt:</b> mô hình mới chạy song song, cần người thứ hai phê duyệt mới được ra quyết định.</li>
+        <li><b>Mạng lưới giao dịch:</b> nối khách hàng qua thiết bị và thẻ dùng chung, tìm cụm gian lận, lan truyền rủi ro.</li>
+        <li><b>Phát hiện bất thường</b> theo cửa sổ thời gian; mỗi phân tích nói rõ dựa trên bao nhiêu dữ liệu.</li>
+      </ul>
+    </div>
+    <div class="shot" style="flex:1"><img src="img/ring.jpg" alt="NoosAI phân tích một cụm gian lận"></div>
+  </div>
+</section>
+
+<section class="s" data-n="06">
+  <p class="k">AI là lõi · Trợ lý AI</p>
+  <h2>Chỉ cần ra lệnh và bấm Đồng ý</h2>
+  <div class="row">
+    <div class="shot" style="flex:1"><img src="img/agent.jpg" alt="Thẻ đề xuất của trợ lý AI"></div>
+    <div class="col" style="flex:.9">
+      <ul>
+        <li><b>Đọc dữ liệu thật</b> của doanh nghiệp bằng công cụ chỉ-đọc: dựng lại quá trình xử lý, hồ sơ hành vi, rủi ro, tình trạng tích hợp.</li>
+        <li><b>Làm thay thao tác:</b> duyệt/từ chối đơn giữ, mở và giao hồ sơ, chặn, đổi mức bảo vệ, gửi webhook thử — hiện thành thẻ đề xuất.</li>
+        <li><b>Chỉ chạy khi bạn bấm Đồng ý</b>, bằng đúng quyền của bạn (kiểm tra lại lúc chạy), ghi nhật ký kiểm toán.</li>
+        <li>Trợ lý riêng cho nhân viên nền tảng; giới hạn 20 câu/người/ngày; chỉ trong phạm vi NoosGuard.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-n="07">
+  <p class="k">Human centered</p>
+  <h2>Con người quyết định — AI giúp quyết định nhanh và đúng hơn</h2>
+  <div class="row">
+    <div class="shot" style="flex:.42;background:#000"><img src="img/phone.jpg" alt="Duyệt thanh toán trên NoosID" style="width:auto;height:100%"></div>
+    <div class="col">
+      <div class="card"><h3>Người mua</h3><p>Duyệt bằng passkey, thấy đúng số tiền, cửa hàng và mã đơn. Không mật khẩu, không OTP; khóa không rời thiết bị.</p></div>
+      <div class="card"><h3>Người bán</h3><p>Mọi quyết định có lý do. Đơn đáng ngờ được giữ cho người duyệt, kèm gợi ý của NoosAI — không tự động từ chối khách thật.</p></div>
+      <div class="card"><h3>Quyền riêng tư</h3><p>Trợ lý AI không nhận email, tên, số thẻ hay IP của khách. Chính sách và mô hình theo nguyên tắc hai người (maker-checker).</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="s" data-n="08">
+  <p class="k">Đang chạy thật</p>
+  <h2>Hai cửa hàng mẫu, thanh toán sandbox thật, kiểm thử tự động</h2>
+  <div class="row" style="flex:0;margin-top:34px">
+    <div class="stat col"><div class="big">__CARDTESTING__</div><span>lượt dò thẻ bị chặn trong lượt mô phỏng botnet gần nhất (Sandbox Lab)</span></div>
+    <div class="stat col"><div class="big">__ATO__</div><span>lần chiếm tài khoản bị chặn: mật khẩu đúng, thiết bị sai</span></div>
+    <div class="stat col"><div class="big">__SHIELD__</div><span>cảnh báo NoosShield khi mô phỏng script đánh cắp thẻ</span></div>
+    <div class="stat col"><div class="big">__AUC__</div><span>AUC của mô hình đang chạy, __VALN__</span></div>
+  </div>
+  <div class="row" style="margin-top:30px">
+    <div class="col">
+      <ul>
+        <li><b>Amazoo</b> (sàn lớn) và <b>NoosForge Merch</b> (shop nhỏ) dùng NoosGuard với <b>Stripe test mode</b> và <b>PayPal sandbox</b>; tranh chấp từ Stripe/PayPal tự mở hồ sơ trong NoosGuard.</li>
+        <li>Plugin <b>WooCommerce</b>, SDK Node, trang thanh toán dựng sẵn.</li>
+      </ul>
+    </div>
+    <div class="col">
+      <ul>
+        <li><b>__TESTS__</b> bài kiểm thử tự động (API, phân quyền, NoosID, AI, webhook, giao diện, shop).</li>
+        <li><b>9 hành trình đầu-cuối</b> (Playwright) chạy trên địa chỉ thật từ trang quản trị.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="foot">Số liệu AI đo trên dữ liệu mô phỏng của Sandbox Lab, không phải số liệu thị trường.</p>
+</section>
+
+<section class="s" data-n="09">
+  <p class="k">Bảo mật &amp; vận hành</p>
+  <h2>Xây như một hệ thống tài chính</h2>
+  <div class="row">
+    <div class="col" style="flex:.85">
+      <ul>
+        <li>Khóa API chỉ lưu bản băm; bí mật mã hóa AES-256-GCM; webhook ký HMAC, xoay vòng khóa.</li>
+        <li>Passkey (WebAuthn), 2FA tùy chọn, phân quyền chi tiết + vai trò tùy chỉnh, che dữ liệu cá nhân theo quyền.</li>
+        <li>CSP, chống CSRF, giới hạn tốc độ; nhật ký kiểm toán cho mọi thao tác, kể cả thao tác do AI đề xuất.</li>
+        <li>Trang quản trị: nhà cung cấp AI (quota, nhật ký request, tự dự phòng), thống kê, sức khỏe máy chủ, sao lưu có kiểm tra khôi phục.</li>
+      </ul>
+    </div>
+    <div class="shot" style="flex:1"><img src="img/ops.jpg" alt="Trang quản trị nền tảng"></div>
+  </div>
+</section>
+
+<section class="s" data-n="10" style="justify-content:center">
+  <p class="k">Tiếp theo</p>
+  <h2 style="font-size:64px">Từ sandbox đến giao dịch thật</h2>
+  <div class="row" style="flex:0;margin-top:40px">
+    <div class="card col"><h3>Kết nối thêm cổng thanh toán</h3><p>Khóa live của Stripe/PayPal không cần đổi mã; thêm connector cho các cổng nội địa.</p></div>
+    <div class="card col"><h3>Mạng lưới đa cửa hàng</h3><p>Thiết bị và thẻ gian lận phát hiện ở một shop cảnh báo cho các shop khác — chỉ bằng mã băm.</p></div>
+    <div class="card col"><h3>Trợ lý AI làm nhiều hơn</h3><p>Thêm thao tác có xác nhận: tích hợp, cấu hình, báo cáo định kỳ — vẫn theo nguyên tắc người đồng ý.</p></div>
+  </div>
+  <p style="margin-top:56px;font-size:30px;color:var(--ink)">Dùng thử: <span class="mono" style="font-size:28px">dash.noosguard.workers.dev/admin</span> · tài khoản trong Hướng dẫn sử dụng</p>
+  <p class="k" style="margin-top:26px">NoosGuard · Human Centered. AI Powered.</p>
+</section>
+
+</body>
+</html>

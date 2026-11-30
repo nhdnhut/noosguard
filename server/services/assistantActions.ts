@@ -32,7 +32,7 @@ const caseNo = z.number().int().positive();
 
 export const ActionInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('review_payment'), payment: paymentRef, decision: z.enum(['release', 'reject']), note: z.string().trim().max(300).optional(), reason: z.string().trim().max(400) }),
-  z.object({ action: z.literal('open_case'), payment: paymentRef, note: z.string().trim().max(1000).optional(), reason: z.string().trim().max(400) }),
+  z.object({ action: z.literal('open_case'), payment: paymentRef, note: z.string().trim().max(1000).optional(), assignee: z.string().trim().max(200).optional(), reason: z.string().trim().max(400) }),
   z.object({ action: z.literal('assign_case'), case: caseNo, assignee: z.string().trim().max(200), reason: z.string().trim().max(400) }),
   z.object({ action: z.literal('note_case'), case: caseNo, note: z.string().trim().min(1).max(2000), reason: z.string().trim().max(400) }),
   z.object({
@@ -68,7 +68,7 @@ export const proposeTool: Anthropic.Tool = {
   description: `Propose ONE change for the person to approve. It does NOT run: the person sees a card with Agree / Cancel and the server runs it only after Agree, with their own permissions. Use it when the person asks you to do something, or when an action clearly follows from your analysis (offer it, never insist). After proposing, say in one sentence what the card will do and that it waits for their Agree. Never say it is done.
 Actions:
 - review_payment {payment, decision: release|reject, note?}: decide a HELD payment awaiting review (needs the approver role).
-- open_case {payment, note?}: open a fraud case for a payment.
+- open_case {payment, note?, assignee?: email or "me"}: open a fraud case for a payment, optionally assigned at once.
 - assign_case {case: number, assignee: email or "me" or "nobody"}; note_case {case, note}.
 - list_from_payment {payment, list: allow|block, what: customer|email_domain|bin|card_country, note?}: put that payment's customer / email domain / card BIN / card country on the allow or block list (you never see the value; the server takes it from the payment).
 - set_protection {preset?: cautious|balanced|relaxed, holdAboveCents?: number|null}: change protection settings (simulate_protection first when useful).
@@ -81,7 +81,7 @@ Always give "reason": one sentence, in the person's language, of why.`,
       payment: { type: 'string', description: 'Payment id or 8-character short id' },
       decision: { type: 'string', enum: ['release', 'reject'] },
       case: { type: 'integer', description: 'Case number, e.g. 12' },
-      assignee: { type: 'string' },
+      assignee: { type: 'string', description: 'Member email, "me" or "nobody"' },
       note: { type: 'string' },
       list: { type: 'string', enum: ['allow', 'block'] },
       what: { type: 'string', enum: ['customer', 'email_domain', 'bin', 'card_country'] },
@@ -113,6 +113,17 @@ async function findPayment(q: Queryable, s: Scope, ref: string) {
   );
   if (!p) throw new ApiError(404, 'not_found', 'No payment with this id in this business and mode.');
   return p;
+}
+
+async function findMember(q: Queryable, t: TenantContext, who: string, vi: boolean) {
+  if (who.toLowerCase() === 'nobody') return { id: null as string | null, label: vi ? 'không ai' : 'nobody' };
+  if (who.toLowerCase() === 'me') return { id: t.user.id as string | null, label: t.user.email };
+  const [u] = await q.query<{ id: string; email: string }>(
+    `SELECT u.id, u.email FROM tenant_members m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=$1 AND (lower(u.email)=lower($2) OR lower(split_part(u.email,'@',1))=lower($2))`,
+    [t.tenant.id, who],
+  );
+  if (!u) throw notFound('No member of this business matches that person.');
+  return { id: u.id as string | null, label: u.email };
 }
 
 async function findCase(q: Queryable, s: Scope, n: number) {
@@ -153,28 +164,17 @@ export async function propose(q: Queryable, t: TenantContext, raw: unknown, loca
     }
     case 'open_case': {
       const p = await findPayment(q, s, a.payment);
-      params = { sessionId: p.id, note: a.note ?? null };
+      const who = a.assignee ? await findMember(q, t, a.assignee, vi) : null;
+      params = { sessionId: p.id, note: a.note ?? null, assigneeId: who?.id ?? null };
       title = vi ? `Mở hồ sơ gian lận cho ${p.order_ref}` : `Open a fraud case for ${p.order_ref}`;
       details.push(`${vi ? 'Số tiền' : 'Amount'}: ${money(p.amount_cents, p.currency)} · ${p.verdict ?? '—'}`);
+      if (who?.id) details.push(`${vi ? 'Giao cho' : 'Assign to'}: ${who.label}`);
       if (a.note) details.push(`${vi ? 'Ghi chú' : 'Note'}: ${a.note}`);
       break;
     }
     case 'assign_case': {
       const c = await findCase(q, s, a.case);
-      let assigneeId: string | null = null;
-      let label = vi ? 'không ai' : 'nobody';
-      if (a.assignee.toLowerCase() === 'me') {
-        assigneeId = t.user.id;
-        label = t.user.email;
-      } else if (a.assignee.toLowerCase() !== 'nobody') {
-        const [u] = await q.query<{ id: string; email: string }>(
-          `SELECT u.id, u.email FROM tenant_members m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=$1 AND (lower(u.email)=lower($2) OR lower(split_part(u.email,'@',1))=lower($2))`,
-          [t.tenant.id, a.assignee],
-        );
-        if (!u) throw notFound('No member of this business matches that person.');
-        assigneeId = u.id;
-        label = u.email;
-      }
+      const { id: assigneeId, label } = await findMember(q, t, a.assignee, vi);
       params = { caseId: c.id, assigneeId };
       title = vi ? `Giao hồ sơ #${c.number} cho ${label}` : `Assign case #${c.number} to ${label}`;
       details.push(c.title);
@@ -253,6 +253,7 @@ export async function confirmAction(db: Db, t: TenantContext, id: string) {
       }
       case 'open_case': {
         const c = await openManualCase(db, t, String(p.sessionId), (p.note as string | null) ?? null);
+        if (p.assigneeId) await assignCase(db, t, c.id, String(p.assigneeId));
         const [n] = await db.query<{ number: number }>(`SELECT number FROM cases WHERE id=$1`, [c.id]);
         result = { caseId: c.id, number: n?.number ?? null, created: c.created };
         link = `/admin/cases/${c.id}`;

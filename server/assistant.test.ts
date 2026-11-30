@@ -273,9 +273,14 @@ describe('proposed actions (agree before anything runs)', () => {
     expect((await call('POST', `/assistant/actions/${card.id}/cancel`)).status).toBe(200);
     expect((await call('POST', `/assistant/actions/${card.id}/confirm`)).status).toBe(409);
     expect(await db.query(`SELECT preset FROM tenant_protection WHERE tenant_id=$1`, [tenantId]).catch(() => [])).toEqual(before);
-    const opened = await propose(db, owner, { action: 'open_case', payment: s.id.slice(0, 8), reason: 'x' }, 'en');
+    const opened = await propose(db, owner, { action: 'open_case', payment: s.id.slice(0, 8), assignee: 'me', reason: 'x' }, 'en');
+    expect(opened.details.join(' ')).toContain('owner@amazoo.local');
     const r = await call('POST', `/assistant/actions/${opened.id}/confirm`);
     expect(r.status).toBe(200);
-    expect(((await r.json()) as { link: string }).link).toMatch(/^\/admin\/cases\//);
+    const out = (await r.json()) as { link: string; caseId: string };
+    expect(out.link).toMatch(/^\/admin\/cases\//);
+    const [cs] = await db.query<{ assignee_id: string | null }>(`SELECT assignee_id FROM cases WHERE id=$1`, [out.caseId]);
+    const [me] = await db.query<{ id: string }>(`SELECT id FROM users WHERE email='owner@amazoo.local'`);
+    expect(cs.assignee_id).toBe(me.id);
   });
 });

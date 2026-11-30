@@ -143,7 +143,7 @@ function storyboard(n) {
     subs: ['NoosAI nối khách hàng qua thiết bị và thẻ dùng chung thành từng cụm.', 'Chọn một cụm rủi ro: 15 khách, 7 thiết bị, chung một thẻ.', 'NoosAI giải thích vì sao cụm này đáng ngờ — và đề xuất chặn.'] });
   scr({ id: 'review', clip: 'ai', a: at('ai', 'review', -0.3), b: at('ai', 'decided', 2.2), speed: 1.35, url: `${D}/ai`,
     subs: ['Đơn bị tạm giữ kèm điểm rủi ro và gợi ý của NoosAI…', '…người rà soát xem và quyết định cuối cùng.'] });
-  chapter('ch5', '05', 'Ứng dụng AI & vận hành', 'Trợ lý AI đọc dữ liệu thật, phân tích, hướng dẫn — con người quyết định.');
+  chapter('ch5', '05', 'Trợ lý AI làm việc cùng bạn', 'Đọc dữ liệu thật, phân tích — và làm thay khi bạn bấm Đồng ý.');
   scr({ id: 'home', clip: 'assist', a: at('assist', 'home', -0.2), b: at('assist', 'tx', 0), speed: 1.5, url: `${D}`,
     subs: ['Trang chủ ghi rõ đang ở chế độ TEST hay LIVE.'] });
   scr({ id: 'assist_ask', clip: 'assist', a: at('assist', 'a_open', -0.4), b: at('assist', 'a_ask', 0.9), speed: 2.4, url: `${D}/transactions`,
@@ -152,6 +152,13 @@ function storyboard(n) {
     subs: ['Trợ lý dựng lại quá trình xử lý và hồ sơ hành vi của giao dịch…', '…trên dữ liệu thật — không gửi email, tên hay số thẻ cho AI.'] });
   scr({ id: 'assist_read', clip: 'assist', a: at('assist', 'a_read', -0.2), b: at('assist', 'a_end', 0), speed: 2.9, url: `${D}/transactions`,
     subs: ['Từng lớp: Pulse cho qua, thiết bị lạ với khách, NoosAI rủi ro 0,80.', 'Khuyên giữ và xác minh, chưa release — người quyết định.'] });
+  {
+    const a = at('assist', 'g_ask', -0.6), b = at('assist', 'g_card', 0.4);
+    scr({ id: 'agent_ask', clip: 'assist', a, b, speed: Math.max(1.6, (b - a) / 4.2), url: `${D}/transactions`,
+      subs: ['Chỉ cần ra lệnh: “Mở hồ sơ cho đơn này và giao cho tôi.”', 'Trợ lý chuẩn bị thao tác thành một thẻ đề xuất — chưa có gì thay đổi.'] });
+  }
+  scr({ id: 'agent_ok', clip: 'assist', a: at('assist', 'g_card', -0.1), b: at('assist', 'g_end', 0), speed: 1.45, url: `${D}/cases`,
+    subs: ['Bấm Đồng ý: chạy bằng đúng quyền của chủ shop, ghi vào nhật ký kiểm toán.', 'Hồ sơ đã mở và giao người xử lý — AI làm thao tác, con người quyết định.'] });
   scr({ id: 'ops_ask', clip: 'opsai', a: at('opsai', 'o_open', -0.4), b: at('opsai', 'o_ask', 0.9), speed: 2.8, url: 'admin.noosguard.workers.dev/ops',
     subs: ['Ở site quản trị, nhân viên NoosGuard có trợ lý riêng.'] });
   scr({ id: 'ops_stream', clip: 'opsai', a: at('opsai', 'o_ask', 0.9), b: at('opsai', 'o_done', 0.4), speed: 9, url: 'admin.noosguard.workers.dev/ops',
