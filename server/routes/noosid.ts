@@ -6,7 +6,7 @@ import type { Db } from '../db';
 import { env } from '../env';
 import { ApiError, badRequest, forbidden, parse, readJson, unauthorized } from '../lib/http';
 import { clientIp, limiter } from '../lib/clientIp';
-import { isJudge, noosidJudge, noosidJudgeLogin } from '../services/judges';
+import { noosidJudge, noosidJudgeLogin } from '../services/judges';
 import {
   beginAddCredential,
   beginApproval,
@@ -155,11 +155,6 @@ export function noosidRoutes(db: Db) {
     const u = await sessionUser(db, getCookie(c, COOKIE));
     if (!u) throw unauthorized('Sign in to NoosID with your passkey.');
     c.set('user', u);
-    // The shared jury NoosID: nobody may remove another judge's passkey or reset recovery codes.
-    if (c.req.method !== 'GET' && /\/(passkeys\/[^/]+\/revoke|recovery-codes)$/.test(c.req.path)) {
-      const [row] = await db.query<{ email: string | null }>(`SELECT email FROM noosid_users WHERE id=$1`, [u.id]);
-      if (row?.email && isJudge(row.email)) throw forbidden('The shared jury NoosID cannot remove passkeys or reset recovery codes.');
-    }
     // A recovery session can only enrol a new passkey (then signs in normally).
     if (u.recovery && !/\/(me|passkeys\/options|passkeys\/verify|logout)$/.test(c.req.path)) {
       throw forbidden('Add a new passkey to finish recovering your account.');

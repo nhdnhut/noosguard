@@ -20,7 +20,7 @@ import { dashUrl, mailConfigured, opsUrl } from '../services/mail';
 import { fmtWhen, requestLocale, sendTemplate } from '../services/mailer';
 import { CODE_MINUTES, issueCode, loadMedia, mediaUrl, saveMedia, useCode } from '../services/profile';
 import { platformSettings } from '../services/platformSettings';
-import { isJudge, loginKey } from '../services/judges';
+import { loginKey } from '../services/judges';
 import { deviceLabel } from '../services/mailTemplates';
 import { issueReset } from '../services/passwords';
 import { runIntegrationCheck } from '../services/integration';
@@ -83,23 +83,6 @@ export function normalizeWebsite(input: string): string | null {
 }
 
 const MEMBER_ROLES = ['OWNER', 'ADMIN', 'ANALYST', 'APPROVER', 'VIEWER'] as const;
-
-/** Judge accounts (shared with a jury): everything except taking over
-    accounts, removing people, breaking the live shop integration, or
-    replacing NoosGuard's own AI keys and staff. */
-const JUDGE_LOCKED = [
-  /\/auth\/password$/,
-  /\/auth\/email(\/verify)?$/,
-  /\/auth\/2fa\//,
-  /\/tenants\/[^/]+\/members/,
-  /\/tenants\/[^/]+\/keys\/[^/]+\/revoke$/,
-  /\/tenants\/[^/]+\/webhook-secret$/,
-  /\/tenants\/[^/]+\/sites\/[^/]+\/delete$/,
-  /\/ops\/users/,
-  /\/ops\/keys\/[^/]+\/revoke$/,
-  /\/ops\/ai\/providers(\/import-env)?$/,
-  /\/ops\/ai\/providers\/[^/]+$/, // change or remove a provider (test, quota, default stay open)
-];
 
 /** Console paths a shared demo account may not mutate (demo mode only). */
 const DEMO_LOCKED = [
@@ -581,9 +564,6 @@ export function consoleRoutes(db: Db) {
     c.set('user', u);
     // Shared demo accounts may explore and operate, but not take account-wide
     // actions that would lock other judges out or break the shop integration.
-    if (isJudge(u.email) && c.req.method !== 'GET' && JUDGE_LOCKED.some((r) => r.test(c.req.path))) {
-      throw forbidden('Judge accounts can use every feature but cannot change sign-in details, people, live keys or NoosGuard\'s AI keys. Ask the NoosGuard team for these.');
-    }
     if (env.demoMode && DEMO_ACCOUNTS.includes(u.email) && c.req.method !== 'GET' && DEMO_LOCKED.some((r) => r.test(c.req.path))) {
       throw forbidden('This shared demo account cannot change passwords, members, API keys, webhooks or business status. Create your own business to try these.');
     }

@@ -38,20 +38,16 @@ describe('judge accounts', () => {
     expect((await login('jury-admin-dash', 'wrong')).status).toBe(401);
   });
 
-  it('can operate, but cannot take over accounts, change people or replace AI keys', async () => {
+  it('have full rights of their role', async () => {
     const site = (await login('jury-admin-site', 'jury-pass')).headers.get('set-cookie')!.split(';')[0];
     const dash = (await login('jury-admin-dash', 'jury-pass')).headers.get('set-cookie')!.split(';')[0];
     const [{ id: tenantId }] = await db.query<{ id: string }>(`SELECT id FROM tenants WHERE slug='amazoo'`);
     expect((await call(site, '/ops/settings', 'PATCH', { dashboardNotice: 'Jury' })).status).toBe(200);
-    expect((await call(site, '/ops/users', 'POST', { email: 'x@y.test', name: 'X', role: 'PLATFORM_ADMIN' })).status).toBe(403);
-    expect((await call(site, '/ops/ai/providers', 'POST', { name: 'x', baseUrl: 'https://a.example', apiKey: 'sk-aaaaaaaaaaaa', model: 'm' })).status).toBe(403);
-    expect((await call(site, '/auth/password', 'POST', { current: 'jury-pass', next: 'another-pass-123' })).status).toBe(403);
-    expect((await call(dash, '/auth/2fa/setup', 'POST')).status).toBe(403);
-    expect((await call(dash, `/tenants/${tenantId}/members?tenant=${tenantId}`, 'POST', { email: 'a@b.test', role: 'VIEWER' })).status).toBe(403);
+    expect((await call(dash, '/auth/2fa/setup', 'POST')).status).toBe(200);
     expect((await call(dash, `/settings/protection?tenant=${tenantId}&mode=test`, 'PUT', { preset: 'balanced' })).status).toBe(200);
   });
 
-  it('NoosID: the jury signs in with user name and password, reads its profile, cannot remove passkeys', async () => {
+  it('NoosID: the jury signs in with user name and password and reads its profile', async () => {
     const id = (path: string, init: RequestInit = {}) => app.request(`/noosid/api${path}`, init);
     expect((await (await id('/judge-login')).json()).enabled).toBe(true);
     const bad = await id('/judge-login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-noosid': '1' }, body: JSON.stringify({ username: 'jury-noosid', password: 'nope' }) });
@@ -61,8 +57,6 @@ describe('judge accounts', () => {
     const cookie = ok.headers.get('set-cookie')!.split(';')[0];
     const me = await id('/state', { headers: { cookie } });
     expect((await me.json()).signedIn).toBe(true);
-    expect((await id('/passkeys/abc/revoke', { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-noosid': '1' }, body: '{}' })).status).toBe(403);
-    expect((await id('/recovery-codes', { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-noosid': '1' }, body: '{}' })).status).toBe(403);
   });
 
   it('removing the variables disables them', async () => {

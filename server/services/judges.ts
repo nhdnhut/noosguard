@@ -11,8 +11,8 @@ import { audit, SYSTEM } from './audit';
      NG_JUDGE_PASSWORD   — their password
    They sign in with the user name (no @); it is stored as <name>@judges.local,
    a reserved address that never receives email. Removing the variables and
-   restarting disables them. Account-takeover actions are locked for them
-   (see JUDGE_LOCKED in routes/console.ts). */
+   restarting disables them. They have full rights, like any account of
+   their role. */
 
 export const JUDGE_DOMAIN = 'judges.local';
 export const isJudge = (email: string) => email.toLowerCase().endsWith(`@${JUDGE_DOMAIN}`);
