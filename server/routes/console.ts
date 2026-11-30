@@ -218,6 +218,7 @@ async function newSigninAlert(db: Db, u: ConsoleUser, ip: string, ua: string, co
 const devQuickstartData = (name: string, company: string) => ({
   name,
   company,
+  sdkUrl: `${(process.env.NG_SITE_URL || process.env.NG_PUBLIC_URL || dashUrl('')).replace(/\/$/, '')}/sdk/noosguard-node-${SDK_VERSION}.tgz`,
   docsUrl: dashUrl('/admin/developers?tab=api'),
   explorerUrl: dashUrl('/admin/developers?tab=explorer'),
   integrateUrl: dashUrl('/admin/integrate'),
@@ -225,6 +226,8 @@ const devQuickstartData = (name: string, company: string) => ({
   sandboxUrl: dashUrl('/admin/developers?tab=sandbox'),
   webhooksUrl: dashUrl('/admin/developers?tab=webhooks'),
 });
+
+const SDK_VERSION = '1.3.0';
 
 /** Security notice to the account holder (password / two-step changes). */
 async function securityMail(db: Db, userId: string, kind: 'password_changed' | 'twofa_on' | 'twofa_off', extra: { ip?: string; how?: 'settings' | 'reset_link' }, header: (n: string) => string | undefined) {

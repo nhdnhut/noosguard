@@ -196,7 +196,7 @@ ${st.url ? `<a href="${esc(safeUrl(st.url))}" style="display:inline-block;margin
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
     <td style="vertical-align:middle;">
       <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-        <td style="vertical-align:middle;"><a href="${esc(safeUrl(links.site))}"><img src="${esc(logoSrc)}" width="38" height="32" alt="NoosGuard" style="display:block;width:38px;height:32px;border:0;outline:none;"></a></td>
+        <td style="vertical-align:middle;"><a href="${esc(safeUrl(links.site))}"><img src="${esc(logoSrc)}" width="39" height="32" alt="NoosGuard" style="display:block;width:39px;height:32px;border:0;outline:none;"></a></td>
         <td style="padding-left:10px;vertical-align:middle;">
           <div style="font:700 17px/1 ${DISPLAY};letter-spacing:.1em;color:${INK};">NOOSGUARD</div>
           <div style="margin-top:4px;font:600 9px/1 ${DISPLAY};letter-spacing:.2em;color:${MUTED};">BY NOOSFORGE LAB</div>
@@ -247,10 +247,11 @@ function plain(b: Block, locale: MailLocale, links: MailLinks): string {
   return lines.join('\n');
 }
 
-const DEV_SNIPPET = `npm install @noosguard/node
+/** Matches the integration guide: the SDK installs from this NoosGuard's own address. */
+const devSnippet = (sdkUrl: string) => `npm i ${sdkUrl}
 
 import { NoosGuard } from '@noosguard/node';
-const ng = new NoosGuard({ apiKey: process.env.NOOSGUARD_API_KEY });
+const ng = new NoosGuard({ apiKey: process.env.NOOSGUARD_API_KEY, baseUrl: process.env.NOOSGUARD_URL });
 
 const s = await ng.checkout.start({
   orderRef: 'ORDER-1001', amountCents: 250000,
@@ -263,7 +264,7 @@ export interface MailData {
   signup_code: { name: string; code: string; minutes: number };
   email_change_code: { name: string; code: string; minutes: number; newEmail: string };
   email_changed: { name: string; oldEmail: string; newEmail: string; when: string; accountUrl: string };
-  dev_quickstart: { name: string; company: string; docsUrl: string; explorerUrl: string; integrateUrl: string; keysUrl: string; sandboxUrl: string; webhooksUrl: string };
+  dev_quickstart: { name: string; company: string; sdkUrl: string; docsUrl: string; explorerUrl: string; integrateUrl: string; keysUrl: string; sandboxUrl: string; webhooksUrl: string };
   welcome: { name: string; company: string; loginUrl: string; accountType?: 'BUSINESS' | 'INDIVIDUAL'; integrateUrl?: string; docsUrl?: string; settingsUrl?: string };
   password_reset: { name: string; resetUrl: string; ip?: string; requestedAt: string };
   password_changed: { name: string; when: string; ip?: string; how: 'settings' | 'reset_link'; accountUrl: string; forgotUrl: string };
@@ -326,7 +327,7 @@ const T = {
         { title: 'Nhận webhook', body: 'Xác minh chữ ký X-NoosGuard-Signature bằng ng.webhooks.verify, rồi trả 2xx thật nhanh.', url: d.webhooksUrl, link: 'Gửi sự kiện thử' },
         { title: 'Thử với dữ liệu sandbox', body: 'customerRef test_hold_* / test_deny_*, hoặc số tiền 1337 để thấy mọi kết quả.', url: d.sandboxUrl, link: 'Giá trị sandbox' },
       ],
-      snippet: DEV_SNIPPET,
+      snippet: devSnippet(d.sdkUrl),
       cta: { label: 'Mở trung tâm tích hợp', url: d.integrateUrl },
       secondary: [{ label: 'Gọi thử API', url: d.explorerUrl }],
       reason: 'Bạn nhận thư này vì doanh nghiệp của bạn vừa tạo khóa API đầu tiên hoặc bạn yêu cầu tài liệu API.',
@@ -523,7 +524,7 @@ const T = {
         { title: 'Receive webhooks', body: 'Verify X-NoosGuard-Signature with ng.webhooks.verify, then answer 2xx quickly.', url: d.webhooksUrl, link: 'Send a test event' },
         { title: 'Try sandbox values', body: 'customerRef test_hold_* / test_deny_*, or amount 1337, to see every outcome.', url: d.sandboxUrl, link: 'Sandbox values' },
       ],
-      snippet: DEV_SNIPPET,
+      snippet: devSnippet(d.sdkUrl),
       cta: { label: 'Open the integration hub', url: d.integrateUrl },
       secondary: [{ label: 'Try the API', url: d.explorerUrl }],
       reason: 'You got this email because your business created its first API key or you asked for the API docs.',
@@ -719,9 +720,7 @@ const SUBJECT: Record<MailLocale, { [K in MailKind]: (d: MailData[K]) => string 
   },
 };
 
-/** The logo travels inside each email as an inline attachment (cid), so it
-    shows even when the mail app blocks remote images. Previews pass a data URI. */
-export const LOGO_CID = 'ng-logo@noosguard';
+/** The same logo file, for previews in the admin site (as a data URI). */
 export const LOGO_PATH = new URL('../assets/email-logo.png', import.meta.url).pathname;
 
 /** Footer and header links, on the deployment's own addresses. */
@@ -732,7 +731,13 @@ export function mailLinks(): MailLinks {
   return { site, dash: `${dash}/admin`, docs: `${dash}/admin/developers`, support: `${site}/contact` };
 }
 
-export function renderMail<K extends MailKind>(kind: K, data: MailData[K], locale: MailLocale = 'vi', logoSrc = `cid:${LOGO_CID}`, links: MailLinks = mailLinks()): Rendered {
+/** The logo is a normal https image on the site: every mail app shows it the
+    same way (inline cid attachments render differently across Gmail, Outlook
+    and Apple Mail). Previews pass a data URI instead. */
+export const logoUrl = (links: MailLinks) => `${links.site}/email/noosguard-mark.png`;
+
+export function renderMail<K extends MailKind>(kind: K, data: MailData[K], locale: MailLocale = 'vi', logoSrc?: string, links: MailLinks = mailLinks()): Rendered {
+  logoSrc ??= logoUrl(links);
   const block = (T[locale][kind] as (d: MailData[K]) => Block)(data);
   const subject = (SUBJECT[locale][kind] as (d: MailData[K]) => string)(data).replace(/[\r\n]+/g, ' ').slice(0, 200);
   return { subject, html: layout(block, locale, logoSrc, links), text: plain(block, locale, links) };
@@ -745,7 +750,7 @@ export function sampleData(kind: MailKind, base: string): MailData[MailKind] {
     signup_code: { name: 'Lan', code: '482913', minutes: 15 },
     email_change_code: { name: 'Lan', code: '482913', minutes: 15, newEmail: 'lan.new@example.com' },
     email_changed: { name: 'Lan', oldEmail: 'lan@example.com', newEmail: 'lan.new@example.com', when: now, accountUrl: `${base}/admin/account` },
-    dev_quickstart: { name: 'Lan', company: 'Lan Shop', docsUrl: `${base}/admin/developers?tab=api`, explorerUrl: `${base}/admin/developers?tab=explorer`, integrateUrl: `${base}/admin/integrate`, keysUrl: `${base}/admin/integrations`, sandboxUrl: `${base}/admin/developers?tab=sandbox`, webhooksUrl: `${base}/admin/developers?tab=webhooks` },
+    dev_quickstart: { name: 'Lan', company: 'Lan Shop', sdkUrl: `${base}/sdk/noosguard-node-1.3.0.tgz`, docsUrl: `${base}/admin/developers?tab=api`, explorerUrl: `${base}/admin/developers?tab=explorer`, integrateUrl: `${base}/admin/integrate`, keysUrl: `${base}/admin/integrations`, sandboxUrl: `${base}/admin/developers?tab=sandbox`, webhooksUrl: `${base}/admin/developers?tab=webhooks` },
     welcome: { name: 'Lan', company: 'Lan Shop', loginUrl: `${base}/admin/login`, integrateUrl: `${base}/admin/integrate`, docsUrl: `${base}/admin/developers`, settingsUrl: `${base}/admin/integrations` },
     password_reset: { name: 'Lan', resetUrl: `${base}/reset-password?token=example-only`, ip: '203.0.113.7', requestedAt: now },
     password_changed: { name: 'Lan', when: now, ip: '203.0.113.7', how: 'settings', accountUrl: `${base}/admin/account`, forgotUrl: `${base}/admin/forgot-password` },

@@ -4,7 +4,7 @@ import type { Db } from '../db';
 import { type ConsoleUser, tenantContext } from '../lib/access';
 import { ApiError, parse, readJson } from '../lib/http';
 import { loadAiSettings, resolveAi, safeError } from '../services/aiProvider';
-import { chat, ChatInput, chatsToday, logChat } from '../services/assistant';
+import { chat, ChatInput, chatsToday, logChat, userChatsToday } from '../services/assistant';
 import { platformSettings } from '../services/platformSettings';
 
 /* The dashboard assistant. Needs the business's AI turned on in Settings → AI
@@ -21,8 +21,11 @@ export function assistantRoutes(db: Db) {
     const t = await ctx(c);
     const target = await resolveAi(db, t.tenant.id);
     const s = await loadAiSettings(db, t.tenant.id);
-    const offered = (await platformSettings(db)).businessAssistant;
+    const settings = await platformSettings(db);
+    const offered = settings.businessAssistant;
     return c.json({
+      userUsed: await userChatsToday(db, t.user.id),
+      userCap: settings.assistantPerUserDaily,
       enabled: Boolean(target) && offered,
       mode: s.mode,
       model: target?.model ?? null,
@@ -37,7 +40,11 @@ export function assistantRoutes(db: Db) {
     const input = parse(ChatInput, await readJson(c));
     const target = await resolveAi(db, t.tenant.id);
     if (!target) throw new ApiError(409, 'ai_off', 'Turn on AI in Settings → AI to use the assistant.');
-    if (!(await platformSettings(db)).businessAssistant) throw new ApiError(409, 'ai_paused', 'The AI assistant is paused by NoosGuard.');
+    const settings = await platformSettings(db);
+    if (!settings.businessAssistant) throw new ApiError(409, 'ai_paused', 'The AI assistant is paused by NoosGuard.');
+    if ((await userChatsToday(db, t.user.id)) >= settings.assistantPerUserDaily) {
+      throw new ApiError(429, 'ai_user_cap', `You have used today's ${settings.assistantPerUserDaily} questions. The limit resets at midnight (Vietnam time).`);
+    }
     if ((await chatsToday(db, t.tenant.id)) >= target.dailyCap) throw new ApiError(429, 'ai_cap', 'The daily limit for AI questions is reached. An owner can raise it in Settings → AI.');
     const key = `${t.user.id}:${t.tenant.id}`;
     if (busy.has(key)) throw new ApiError(429, 'ai_busy', 'Wait for the current answer to finish.');

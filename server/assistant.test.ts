@@ -150,8 +150,42 @@ describe('assistant', () => {
   });
 });
 
+describe('per-person limit', () => {
+  it('a person gets at most the daily number of questions (platform setting)', async () => {
+    const { setPlatformSettings } = await import('./services/platformSettings');
+    await db.query(`DELETE FROM ai_chat_log`);
+    await setPlatformSettings(db, { assistantPerUserDaily: 1 }, 'test');
+    await db.query(`UPDATE tenant_ai_settings SET daily_cap=100`);
+    const ok = await call('POST', '/assistant/chat', { messages: [{ role: 'user', content: 'a' }] });
+    expect(ok.status).toBe(200);
+    await ok.text();
+    const r = await call('POST', '/assistant/chat', { messages: [{ role: 'user', content: 'b' }] });
+    expect(r.status).toBe(429);
+    expect((await r.json()).error.code).toBe('ai_user_cap');
+    const st = await (await call('GET', '/assistant/status')).json();
+    expect(st).toMatchObject({ userUsed: 1, userCap: 1 });
+    await setPlatformSettings(db, { assistantPerUserDaily: 20 }, 'test');
+  });
+});
+
 describe('assistant tools', () => {
   const scope = () => ({ id: tenantId, livemode: false });
+
+  it('query, timeline, behaviour and integration tools run on real tables', async () => {
+    const found = (await runTool(db, scope(), true, 'search_transactions', { minAmount: 100000, reason: '', limit: 5 })) as { total: number; payments: Array<{ id: string }> };
+    expect(found.total).toBeGreaterThanOrEqual(1);
+    const id = found.payments[0].id;
+    const tl = (await runTool(db, scope(), true, 'payment_timeline', { id: id.slice(0, 8) })) as { steps: Array<{ step: string }> };
+    expect(tl.steps.map((x) => x.step)).toEqual(expect.arrayContaining(['session_created', 'decision']));
+    const bp = (await runTool(db, scope(), true, 'behavior_profile', { id })) as { customer: Record<string, unknown> };
+    expect(bp.customer).toHaveProperty('last_day');
+    expect(JSON.stringify(bp)).not.toContain(customerRef);
+    const g = (await runTool(db, scope(), true, 'integration_guide', { stack: 'node' })) as { install: string; webhook: string };
+    expect(g.install).toContain('noosguard-node');
+    const st = (await runTool(db, scope(), false, 'integration_status', {})) as { serverApi: Record<string, unknown> };
+    expect(st.serverApi).toHaveProperty('active_keys');
+    expect(await runTool(db, scope(), true, 'search_transactions', { from: "2026-01-01'; DROP TABLE x;--" })).toMatchObject({ error: expect.stringContaining('Invalid input') });
+  });
 
   it('simulates a protection change without changing settings', async () => {
     const before = await db.query(`SELECT * FROM ai_playbooks WHERE tenant_id=$1`, [tenantId]);

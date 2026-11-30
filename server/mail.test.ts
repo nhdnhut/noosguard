@@ -57,6 +57,8 @@ describe('templates', () => {
         expect(m.subject.length, kind).toBeGreaterThan(5);
         expect(m.html).toContain(`<html lang="${locale}">`);
         expect(m.html).toContain('Human centered. AI powered.');
+        // The logo is a plain https image on the site, not an inline attachment.
+        expect(m.html).toMatch(/<img src="https?:\/\/[^"]+\/email\/noosguard-mark\.png"/);
         expect(m.text.length, kind).toBeGreaterThan(40);
       }
     }

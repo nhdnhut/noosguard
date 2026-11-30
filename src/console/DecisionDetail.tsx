@@ -172,6 +172,7 @@ export function DecisionDetail({
         <Panel title={d.factors} aside={model && <span className="font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">{model.version}</span>}>
           {model ? (
             <>
+              {model.version.startsWith('ng-baseline') && <p className="mb-3 text-[11.5px] leading-snug text-[var(--ng-ai)]">{d.baselineNote}</p>}
               <div className="flex items-end justify-between gap-4 border-b border-[var(--ng-admin-border)] pb-4">
                 <div>
                   <p className="text-xs text-[var(--ng-admin-text-muted)]">{d.risk}</p>

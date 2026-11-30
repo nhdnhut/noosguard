@@ -137,7 +137,7 @@ export async function sessionDetail(
   let model: SessionDetail['model'] = null;
   if (fx?.scores?.champion) {
     const c = fx.scores.champion;
-    const [m] = await q.query<{ params: ModelParams }>(`SELECT params FROM ai_models WHERE id=$1`, [c.modelId]);
+    const [m] = await q.query<{ params: ModelParams }>(`SELECT params FROM ai_models WHERE id=$1 UNION ALL SELECT params FROM ai_baseline_models WHERE id=$1`, [c.modelId]);
     const [pb] = await q.query<{ params: { threshold?: number } }>(
       `SELECT params FROM ai_playbooks WHERE tenant_id=$1 AND livemode=$2 AND key='hold_high_risk'`,
       [tenant, live],

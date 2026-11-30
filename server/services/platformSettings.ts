@@ -15,6 +15,8 @@ export const PLATFORM_SETTINGS = {
   defaultAiDailyCap: { schema: z.number().int().min(1).max(5000), default: 200 },
   /** The dashboard assistant is offered to businesses. */
   businessAssistant: { schema: z.boolean(), default: true },
+  /** Questions one person may ask the dashboard assistant per day. */
+  assistantPerUserDaily: { schema: z.number().int().min(1).max(500), default: 20 },
   /** Staff assistant in the admin site. */
   staffAssistant: { schema: z.boolean(), default: true },
   /** Switch to the next AI provider when the default is out of quota, expired or in maintenance. */

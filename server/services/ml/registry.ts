@@ -7,6 +7,7 @@ import { featureVector, TXN_FEATURES, type TxnFeatures, monotoneVector } from '.
 import { binaryMetrics, predict, train, type Example } from './trainer';
 import { trainGbdt, predictGbdt, contributionsGbdt } from './gbdt';
 import { algorithmOf, explainModel, fromVector, riskOf, type ModelParams } from './models';
+import { activeBaseline } from './baseline';
 
 /* NoosAI model registry for ng-txn (per business, per Test/Live mode).
 
@@ -56,7 +57,8 @@ async function activeModels(q: Queryable, s: Scope) {
 }
 
 export interface SessionScores {
-  champion?: { modelId: string; version: string; p: number; top: Array<{ feature: string; contribution: number }> };
+  /** The model that decided: the business's champion, else the NoosAI baseline (baseline: true). */
+  champion?: { modelId: string; version: string; p: number; top: Array<{ feature: string; contribution: number }>; baseline?: boolean };
   shadow?: Record<string, { version: string; p: number }>;
 }
 
@@ -64,15 +66,18 @@ export interface SessionScores {
 export async function recordFeatures(q: Queryable, s: Scope, sessionId: string, features: TxnFeatures) {
   const models = await activeModels(q, s);
   const scores: SessionScores = {};
-  if (models.champion) {
-    const p = riskOf(models.champion.params, features);
+  // No champion of its own yet: the NoosAI baseline (Lab-trained) scores it.
+  const deciding = models.champion ?? (await activeBaseline(q).then((b) => (b ? { id: b.id, version: b.version, params: b.params, baseline: true } : null)));
+  if (deciding) {
+    const p = riskOf(deciding.params, features);
     scores.champion = {
-      modelId: models.champion.id,
-      version: models.champion.version,
+      modelId: deciding.id,
+      version: deciding.version,
       p,
-      top: explainModel(models.champion.params, features)
+      top: explainModel(deciding.params, features)
         .slice(0, 3)
         .map((c) => ({ feature: c.feature, contribution: Math.round(c.contribution * 100) / 100 })),
+      ...('baseline' in deciding ? { baseline: true } : {}),
     };
   }
   if (models.shadows.length) {

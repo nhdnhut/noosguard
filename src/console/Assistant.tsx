@@ -23,6 +23,8 @@ interface Status {
   usedToday: number;
   cap: number;
   canConfigure: boolean;
+  userUsed?: number;
+  userCap?: number;
 }
 
 const MAX_SEND = 24;
@@ -209,7 +211,7 @@ export function AssistantLauncher({ area = 'dash' }: { area?: 'dash' | 'ops' }) 
       if (!res.ok || !res.body) {
         const body = (await res.json().catch(() => ({}))) as { error?: { code?: string; message?: string } };
         const code = body.error?.code;
-        patch((m) => ({ ...m, error: true, content: code === 'ai_off' ? a.off : code === 'ai_cap' ? a.cap : code === 'ai_busy' ? a.busy : (body.error?.message ?? a.failed) }));
+        patch((m) => ({ ...m, error: true, content: code === 'ai_off' ? a.off : code === 'ai_cap' ? a.cap : code === 'ai_user_cap' ? (body.error?.message ?? a.cap) : code === 'ai_busy' ? a.busy : (body.error?.message ?? a.failed) }));
         return;
       }
       const reader = res.body.getReader();
@@ -284,7 +286,7 @@ export function AssistantLauncher({ area = 'dash' }: { area?: 'dash' | 'ops' }) 
                 {a.title}
               </p>
               <p className="truncate text-[11px] text-[var(--ng-admin-text-muted)]">
-                {status?.enabled ? `${status.model ?? ''} · ${status.usedToday}/${status.cap} ${a.today}${ops ? '' : ` · ${mode === 'live' ? 'Live' : 'Test'}`}` : a.subtitle}
+                {status?.enabled ? `${status.model ?? ''} · ${status.userCap != null ? `${status.userUsed ?? 0}/${status.userCap} ${a.yours}` : `${status.usedToday}/${status.cap} ${a.today}`}${ops ? '' : ` · ${mode === 'live' ? 'Live' : 'Test'}`}` : a.subtitle}
               </p>
             </div>
             <div className="flex items-center gap-1">

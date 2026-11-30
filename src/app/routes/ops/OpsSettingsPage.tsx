@@ -23,6 +23,7 @@ type Settings = {
   devQuickstartMail: boolean;
   aiFailover: boolean;
   aiQuotaWarnPct: number;
+  assistantPerUserDaily: number;
 };
 interface Quota {
   supported: boolean;
@@ -77,7 +78,7 @@ interface Usage {
 }
 
 const BOOL_KEYS = ['signupsOpen', 'signupEmailCode', 'platformAiForBusinesses', 'businessAssistant', 'staffAssistant', 'aiFailover', 'devQuickstartMail'] as const;
-const NUM_KEYS = ['defaultAiDailyCap', 'staffAssistantDailyCap', 'maxBusinessesPerOwner', 'aiQuotaWarnPct'] as const;
+const NUM_KEYS = ['defaultAiDailyCap', 'assistantPerUserDaily', 'staffAssistantDailyCap', 'maxBusinessesPerOwner', 'aiQuotaWarnPct'] as const;
 
 function SettingsPanel() {
   const { t } = useI18n();
@@ -456,6 +457,45 @@ function ProvidersPanel() {
   );
 }
 
+function BaselinePanel() {
+  const { t, locale } = useI18n();
+  const x = t.platform.baseline;
+  const { data, reload, error, loading } = usePoll<{
+    models: Array<{ id: string; version: string; active: boolean; trained_at: string; trained_by: string; metrics: { validation?: { auc?: number; n?: number } }; training: { examples?: number; fraud?: number } }>;
+    available: number;
+    usage7d: { businesses: number; payments: number };
+    canEdit: boolean;
+  }>('/ops/ai/baseline', 0);
+  const act = useAction();
+  if (!data) return <LoadState loading={loading} error={error} onRetry={reload} />;
+  const active = data.models.find((m) => m.active);
+  return (
+    <Panel title={x.title} aside={<Pill tone={active ? 'ai' : 'warn'}>{active ? active.version : x.none}</Pill>}>
+      <p className="mb-3 max-w-3xl text-xs leading-relaxed text-[var(--ng-admin-text-secondary)]">{x.body}</p>
+      <ErrorNote error={act.error} />
+      <div className="grid gap-2 sm:grid-cols-4">
+        {[
+          [x.examples, active?.training.examples ?? '—'],
+          [x.auc, active?.metrics.validation?.auc != null ? active.metrics.validation.auc.toFixed(3) : '—'],
+          [x.usage, fill(x.usageValue, { p: data.usage7d.payments, b: data.usage7d.businesses })],
+          [x.available, data.available],
+        ].map(([k, v]) => (
+          <div key={String(k)} className="border border-[var(--ng-admin-border)] p-3">
+            <p className="text-[11px] uppercase tracking-[0.06em] text-[var(--ng-admin-text-muted)]">{k}</p>
+            <p className="mt-1 font-mono-tabular text-lg font-bold">{v}</p>
+          </div>
+        ))}
+      </div>
+      {active && <p className="mt-2 text-[11.5px] text-[var(--ng-admin-text-muted)]">{fill(x.trained, { when: fmtTime(active.trained_at, locale), by: active.trained_by })}</p>}
+      {data.canEdit && (
+        <Btn className="mt-3" variant="primary" busy={act.busy === 'train'} onClick={() => void act.run('train', async () => { await api.post('/ops/ai/baseline/train'); await reload(); })}>
+          {x.train}
+        </Btn>
+      )}
+    </Panel>
+  );
+}
+
 function UsagePanel() {
   const { t } = useI18n();
   const x = t.platform.aiUsage;
@@ -521,6 +561,7 @@ export default function OpsSettingsPage() {
       <PageHeader title={x.pageTitle} subtitle={x.pageSubtitle} />
       <SettingsPanel />
       <ProvidersPanel />
+      <BaselinePanel />
       <UsagePanel />
     </div>
   );

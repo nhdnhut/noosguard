@@ -9,6 +9,7 @@ import { checkBaseUrl, checkQuota, envAi, keyHint, listAiModels, platformAi, quo
 import { ChatInput } from '../services/assistant';
 import { logStaffChat, staffChat, staffChatsToday } from '../services/staffAssistant';
 import { audit } from '../services/audit';
+import { baselineDataset, trainBaseline } from '../services/ml/baseline';
 import { decryptSecret } from '../lib/crypto';
 import { PLATFORM_SETTINGS, platformSettings, setPlatformSettings, settingsSchema } from '../services/platformSettings';
 
@@ -406,6 +407,23 @@ export function opsPlatformRoutes(db: Db) {
       tenants: tenants.map((r) => ({ id: r.id, name: r.name, requests: num(r.requests), errors: num(r.errors), live: num(r.live), lastCall: r.last_call, sdk: r.sdk, keys: num(r.keys), webhookFailed: num(r.webhook_failed), webhookOk: num(r.webhook_ok) })),
       sdks: sdks.map((s) => ({ sdk: s.sdk ?? 'other', n: Number(s.n) })),
     });
+  });
+
+  /* --------------------------------------------- NoosAI baseline model */
+
+  app.get('/ai/baseline', async (c) => {
+    const models = await db.query(`SELECT id, version, algorithm, metrics, training, active, trained_by, trained_at FROM ai_baseline_models ORDER BY trained_at DESC LIMIT 10`);
+    const [use] = await db.query<{ tenants: string; sessions: string }>(
+      `SELECT COUNT(DISTINCT tenant_id) AS tenants, COUNT(*) AS sessions FROM tx_features WHERE scores->'champion'->>'baseline' = 'true' AND created_at > NOW() - interval '7 days'`,
+    );
+    return c.json({ models, available: (await baselineDataset(db)).length, usage7d: { businesses: Number(use.tenants), payments: Number(use.sessions) }, canEdit: c.get('user').role === 'PLATFORM_ADMIN' });
+  });
+
+  app.post('/ai/baseline/train', async (c) => {
+    const actor = admin(c.get('user'));
+    const r = await trainBaseline(db, actor);
+    if (!r.trained) throw new ApiError(400, 'baseline_data', r.reason);
+    return c.json(r, 201);
   });
 
   /* ------------------------------------------------- staff assistant */
