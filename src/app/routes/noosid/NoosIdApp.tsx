@@ -224,8 +224,12 @@ function RecoveryCodes({ codes, handle, onDone }: { codes: string[]; handle?: st
 function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; notice?: string }) {
   const { t } = useI18n();
   const n = t.noosid;
-  const [view, setView] = useState<'welcome' | 'register' | 'recover' | 'codes'>('welcome');
-  const [form, setForm] = useState({ name: '', email: '', label: '', code: '' });
+  const [view, setView] = useState<'welcome' | 'register' | 'recover' | 'codes' | 'judge'>('welcome');
+  const [form, setForm] = useState({ name: '', email: '', label: '', code: '', user: '', password: '' });
+  const [judgeOn, setJudgeOn] = useState(false);
+  useEffect(() => {
+    noosid.judgeEnabled().then(setJudgeOn, () => setJudgeOn(false));
+  }, []);
   const [codes, setCodes] = useState<string[]>([]);
   const [handle, setHandle] = useState<string | undefined>();
   const a = useAsync();
@@ -262,6 +266,31 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
         <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={form.name.trim().length < 2 || (form.email.trim() !== '' && !form.email.includes('@'))}>
           <Fingerprint size={20} aria-hidden="true" />
           {a.busy ? n.register.working : n.register.submit}
+        </Btn>
+      </form>
+    );
+  }
+
+  if (view === 'judge') {
+    const submit = (e: FormEvent) => {
+      e.preventDefault();
+      void a.run(async () => {
+        await noosid.judgeLogin(form.user.trim(), form.password);
+        await onSignedIn();
+      });
+    };
+    return (
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <button type="button" onClick={() => setView('welcome')} className="inline-flex items-center gap-1 text-[13px] text-[var(--ng-text-muted)]">
+          <ArrowLeft size={14} aria-hidden="true" /> {n.common.back}
+        </button>
+        <h1 className="g-display text-[28px]">{n.judge.title}</h1>
+        <p className="text-[14px] leading-relaxed text-[var(--ng-text-secondary)]">{n.judge.body}</p>
+        <Input label={n.judge.user} value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} autoComplete="username" autoCapitalize="none" spellCheck={false} />
+        <Input label={n.judge.password} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="current-password" />
+        <ErrorLine error={a.error} />
+        <Btn type="submit" variant="primary" className="w-full" busy={a.busy} disabled={form.user.trim().length < 3 || !form.password}>
+          {n.judge.submit}
         </Btn>
       </form>
     );
@@ -343,6 +372,11 @@ function SignedOut({ onSignedIn, notice }: { onSignedIn: () => Promise<void>; no
           <Lifebuoy size={16} aria-hidden="true" />
           {n.welcome.recover}
         </Btn>
+        {judgeOn && (
+          <Btn variant="ghost" className="w-full" onClick={() => setView('judge')}>
+            {n.judge.open}
+          </Btn>
+        )}
       </div>
     </div>
   );

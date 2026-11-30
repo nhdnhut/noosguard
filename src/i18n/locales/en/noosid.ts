@@ -52,6 +52,14 @@ export const noosidEn = {
     addPasskey: 'Add a passkey on this device',
     addHint: 'Recovery is not finished until you add a new passkey.',
   },
+  judge: {
+    open: 'Jury sign-in',
+    title: 'Jury',
+    body: 'A NoosID shared by the jury. Once in, add a passkey on your own device under Passkeys to approve payments — every approval needs a passkey.',
+    user: 'User name',
+    password: 'Password',
+    submit: 'Sign in',
+  },
   tabs: { approvals: 'Approvals', devices: 'Passkeys', cards: 'Cards', shops: 'Shops', account: 'Account' },
   push: {
     title: 'Notify me when an approval is needed',

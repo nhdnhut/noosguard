@@ -1,5 +1,7 @@
 import type { Db } from '../db';
+import crypto from 'node:crypto';
 import { hashPassword, uuid, verifyPassword } from '../lib/crypto';
+import { newHandle } from './noosid';
 import { audit, SYSTEM } from './audit';
 
 /* Judge accounts: shared sign-ins for a competition jury, set only through the
@@ -49,7 +51,51 @@ export async function ensureJudges(db: Db) {
       }
     }
   }
+  await ensureNoosidJudge(db);
   // Judge accounts no longer configured are switched off and signed out.
   const stale = await db.query<{ id: string }>(`UPDATE users SET disabled=TRUE WHERE email LIKE $1 AND NOT (email = ANY($2::text[])) AND NOT disabled RETURNING id`, [`%@${JUDGE_DOMAIN}`, [...wanted]]);
   for (const s of stale) await db.query(`DELETE FROM console_sessions WHERE user_id=$1`, [s.id]);
+}
+
+/** NoosID is passwordless; a jury gets a separate sign-in with
+    NG_JUDGE_NOOSID_USER + NG_JUDGE_PASSWORD (then adds its own passkey to
+    approve payments — approvals always need a passkey). */
+export const noosidJudge = () => {
+  const user = (process.env.NG_JUDGE_NOOSID_USER ?? '').trim().toLowerCase();
+  const password = process.env.NG_JUDGE_PASSWORD ?? '';
+  return user && password && /^[a-z0-9._-]{3,60}$/.test(user) ? { user, password, email: `${user}@${JUDGE_DOMAIN}` } : null;
+};
+
+async function ensureNoosidJudge(db: Db) {
+  const j = noosidJudge();
+  if (j) {
+    const [u] = await db.query<{ id: string }>(`SELECT id FROM noosid_users WHERE email=$1`, [j.email]);
+    if (!u) {
+      await db.query(`INSERT INTO noosid_users (id, email, display_name, webauthn_user_id, handle) VALUES ($1,$2,$3,$4,$5)`, [
+        uuid(),
+        j.email,
+        'Giám khảo NoosID',
+        crypto.randomBytes(32).toString('base64url'),
+        newHandle(),
+      ]);
+    } else await db.query(`UPDATE noosid_users SET status='ACTIVE' WHERE id=$1`, [u.id]);
+  }
+  const stale = await db.query<{ id: string }>(
+    `UPDATE noosid_users SET status='LOCKED' WHERE email LIKE $1 AND email <> $2 AND status='ACTIVE' RETURNING id`,
+    [`%@${JUDGE_DOMAIN}`, j?.email ?? ''],
+  );
+  for (const s of stale) await db.query(`DELETE FROM noosid_sessions WHERE user_id=$1`, [s.id]);
+}
+
+/** Checks the NoosID jury sign-in; returns the NoosID user id. */
+export async function noosidJudgeLogin(db: Db, user: string, password: string) {
+  const j = noosidJudge();
+  if (!j) return null;
+  const a = Buffer.from(crypto.createHash('sha256').update(user.trim().toLowerCase()).digest('hex'));
+  const b = Buffer.from(crypto.createHash('sha256').update(j.user).digest('hex'));
+  const p1 = Buffer.from(crypto.createHash('sha256').update(password).digest('hex'));
+  const p2 = Buffer.from(crypto.createHash('sha256').update(j.password).digest('hex'));
+  if (!(crypto.timingSafeEqual(a, b) && crypto.timingSafeEqual(p1, p2))) return null;
+  const [u] = await db.query<{ id: string }>(`SELECT id FROM noosid_users WHERE email=$1 AND status='ACTIVE'`, [j.email]);
+  return u?.id ?? null;
 }
