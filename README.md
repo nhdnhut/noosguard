@@ -12,6 +12,8 @@ khi người dùng bấm “Đồng ý”**, bằng đúng quyền của họ, c
 
 Hướng dẫn sử dụng 1 trang (link + tài khoản dùng thử), slide và **sơ đồ hệ thống** (kiến trúc, luồng giao dịch, trợ lý AI, bản đồ API, cấu trúc mã, hệ thống thiết kế — `docs/submission/NoosGuard-SoDo.pdf`) nằm trong `docs/submission/`.
 
+Tài liệu bàn giao đầy đủ cho người/agent tiếp quản (triển khai, tính năng, tài khoản, kiểm thử, vấn đề còn mở, bước tiếp): [`docs/HANDOFF.md`](docs/HANDOFF.md); quy tắc cho agent: [`AGENTS.md`](AGENTS.md).
+
 ---
 
 ## 1. Sản phẩm đang chạy
