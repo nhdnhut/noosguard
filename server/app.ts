@@ -16,6 +16,8 @@ import { setLabTransport } from './services/lab/runner';
 import { setApprovalNotifier } from './services/noosid';
 import { statusReport } from './services/monitor';
 import { internalRoutes } from './routes/testruns';
+import { AREAS, recordView, type Area } from './services/analytics';
+import { clientIp, limiter } from './lib/clientIp';
 import { inquiryRoutes } from './routes/inquiries';
 import { payRoutes } from './routes/pay';
 import { connectorRoutes } from './routes/connectors';
@@ -157,6 +159,17 @@ export function buildApp(db: Db, opts: { serveSpa?: boolean } = {}) {
   // Hosted checkout pages (public, by unguessable page id).
   app.route('/api/public/pay', payRoutes(db));
   app.route('/api/public/inquiries', inquiryRoutes(db));
+  // Page-view beacon for the admin analytics (no cookies, no stored address).
+  const pvByIp = limiter(240, 10 * 60_000);
+  app.post('/api/public/pv', async (c) => {
+    const ip = clientIp(c);
+    if (pvByIp.blocked(ip)) return c.body(null, 204);
+    pvByIp.hit(ip);
+    const b = (await c.req.json().catch(() => ({}))) as { area?: string; path?: string };
+    if (!AREAS.includes(b.area as Area) || typeof b.path !== 'string' || !b.path.startsWith('/')) return c.body(null, 204);
+    await recordView(db, { area: b.area as Area, path: b.path, ip, ua: c.req.header('user-agent') ?? '' }).catch(() => undefined);
+    return c.body(null, 204);
+  });
   app.route('/api', consoleRoutes(db));
 
   /* Crawlers: the public site is indexable and lists its pages; the consoles,

@@ -3,6 +3,7 @@ import { ArrowRight } from '@phosphor-icons/react';
 import type { WindowCounts, WindowPrediction } from '../../../console/api';
 import { useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
+import { ModeCard } from '../../../components/admin/ModeCard';
 import { Callout, fill, LoadState, PageHeader, Panel, Pill, Stat, verdictTone } from '../../../console/ui';
 import { ROUTES } from '../../../config/brand';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
@@ -73,6 +74,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={c.dashboard.title} subtitle={c.dashboard.subtitle} aside={<Pill tone="info">{c.common.live}</Pill>} />
+      <ModeCard />
       {(cases.data?.counts.overdue ?? 0) > 0 && (
         <Callout tone="bad">
           {fill(c.cases.overdueBanner, { n: cases.data!.counts.overdue })}{' '}

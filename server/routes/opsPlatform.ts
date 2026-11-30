@@ -9,6 +9,7 @@ import { checkBaseUrl, checkQuota, envAi, keyHint, listAiModels, platformAi, quo
 import { ChatInput } from '../services/assistant';
 import { logStaffChat, staffChat, staffChatsToday } from '../services/staffAssistant';
 import { audit } from '../services/audit';
+import { analytics } from '../services/analytics';
 import { baselineDataset, trainBaseline } from '../services/ml/baseline';
 import { decryptSecret } from '../lib/crypto';
 import { PLATFORM_SETTINGS, platformSettings, setPlatformSettings, settingsSchema } from '../services/platformSettings';
@@ -408,6 +409,10 @@ export function opsPlatformRoutes(db: Db) {
       sdks: sdks.map((s) => ({ sdk: s.sdk ?? 'other', n: Number(s.n) })),
     });
   });
+
+  /* ------------------------------------------------------- analytics */
+
+  app.get('/analytics', async (c) => c.json(await analytics(db, Math.min(90, Math.max(7, Number(c.req.query('days') ?? 30) || 30)))));
 
   /* --------------------------------------------- NoosAI baseline model */
 

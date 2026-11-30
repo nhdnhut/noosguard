@@ -216,6 +216,32 @@ describe('AI providers', () => {
   });
 });
 
+describe('analytics', () => {
+  it('counts page views without cookies (bots and bad input ignored) and reports series with previous period', async () => {
+    const pv = (body: unknown, ua = 'Mozilla/5.0 Chrome/130', ip = '198.51.100.9') =>
+      app.request('/api/public/pv', { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': ua, 'x-forwarded-for': ip }, body: JSON.stringify(body) });
+    expect((await pv({ area: 'site', path: '/products' })).status).toBe(204);
+    await pv({ area: 'site', path: '/products?utm=x' });
+    await pv({ area: 'dash', path: '/admin/sessions/3f2a6b1c-1111-4222-8333-444455556666' });
+    await pv({ area: 'site', path: '/' }, 'Googlebot/2.1');
+    await pv({ area: 'evil', path: '/x' });
+    await pv({ area: 'site', path: 'https://evil.example' });
+    const rows = await db.query<{ area: string; path: string; views: number }>(`SELECT area, path, views FROM page_views ORDER BY area, path`);
+    expect(rows).toEqual([
+      { area: 'dash', path: '/admin/sessions/:id', views: 1 },
+      { area: 'site', path: '/products', views: 2 },
+    ]);
+    const [{ n }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM page_visitors`);
+    expect(Number(n)).toBe(2);
+    expect(JSON.stringify(await db.query(`SELECT * FROM page_visitors`))).not.toContain('198.51.100.9');
+    expect((await call('owner', '/ops/analytics')).status).toBe(403);
+    const a = await (await call('analyst', '/ops/analytics?days=7')).json();
+    expect(a.series.traffic).toHaveLength(7);
+    expect(a.kpis.views.value).toBe(3);
+    expect(a.topPages[0]).toMatchObject({ area: 'site', path: '/products', views: 2 });
+  });
+});
+
 describe('network and API usage', () => {
   it('cross-merchant identifiers are hashed; API usage has totals and per-business rows', async () => {
     const nr = await call('analyst', '/ops/network?days=30');

@@ -17,7 +17,7 @@ import {
   SquaresFour,
   UserGear,
   X,
-  type Icon as PhosphorIcon, LockKey, Graph, Code, SlidersHorizontal } from '@phosphor-icons/react';
+  type Icon as PhosphorIcon, LockKey, Graph, Code, SlidersHorizontal, ChartLineUp } from '@phosphor-icons/react';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { RouteLoader } from '../../components/common/RouteLoader';
 import { ROUTES } from '../../config/brand';
@@ -62,7 +62,7 @@ export function OpsLayout({ children }: { children: ReactNode }) {
   }
 
   const groups: Array<{ label: string; items: Item[] }> = [
-    { label: '', items: [{ to: ROUTES.ops, label: p.nav.overview, icon: SquaresFour, end: true }] },
+    { label: '', items: [{ to: ROUTES.ops, label: p.nav.overview, icon: SquaresFour, end: true }, { to: ROUTES.opsAnalytics, label: p.nav.analytics, icon: ChartLineUp }] },
     {
       label: p.nav.people,
       items: [

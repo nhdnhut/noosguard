@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { ModeCard } from '../../../components/admin/ModeCard';
 import { AiTab, BusinessTab, ConnectorsTab, ListsTab, NotificationsTab, ProtectionTab } from './SettingsTabs';
 import { api } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
@@ -70,6 +71,7 @@ export default function AdminSettingsPage() {
       {tabBar}
       <ErrorNote error={act.error} />
       {saved && <Pill tone="ok">{saved}</Pill>}
+      <ModeCard full />
 
       <Panel title={`${s.pulseTitle} · ${tenant?.name ?? ''}`}>
         <form
