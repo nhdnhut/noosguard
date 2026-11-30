@@ -1254,7 +1254,10 @@ export function consoleRoutes(db: Db) {
     const locale = c.req.query('locale') === 'en' ? 'en' : 'vi';
     const detail = await sessionDetail(db, { id: t.tenant.id, livemode: t.livemode }, c.req.param('id'));
     if (!detail) throw notFound('Session not found.');
-    const explanation = await explain(db, detail, t.tenant.id, locale);
+    // Never keep the page waiting on the LLM: after 6 s show the model's own
+    // explanation; Claude's finishes in the background and is cached for next time.
+    const llm = explain(db, detail, t.tenant.id, locale).catch(() => null);
+    const explanation = (await Promise.race([llm, new Promise<null>((r) => setTimeout(() => r(null), 6000))])) ?? (await explain(db, detail, t.tenant.id, locale, false));
     return c.json({ detail, explanation, copilot: { llm: await llmEnabled(db, t.tenant.id) }, can: { review: t.can('review'), cases: t.can('cases') } });
   });
 
