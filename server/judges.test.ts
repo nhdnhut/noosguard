@@ -43,8 +43,22 @@ describe('judge accounts', () => {
     const dash = (await login('jury-admin-dash', 'jury-pass')).headers.get('set-cookie')!.split(';')[0];
     const [{ id: tenantId }] = await db.query<{ id: string }>(`SELECT id FROM tenants WHERE slug='amazoo'`);
     expect((await call(site, '/ops/settings', 'PATCH', { dashboardNotice: 'Jury' })).status).toBe(200);
-    expect((await call(dash, '/auth/2fa/setup', 'POST')).status).toBe(200);
     expect((await call(dash, `/settings/protection?tenant=${tenantId}&mode=test`, 'PUT', { preset: 'balanced' })).status).toBe(200);
+  });
+
+  it('a shared jury account cannot change its email, password or two-step sign-in (one judge must not lock out the others)', async () => {
+    const dash = (await login('jury-admin-dash', 'jury-pass')).headers.get('set-cookie')!.split(';')[0];
+    for (const [path, body] of [
+      ['/auth/email', { newEmail: 'someone@example.com', password: 'jury-pass' }],
+      ['/auth/password', { current: 'jury-pass', next: 'a-new-long-password-2026' }],
+      ['/auth/2fa/setup', {}],
+      ['/auth/2fa/enable', { code: '123456' }],
+    ] as const) {
+      const r = await call(dash, path, 'POST', body);
+      expect(r.status, path).toBe(403);
+      expect(((await r.json()) as { error: { code: string } }).error.code).toBe('shared_account');
+    }
+    expect((await login('jury-admin-dash', 'jury-pass')).status).toBe(200);
   });
 
   it('NoosID: the jury signs in with user name and password and reads its profile', async () => {

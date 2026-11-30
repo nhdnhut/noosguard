@@ -20,7 +20,7 @@ import { dashUrl, mailConfigured, opsUrl } from '../services/mail';
 import { fmtWhen, requestLocale, sendTemplate } from '../services/mailer';
 import { CODE_MINUTES, issueCode, loadMedia, mediaUrl, saveMedia, useCode } from '../services/profile';
 import { platformSettings } from '../services/platformSettings';
-import { loginKey } from '../services/judges';
+import { isJudge, loginKey } from '../services/judges';
 import { deviceLabel } from '../services/mailTemplates';
 import { issueReset } from '../services/passwords';
 import { runIntegrationCheck } from '../services/integration';
@@ -606,6 +606,8 @@ export function consoleRoutes(db: Db) {
   /** Step 1: a new secret for the authenticator app (not active until a code confirms it). */
   app.post('/auth/2fa/setup', async (c) => {
     const u = c.get('user');
+    // Shared jury accounts: one person must not lock the others out.
+    if (isJudge(u.email)) throw new ApiError(403, 'shared_account', 'This is a shared jury account: its email, password and two-step sign-in cannot be changed.');
     const [cur] = await db.query<{ totp_enabled_at: string | null }>(`SELECT totp_enabled_at FROM users WHERE id=$1`, [u.id]);
     if (cur.totp_enabled_at) throw conflict('Two-step sign-in is already on. Turn it off first to change the app.');
     const secret = newTotpSecret();
@@ -618,6 +620,8 @@ export function consoleRoutes(db: Db) {
   /** Step 2: the first code turns it on and returns ten one-time recovery codes (shown once). */
   app.post('/auth/2fa/enable', async (c) => {
     const u = c.get('user');
+    // Shared jury accounts: one person must not lock the others out.
+    if (isJudge(u.email)) throw new ApiError(403, 'shared_account', 'This is a shared jury account: its email, password and two-step sign-in cannot be changed.');
     const body = parse(z.object({ code: z.string().trim().regex(/^\d{6}$/) }), await readJson(c));
     const [row] = await db.query<{ totp_secret_enc: string | null; totp_enabled_at: string | null }>(`SELECT totp_secret_enc, totp_enabled_at FROM users WHERE id=$1`, [u.id]);
     if (row.totp_enabled_at) throw conflict('Two-step sign-in is already on.');
@@ -673,6 +677,8 @@ export function consoleRoutes(db: Db) {
 
   app.post('/auth/password', async (c) => {
     const u = c.get('user');
+    // Shared jury accounts: one person must not lock the others out.
+    if (isJudge(u.email)) throw new ApiError(403, 'shared_account', 'This is a shared jury account: its email, password and two-step sign-in cannot be changed.');
     const body = parse(z.object({ current: z.string(), next: z.string().min(12).max(200) }), await readJson(c));
     const [row] = await db.query<{ password_hash: string }>(`SELECT password_hash FROM users WHERE id=$1`, [u.id]);
     if (!verifyPassword(body.current, row.password_hash)) throw badRequest('Current password is incorrect.');
@@ -732,6 +738,8 @@ export function consoleRoutes(db: Db) {
   /** Step 1 of an email change: password, then a code to the new address. */
   app.post('/auth/email', async (c) => {
     const u = c.get('user');
+    // Shared jury accounts: one person must not lock the others out.
+    if (isJudge(u.email)) throw new ApiError(403, 'shared_account', 'This is a shared jury account: its email, password and two-step sign-in cannot be changed.');
     const body = parse(z.object({ newEmail: z.string().trim().email().max(200), password: z.string().min(1).max(200) }), await readJson(c));
     const newEmail = body.newEmail.toLowerCase();
     if (emailChangeByUser.blocked(u.id)) throw new ApiError(429, 'rate_limited', 'Too many email changes. Try again in an hour.');
