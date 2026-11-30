@@ -24,7 +24,7 @@ import { getProtection } from './protection';
      tokens). The conversation itself is not stored. */
 
 export const MAX_TURNS = 24;
-const MAX_ROUNDS = 6;
+const MAX_ROUNDS = 7;
 
 type Scope = { id: string; livemode: boolean };
 const days = z.number().int().min(1).max(90).default(7);
@@ -383,6 +383,57 @@ export type ChatEvent =
   | { type: 'done'; tools: string[] }
   | { type: 'error'; message: string };
 
+/** The streamed tool loop both assistants use. */
+export async function runChatLoop(o: {
+  client: Anthropic;
+  model: string;
+  system: string;
+  tools: Anthropic.Tool[];
+  messages: Anthropic.MessageParam[];
+  run: (name: string, input: unknown) => Promise<unknown>;
+  label: (name: string) => string;
+  locale: 'vi' | 'en';
+  emit: (e: ChatEvent) => Promise<void>;
+  signal: AbortSignal;
+}) {
+  const messages = [...o.messages];
+  const used: string[] = [];
+  const usage = { input: 0, output: 0 };
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const stream = o.client.messages.stream(
+      { model: o.model, max_tokens: 4000, system: o.system, tools: o.tools, messages, output_config: { effort: 'medium' } },
+      { signal: o.signal },
+    );
+    stream.on('text', (delta) => {
+      void o.emit({ type: 'text', text: delta });
+    });
+    const message = await stream.finalMessage();
+    usage.input += message.usage.input_tokens;
+    usage.output += message.usage.output_tokens;
+    const calls = message.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
+    if (message.stop_reason !== 'tool_use' || !calls.length) break;
+    messages.push({ role: 'assistant', content: message.content });
+    const results: Anthropic.ToolResultBlockParam[] = [];
+    for (const call of calls) {
+      used.push(call.name);
+      await o.emit({ type: 'tool', name: call.name, label: o.label(call.name) });
+      let out: unknown;
+      try {
+        out = await o.run(call.name, call.input);
+      } catch (err) {
+        out = { error: err instanceof Error ? err.message.slice(0, 200) : 'Tool failed' };
+      }
+      const text = JSON.stringify(out);
+      results.push({ type: 'tool_result', tool_use_id: call.id, content: text.length > 30_000 ? `${text.slice(0, 30_000)}…(truncated)` : text, ...(out && typeof out === 'object' && 'error' in out ? { is_error: true } : {}) });
+    }
+    messages.push({ role: 'user', content: results });
+    if (round === MAX_ROUNDS - 1) await o.emit({ type: 'text', text: o.locale === 'vi' ? '\n\n(Đã dừng sau nhiều bước tra cứu. Hãy hỏi cụ thể hơn.)' : '\n\n(Stopped after many lookups. Try a narrower question.)' });
+  }
+  return { tools: used, usage };
+}
+
+export const businessTools = () => TOOLS.map((d) => d.tool);
+
 export async function chat(
   q: Queryable,
   t: TenantContext,
@@ -408,46 +459,18 @@ export async function chat(
     const last = messages[messages.length - 1];
     last.content = `${String(last.content)}\n\n(Currently open page: ${input.page})`;
   }
-  const used: string[] = [];
-  const usage = { input: 0, output: 0 };
-  for (let round = 0; round < MAX_ROUNDS; round++) {
-    const stream = client.messages.stream(
-      {
-        model: target.model,
-        max_tokens: 4000,
-        system,
-        tools: TOOLS.map((d) => d.tool),
-        messages,
-        output_config: { effort: 'medium' },
-      },
-      { signal },
-    );
-    stream.on('text', (delta) => {
-      void emit({ type: 'text', text: delta });
-    });
-    const message = await stream.finalMessage();
-    usage.input += message.usage.input_tokens;
-    usage.output += message.usage.output_tokens;
-    const calls = message.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
-    if (message.stop_reason !== 'tool_use' || !calls.length) break;
-    messages.push({ role: 'assistant', content: message.content });
-    const results: Anthropic.ToolResultBlockParam[] = [];
-    for (const call of calls) {
-      used.push(call.name);
-      await emit({ type: 'tool', name: call.name, label: toolLabel(call.name, locale) });
-      let out: unknown;
-      try {
-        out = await runTool(q, scope, canRead, call.name, call.input);
-      } catch (err) {
-        out = { error: err instanceof Error ? err.message.slice(0, 200) : 'Tool failed' };
-      }
-      const text = JSON.stringify(out);
-      results.push({ type: 'tool_result', tool_use_id: call.id, content: text.length > 30_000 ? `${text.slice(0, 30_000)}…(truncated)` : text, ...(out && typeof out === 'object' && 'error' in out ? { is_error: true } : {}) });
-    }
-    messages.push({ role: 'user', content: results });
-    if (round === MAX_ROUNDS - 1) await emit({ type: 'text', text: locale === 'vi' ? '\n\n(Đã dừng sau nhiều bước tra cứu. Hãy hỏi cụ thể hơn.)' : '\n\n(Stopped after many lookups. Try a narrower question.)' });
-  }
-  return { tools: used, usage };
+  return runChatLoop({
+    client,
+    model: target.model,
+    system,
+    tools: businessTools(),
+    messages,
+    run: (name, raw) => runTool(q, scope, canRead, name, raw),
+    label: (name) => toolLabel(name, locale),
+    locale,
+    emit,
+    signal,
+  });
 }
 
 export async function logChat(q: Queryable, t: TenantContext, r: { tools: string[]; usage: { input: number; output: number }; error?: string | null; model: string }) {

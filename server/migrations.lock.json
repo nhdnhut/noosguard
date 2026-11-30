@@ -30,5 +30,6 @@
   "029_session_idle.sql": "d5bb8cb088b12bdec7c5aa5bb149129b69c34c61cd0a6d9c1c5d4fc5568e952f",
   "030_ai_provider.sql": "034b24bb40dcc631d54d9cfecf669dd966e7a4501ca119da9c62d975f2bd27b1",
   "031_ai_chat.sql": "144786752057ab1aa4349c42e85660fc1fb2feeb9392b694aed9cb91fad00715",
-  "032_profiles.sql": "0f71201864dbba9e39e49a53d4c79eb91ff5a633dc7cf71bba3d4b2b45995b45"
+  "032_profiles.sql": "0f71201864dbba9e39e49a53d4c79eb91ff5a633dc7cf71bba3d4b2b45995b45",
+  "033_staff_assistant.sql": "db022303fca3e822b61a8b53c401f79743ae664615df4e1639ba2262f286c551"
 }

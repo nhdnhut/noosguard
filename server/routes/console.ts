@@ -34,6 +34,7 @@ import { labRoutes } from './lab';
 import { mlRoutes } from './ml';
 import { opsRoutes } from './ops';
 import { platformRoutes } from './platform';
+import { opsPlatformRoutes } from './opsPlatform';
 import { settingsRoutes } from './settings';
 import { assistantRoutes } from './assistant';
 import { caseRoutes } from './cases';
@@ -1478,6 +1479,7 @@ export function consoleRoutes(db: Db) {
   app.route('/team', teamRoutes(db));
   app.route('/transactions', transactionRoutes(db));
   app.route('/ops', platformRoutes(db));
+  app.route('/ops', opsPlatformRoutes(db));
 
   return app;
 }

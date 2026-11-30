@@ -10,20 +10,20 @@ import {
   Pulse,
   TestTube,
   List,
-  Moon,
   PlugsConnected,
   Receipt,
   Scroll,
   SignOut,
   SquaresFour,
-  Sun,
   UserGear,
   X,
-  type Icon as PhosphorIcon, LockKey } from '@phosphor-icons/react';
+  type Icon as PhosphorIcon, LockKey, Graph, Code, SlidersHorizontal } from '@phosphor-icons/react';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { RouteLoader } from '../../components/common/RouteLoader';
 import { ROUTES } from '../../config/brand';
 import { useConsole } from '../../console/ConsoleAuth';
+import { AssistantLauncher } from '../../console/Assistant';
+import { UserMenu } from '../../components/admin/UserMenu';
 import { usePreferences } from '../../hooks/usePreferences';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -78,11 +78,14 @@ export function OpsLayout({ children }: { children: ReactNode }) {
       items: [
         { to: ROUTES.opsTransactions, label: p.nav.transactions, icon: Receipt },
         { to: ROUTES.opsConnections, label: p.nav.connections, icon: PlugsConnected },
+        { to: ROUTES.opsNetwork, label: p.nav.network, icon: Graph },
+        { to: ROUTES.opsDevelopers, label: p.nav.developers, icon: Code },
       ],
     },
     {
       label: p.nav.platform,
       items: [
+        { to: ROUTES.opsSettings, label: p.nav.settings, icon: SlidersHorizontal },
         { to: ROUTES.opsAudit, label: p.nav.audit, icon: Scroll },
         { to: ROUTES.opsMap, label: t.console.map.nav, icon: GlobeHemisphereEast },
         { to: ROUTES.opsStatus, label: p.nav.status, icon: Pulse },
@@ -179,15 +182,14 @@ export function OpsLayout({ children }: { children: ReactNode }) {
             >
               {locale === 'vi' ? 'EN' : 'VI'}
             </button>
-            <button type="button" onClick={toggleAdminTheme} aria-label={adminTheme === 'dark' ? t.admin.settings.themeLight : t.admin.settings.themeDark} className="cf-admin-keycap grid h-8 w-8 place-items-center">
-              {adminTheme === 'dark' ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
-            </button>
+            <UserMenu area="ops" adminTheme={adminTheme} onToggleTheme={toggleAdminTheme} />
           </div>
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>
+      <AssistantLauncher area="ops" />
     </div>
   );
 }

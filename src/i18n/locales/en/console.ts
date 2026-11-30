@@ -193,7 +193,7 @@ export const consoleEn = {
   account: {
     tabs: { profile: 'Profile', security: 'Security & sign-in', appearance: 'Appearance' },
     codeWrong: 'That code is not right. Use the newest 6-digit code, or a recovery code.',
-    nav: 'Account',
+    nav: 'Your account',
     title: 'Your account',
     subtitle: 'Profile, photo, sign-in email, password, two-step sign-in and appearance.',
     twoFactor: 'Two-step sign-in',
@@ -761,6 +761,24 @@ export const consoleEn = {
     askOwner: 'Ask an owner or admin to turn it on in Settings → AI.',
     cap: "Today's AI questions are used up. An owner can raise the limit in Settings → AI.",
     busy: 'Wait for the current answer to finish.',
+    ops: {
+      title: 'Staff AI assistant',
+      subtitle: 'Platform health, businesses, cross-merchant fraud, API',
+      intro: 'I read platform-wide data (read-only): system health, businesses, cards and devices seen at several shops, API and webhooks, and I can run any business\'s own analyses. I never suspend, change settings or send email myself.',
+      suggestions: [
+        'What needs attention on the platform today?',
+        'Which businesses have unusually high declines or API errors?',
+        'Are any cards or devices used at several businesses?',
+        "Analyse Amazoo's risk over the last 7 days and suggest next steps",
+        'Check uptime, backups and the latest E2E run',
+        'How many more orders would a 0.6 threshold hold for Amazoo?',
+      ],
+      privacy: 'The assistant sees no customer or requester emails, names, card numbers or IPs. The conversation stays in this tab.',
+      off: 'The assistant needs an AI provider. Add or import a key in Platform settings.',
+      enable: 'Open Platform settings',
+      askOwner: 'Ask a platform admin to add an AI provider.',
+      cap: "Today's staff AI questions are used up.",
+    },
     footer: 'Enter to send, Shift+Enter for a new line. AI can be wrong: check numbers on the linked pages.',
   },
   integrate: {

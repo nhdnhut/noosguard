@@ -58,6 +58,9 @@ const ForgotPasswordPage = lazy(() => import('./app/routes/admin/ForgotPasswordP
 const ResetPasswordPage = lazy(() => import('./app/routes/admin/ResetPasswordPage'));
 const OpsLayout = lazy(() => import('./app/layouts/OpsLayout').then((m) => ({ default: m.OpsLayout })));
 const OpsOverviewPage = lazy(() => import('./app/routes/ops/OpsOverviewPage'));
+const OpsSettingsPage = lazy(() => import('./app/routes/ops/OpsSettingsPage'));
+const OpsNetworkPage = lazy(() => import('./app/routes/ops/OpsNetworkPage'));
+const OpsDevelopersPage = lazy(() => import('./app/routes/ops/OpsDevelopersPage'));
 const OpsAccountsPage = lazy(() => import('./app/routes/ops/OpsAccountsPage'));
 const OpsAccountPage = lazy(() => import('./app/routes/ops/OpsAccountPage'));
 const OpsUsersPage = lazy(() => import('./app/routes/ops/OpsUsersPage'));
@@ -298,6 +301,9 @@ export function AppRoutes() {
             <Route path="map" element={<OpsLayout><OpsMapPage /></OpsLayout>} />
             <Route path="tests/:id" element={<OpsLayout><OpsTestRunPage /></OpsLayout>} />
             <Route path="status" element={<OpsLayout><OpsStatusPage /></OpsLayout>} />
+            <Route path="settings" element={<OpsLayout><OpsSettingsPage /></OpsLayout>} />
+            <Route path="network" element={<OpsLayout><OpsNetworkPage /></OpsLayout>} />
+            <Route path="developers" element={<OpsLayout><OpsDevelopersPage /></OpsLayout>} />
             <Route path="account" element={<OpsLayout><AdminAccountPage /></OpsLayout>} />
             <Route path="*" element={<Navigate to={ROUTES.ops} replace />} />
           </Route>

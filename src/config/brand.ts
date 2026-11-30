@@ -73,5 +73,8 @@ export const ROUTES = {
   opsTests: '/ops/tests',
   opsMap: '/ops/map',
   opsStatus: '/ops/status',
+  opsSettings: '/ops/settings',
+  opsNetwork: '/ops/network',
+  opsDevelopers: '/ops/developers',
   status: '/status',
 } as const;

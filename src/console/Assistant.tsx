@@ -121,13 +121,18 @@ function Markdown({ text, close }: { text: string; close: () => void }) {
 
 /* -------------------------------------------------------------- panel */
 
-export function AssistantLauncher() {
+export function AssistantLauncher({ area = 'dash' }: { area?: 'dash' | 'ops' }) {
   const { t, locale } = useI18n();
-  const a = t.console.assistant;
-  const { tenantId, mode } = useConsole();
-  const tp = useTenantPath();
+  const a0 = t.console.assistant;
+  const a = area === 'ops' ? { ...a0, ...a0.ops } : a0;
+  const { tenantId: tid, mode } = useConsole();
+  const tp0 = useTenantPath();
+  const ops = area === 'ops';
+  const tenantId = ops ? 'ops' : tid;
+  const tp = (path: string) => (ops ? `/ops${path}` : tp0(path));
+  const settingsLink = ops ? '/ops/settings' : '/admin/settings?tab=ai';
   const location = useLocation();
-  const storeKey = `ng_assistant_${tenantId}_${mode}`;
+  const storeKey = ops ? 'ng_assistant_ops' : `ng_assistant_${tenantId}_${mode}`;
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>(() => {
@@ -279,7 +284,7 @@ export function AssistantLauncher() {
                 {a.title}
               </p>
               <p className="truncate text-[11px] text-[var(--ng-admin-text-muted)]">
-                {status?.enabled ? `${status.model ?? ''} · ${status.usedToday}/${status.cap} ${a.today} · ${mode === 'live' ? 'Live' : 'Test'}` : a.subtitle}
+                {status?.enabled ? `${status.model ?? ''} · ${status.usedToday}/${status.cap} ${a.today}${ops ? '' : ` · ${mode === 'live' ? 'Live' : 'Test'}`}` : a.subtitle}
               </p>
             </div>
             <div className="flex items-center gap-1">
@@ -299,7 +304,7 @@ export function AssistantLauncher() {
               <div className="space-y-2 text-[12.5px]">
                 <p>{a.off}</p>
                 {status.canConfigure ? (
-                  <Link to="/admin/settings?tab=ai" onClick={close} className="font-semibold text-[var(--ng-accent-text)] underline underline-offset-2">
+                  <Link to={settingsLink} onClick={close} className="font-semibold text-[var(--ng-accent-text)] underline underline-offset-2">
                     {a.enable}
                   </Link>
                 ) : (
@@ -340,7 +345,7 @@ export function AssistantLauncher() {
                       )}
                       {m.content ? <Markdown text={m.content} close={close} /> : busy && i === msgs.length - 1 ? <p className="text-[var(--ng-admin-text-muted)]">{tool ?? a.thinking}…</p> : null}
                       {m.error && m.content === a.off && status?.canConfigure && (
-                        <Link to="/admin/settings?tab=ai" onClick={close} className="font-semibold underline">
+                        <Link to={settingsLink} onClick={close} className="font-semibold underline">
                           {a.enable}
                         </Link>
                       )}

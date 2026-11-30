@@ -195,7 +195,7 @@ export const consoleVi: ConsoleMessages = {
   account: {
     tabs: { profile: 'Hồ sơ', security: 'Bảo mật & đăng nhập', appearance: 'Giao diện' },
     codeWrong: 'Mã chưa đúng. Dùng mã 6 số mới nhất, hoặc một mã khôi phục.',
-    nav: 'Tài khoản',
+    nav: 'Tài khoản của bạn',
     title: 'Tài khoản của bạn',
     subtitle: 'Hồ sơ, ảnh đại diện, email đăng nhập, mật khẩu, đăng nhập hai bước và giao diện.',
     twoFactor: 'Đăng nhập hai bước',
@@ -763,6 +763,24 @@ export const consoleVi: ConsoleMessages = {
     askOwner: 'Nhờ chủ sở hữu hoặc quản trị viên bật trong Cài đặt → AI.',
     cap: 'Đã hết lượt hỏi AI hôm nay. Chủ sở hữu có thể tăng giới hạn trong Cài đặt → AI.',
     busy: 'Đợi câu trả lời hiện tại xong đã.',
+    ops: {
+      title: 'Trợ lý AI cho nhân viên',
+      subtitle: 'Sức khỏe nền tảng, doanh nghiệp, gian lận đa cửa hàng, API',
+      intro: 'Tôi đọc dữ liệu toàn nền tảng (chỉ đọc): sức khỏe hệ thống, doanh nghiệp, thẻ và thiết bị dùng ở nhiều nơi, API và webhook, và chạy được các phân tích của từng doanh nghiệp. Tôi không tự đình chỉ, đổi cài đặt hay gửi thư.',
+      suggestions: [
+        'Hôm nay nền tảng có gì cần chú ý?',
+        'Doanh nghiệp nào có tỷ lệ từ chối hoặc lỗi API cao bất thường?',
+        'Có thẻ hoặc thiết bị nào dùng ở nhiều doanh nghiệp không?',
+        'Phân tích rủi ro của Amazoo 7 ngày qua và đề xuất hướng xử lý',
+        'Kiểm tra uptime, sao lưu và lần chạy E2E gần nhất',
+        'Thử ngưỡng 0,6 cho Amazoo thì giữ thêm bao nhiêu đơn?',
+      ],
+      privacy: 'Trợ lý không thấy email, tên, số thẻ hay IP của khách và của người liên hệ. Cuộc trò chuyện chỉ lưu trong tab này.',
+      off: 'Trợ lý cần một nhà cung cấp AI. Thêm hoặc nhập khóa trong Cài đặt nền tảng.',
+      enable: 'Mở Cài đặt nền tảng',
+      askOwner: 'Nhờ quản trị viên nền tảng thêm nhà cung cấp AI.',
+      cap: 'Đã hết lượt hỏi AI của nhân viên hôm nay.',
+    },
     footer: 'Enter để gửi, Shift+Enter xuống dòng. AI có thể sai: kiểm tra số liệu trên trang được dẫn link.',
   },
   integrate: {
