@@ -78,6 +78,7 @@ export function facts(d: SessionDetail) {
       ? {
           version: d.model.version,
           risk: Math.round(d.model.p * 100) / 100,
+          advisoryBaseline: Boolean(d.model.baseline),
           threshold: d.model.threshold,
           topFactors: d.model.contributions.slice(0, 5).map((c) => ({ feature: c.feature, value: displayValue(c.feature, c.value), pushesRisk: c.contribution > 0, weight: c.contribution })),
         }
@@ -102,7 +103,8 @@ export function ruleSuggestion(d: SessionDetail): { s: Suggestion; why: { vi: st
   if (blockedCard || f.history.cardPriorDenied >= 2) {
     return { s: 'reject', why: { vi: 'Thẻ đã bị chặn hoặc bị từ chối nhiều lần gần đây.', en: 'The card is blocked or was denied several times recently.' } };
   }
-  if (p !== null && p >= 0.9 && f.history.customerPriorAllowed === 0) {
+  // An advisory baseline alone is never grounds to reject (it was not trained on this business).
+  if (p !== null && p >= 0.9 && !f.model?.advisoryBaseline && f.history.customerPriorAllowed === 0) {
     return { s: 'reject', why: { vi: 'Rủi ro rất cao và khách chưa có giao dịch hợp lệ nào trước đó.', en: 'Very high risk and no earlier legitimate payment from this customer.' } };
   }
   if ((p === null || p < 0.5) && f.history.customerPriorAllowed >= 2 && f.history.customerPriorRejected === 0) {

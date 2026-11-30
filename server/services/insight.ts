@@ -43,6 +43,8 @@ export interface SessionDetail {
     threshold: number | null;
     contributions: Contribution[];
     shadow: Array<{ modelId: string; version: string; p: number }>;
+    /** The platform's advisory baseline (no approved model of this business): it never holds or rejects. */
+    baseline?: boolean;
   };
   features: Record<string, number> | null;
   labels: Array<{ source: string; label: string }>;
@@ -151,6 +153,7 @@ export async function sessionDetail(
       threshold: pb?.params?.threshold ?? 0.8,
       contributions: contrib,
       shadow: Object.entries(fx.scores.shadow ?? {}).map(([modelId, v]) => ({ modelId, version: v.version, p: v.p })),
+      baseline: Boolean((c as { baseline?: boolean }).baseline),
     };
   }
 

@@ -118,7 +118,7 @@ function storyboard(n) {
   scr({ id: 'pay', clip: 'buyer', a: at('buyer', 'stripe', -0.2), b: at('buyer', 'paid', 1.6), fit: 6, url: 'checkout.stripe.com',
     subs: ['Thanh toán thẻ trên Stripe — thẻ test 4242, không trừ tiền.'] });
   scr({ id: 'decision', clip: 'biz', a: at('biz', 'transactions', 0.7), b: at('biz', 'decision', 4.6), fit: 5.8, url: `${D}/transactions`,
-    subs: ['Trên dashboard, Lumen Merch thấy ngay đơn vừa mua…', '…và từng lớp kiểm tra giải thích vì sao đơn được cho qua.'] });
+    subs: ['Trên dashboard, Lumen Merch thấy ngay đơn vừa mua và từng lớp kiểm tra.', 'Thiết bị ký đúng đơn nên được cho qua; điểm mô hình nền chỉ để tham khảo.'] });
 
   chapter('ch2', '02', 'Người dùng: NoosID', 'Một passkey cho mọi giao dịch — không mật khẩu, không OTP.');
   scr({ id: 'link', clip: 'shop', a: at('shop', 'link', -0.2), b: at('shop', 'qr', 1.2), fit: 4, url: 'amazoo.noosguard.workers.dev/account/security',
@@ -140,7 +140,7 @@ function storyboard(n) {
   scr({ id: 'shieldpulse', clip: 'ai', a: at('ai', 'shield', -0.2), b: at('ai', 'pulse', 3.4), fit: 5.5, url: `${D}/security`,
     subs: ['NoosShield ghi lại từng script lạ trên trang thanh toán.', 'NoosPulse quyết định theo tốc độ, trước khi giao dịch tới ngân hàng.'] });
   scr({ id: 'ring', clip: 'ai', a: at('ai', 'network', -0.6), b: at('ai', 'ring_read', 4.2), fit: 8.5, url: `${D}/network`,
-    subs: ['NoosAI nối khách hàng qua thiết bị và thẻ dùng chung thành từng cụm.', 'Chọn một cụm rủi ro: 15 khách, 7 thiết bị, chung một thẻ.', 'NoosAI giải thích vì sao cụm này đáng ngờ — và đề xuất chặn.'] });
+    subs: ['NoosAI nối khách hàng qua thiết bị và thẻ dùng chung thành từng cụm.', 'Chọn một cụm rủi ro cao: 20 khách, 20 thiết bị, 589 thẻ.', 'NoosAI giải thích vì sao cụm này đáng ngờ — và đề xuất chặn.'] });
   scr({ id: 'review', clip: 'ai', a: at('ai', 'review', -0.3), b: at('ai', 'decided', 2.2), fit: 6.5, url: `${D}/ai`,
     subs: ['Đơn bị tạm giữ kèm điểm rủi ro và gợi ý của NoosAI…', '…người rà soát xem và quyết định cuối cùng.'] });
   chapter('ch5', '05', 'Trợ lý AI làm việc cùng bạn', 'Đọc dữ liệu thật, phân tích — và làm thay khi bạn bấm Đồng ý.');
@@ -149,7 +149,7 @@ function storyboard(n) {
   scr({ id: 'assist_stream', clip: 'assist', a: at('assist', 'a_ask', 0.9), b: at('assist', 'a_done', 0.4), fit: 3.5, url: `${D}/transactions`,
     subs: ['Trợ lý dựng lại quá trình xử lý và hồ sơ hành vi của giao dịch…', '…trên dữ liệu thật — không gửi email, tên hay số thẻ cho AI.'] });
   scr({ id: 'assist_read', clip: 'assist', a: at('assist', 'a_read', -0.2), b: at('assist', 'a_end', 0), fit: 7, url: `${D}/transactions`,
-    subs: ['Từng lớp: Pulse cho qua, thiết bị lạ với khách, NoosAI rủi ro 0,80.', 'Khuyên giữ và xác minh, chưa release — người quyết định.'] });
+    subs: ['Từng lớp: Pulse cho qua, thiết bị hợp lệ, NoosAI rủi ro 0,95 — vượt ngưỡng 0,80.', 'Khuyên giữ quyết định từ chối, không release — người quyết định.'] });
   {
     const a = at('assist', 'g_ask', -0.6), b = at('assist', 'g_card', 0.4);
     scr({ id: 'agent_ask', clip: 'assist', a, b, speed: Math.max(1.6, (b - a) / 4.2), url: `${D}/transactions`,
