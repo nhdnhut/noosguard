@@ -271,7 +271,7 @@ const numbers = await liveNumbers();
 console.log('numbers', numbers);
 const S = storyboard(numbers);
 const b = await chromium.launch({ executablePath: CHROME, args: ['--allow-file-access-from-files', '--disable-web-security'] });
-const WORKERS = 3;
+const WORKERS = Number(process.env.WORKERS ?? 3);
 const pages = [];
 for (let i = 0; i < WORKERS; i++) {
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
