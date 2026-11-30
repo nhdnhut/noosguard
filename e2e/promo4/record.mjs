@@ -1,0 +1,648 @@
+/* Records the raw material for the NoosGuard launch film (promo4) on the live
+   addresses, with the JURY accounts, pages zoomed out (~68%) so whole screens
+   show. Same capture model as promo3: CDP screencast frames + logged cursor
+   curves, clicks and keys; compose.mjs draws the cursor, camera and sound.
+
+   Story by persona: individual (Amazoo shopper + NoosID passkey + PayPal),
+   small seller (merch store + its admin), business (dashboard: decisions, Lab
+   attack, network, map, models), AI (assistant analyses, then acts on Agree),
+   operations team (platform admin).
+
+   Usage: OUTDIR=dir JURY_PW=… PP_USER=… PP_PW=… CHROME=<chromium> [ONLY=a,b] node e2e/promo4/record.mjs */
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const DASH = 'https://dash.noosguard.workers.dev';
+const ADMIN = 'https://admin.noosguard.workers.dev';
+const SHOP = 'https://amazoo.noosguard.workers.dev';
+const MERCH = 'https://merch.noosguard.workers.dev';
+const { JURY_PW, PP_USER, PP_PW, CHROME, OUTDIR } = process.env;
+const ID = 'https://id.noosguard.workers.dev';
+const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean);
+const want = (n) => !ONLY.length || ONLY.includes(n);
+
+const b = await chromium.launch({ executablePath: CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
+const now = () => Date.now() / 1000;
+const rnd = (a, c) => a + Math.random() * (c - a);
+const clips = [];
+const shared = {};
+
+async function clip(name, { width = 2200, height = 1238, scale = 0.873, mobile = false } = {}) {
+  const dir = path.join(OUTDIR, name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const ctx = await b.newContext({ viewport: { width, height }, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile, locale: 'vi-VN' });
+  const page = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(page);
+  const log = { name, viewport: { width, height, scale, mobile }, frames: [], moves: [], clicks: [], keys: [], marks: {} };
+  let n = 0;
+  cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+    const f = `${String(n++).padStart(6, '0')}.jpg`;
+    fs.writeFileSync(path.join(dir, f), Buffer.from(data, 'base64'));
+    log.frames.push({ t: metadata.timestamp, f });
+    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+  });
+  const start = () => cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, everyNthFrame: 1, maxWidth: Math.round(width * scale), maxHeight: Math.round(height * scale) }).catch(() => {});
+  await start();
+  page.on('framenavigated', (f) => f === page.mainFrame() && start());
+  const pos = { x: width * 0.5, y: height * 0.62 };
+
+  /** A hand-like move: one smooth curve (logged exactly), slow-fast-slow. */
+  async function glide(x, y, { fast = false } = {}) {
+    const dx = x - pos.x, dy = y - pos.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1.5) return;
+    const dur = Math.min(0.95, Math.max(0.32, 0.26 + dist / 1500));
+    const bend = rnd(-0.16, 0.16) * dist;
+    const nx = -dy / dist, ny = dx / dist;
+    const seg = {
+      t0: now(),
+      t1: 0,
+      p0: { ...pos },
+      c1: { x: pos.x + dx * 0.28 + nx * bend, y: pos.y + dy * 0.28 + ny * bend },
+      c2: { x: pos.x + dx * 0.78 + nx * bend * 0.35, y: pos.y + dy * 0.78 + ny * bend * 0.35 },
+      p1: { x, y },
+    };
+    const steps = fast ? 5 : Math.max(6, Math.round(dur * 30));
+    for (let i = 1; i <= steps; i++) {
+      const u = i / steps;
+      const e = u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2;
+      const a = (1 - e) ** 3, bb = 3 * (1 - e) ** 2 * e, c = 3 * (1 - e) * e * e, d = e ** 3;
+      await page.mouse.move(a * seg.p0.x + bb * seg.c1.x + c * seg.c2.x + d * x, a * seg.p0.y + bb * seg.c1.y + c * seg.c2.y + d * y).catch(() => {});
+      await page.waitForTimeout(Math.max(4, (dur * 1000) / steps - 6));
+    }
+    seg.t1 = now();
+    log.moves.push(seg);
+    pos.x = x;
+    pos.y = y;
+  }
+  const h = {
+    page,
+    ctx,
+    log,
+    sleep: (ms) => page.waitForTimeout(ms),
+    mark(label) {
+      log.marks[label] = now();
+      console.log(`${name} ${label}`);
+    },
+    async settle() {
+      await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {});
+      await page.waitForTimeout(350);
+    },
+    async ready() {
+      await page
+        .waitForFunction(() => {
+          const t = document.querySelector('main')?.innerText ?? document.body.innerText;
+          return t.length > 150 && !/Đang tải/.test(t);
+        }, null, { timeout: 15_000 })
+        .catch(() => {});
+      await page.waitForTimeout(300);
+    },
+    async go(url) {
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await h.settle();
+    },
+    async point(locator, opts = {}) {
+      await locator.scrollIntoViewIfNeeded().catch(() => {});
+      const box = await locator.boundingBox();
+      if (!box) return null;
+      const x = box.x + box.width * rnd(0.4, 0.6);
+      const y = box.y + box.height * rnd(0.42, 0.58);
+      await glide(x, y, opts);
+      return { x, y };
+    },
+    async click(locator, opts = {}) {
+      const p = await h.point(locator, opts);
+      if (!p) return locator.click();
+      await page.waitForTimeout(rnd(90, 170));
+      log.clicks.push({ t: now(), x: p.x, y: p.y });
+      await page.mouse.down();
+      await page.waitForTimeout(rnd(60, 95));
+      await page.mouse.up();
+    },
+    async type(locator, text, speed = 1) {
+      await h.click(locator);
+      await page.waitForTimeout(120);
+      for (const ch of text) {
+        log.keys.push({ t: now(), kind: 'key' });
+        await page.keyboard.type(ch);
+        await page.waitForTimeout((ch === ' ' ? rnd(120, 220) : rnd(55, 125)) / speed);
+      }
+    },
+    async paste(locator, text) {
+      await h.click(locator);
+      await page.waitForTimeout(220);
+      log.keys.push({ t: now(), kind: 'paste' });
+      await page.keyboard.insertText(text);
+      await page.waitForTimeout(260);
+    },
+    async scroll(px, ms = 700) {
+      const steps = Math.round(ms / 16);
+      let done = 0;
+      for (let i = 1; i <= steps; i++) {
+        const u = i / steps;
+        const target = px * (1 - (1 - u) ** 3);
+        await page.mouse.wheel(0, target - done);
+        done = target;
+        await page.waitForTimeout(14);
+      }
+    },
+    async nav(label, opts = {}) {
+      const link = page.locator('aside, nav').getByRole('link', { name: label, exact: true }).first();
+      if (!(await link.count())) {
+        await link.waitFor({ timeout: 8_000 }).catch(() => {});
+        if (!(await link.count())) throw new Error(`sidebar link not found: ${label} at ${page.url()} — ${(await page.locator('body').innerText()).slice(0, 160)}`);
+      }
+      await h.click(link, opts);
+      await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+      await h.ready();
+    },
+    async save() {
+      await cdp.send('Page.stopScreencast').catch(() => {});
+      fs.writeFileSync(path.join(dir, 'log.json'), JSON.stringify(log));
+      clips.push(name);
+    },
+  };
+  return h;
+}
+
+async function passkeys(ctx, page) {
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  return {
+    credentials: async () => (await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials,
+    add: async (creds) => {
+      for (const credential of creds) await cdp.send('WebAuthn.addCredential', { authenticatorId, credential });
+    },
+  };
+}
+
+async function stripeCard(h, name) {
+  const p = h.page;
+  await p.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
+  await h.settle();
+  h.mark('stripe');
+  let f = null;
+  for (let i = 0; i < 60 && !f; i++) {
+    for (const fr of p.frames()) if (await fr.getByRole('textbox', { name: /^(Card number|Số thẻ)$/ }).count().catch(() => 0)) f = fr;
+    if (!f) {
+      for (const fr of p.frames()) {
+        const o = fr.getByRole('button', { name: /^(Card|Thẻ)$/ });
+        if (await o.count().catch(() => 0)) await o.first().click().catch(() => {});
+      }
+      await h.sleep(400);
+    }
+  }
+  await h.type(f.getByRole('textbox', { name: /^(Card number|Số thẻ)$/ }), '4242 4242 4242 4242', 1.5);
+  await h.type(f.getByRole('textbox', { name: /(Expiration|Ngày hết hạn)/ }), '12 / 34', 1.3);
+  await h.type(f.getByRole('textbox', { name: /^(CVC|Mã bảo mật|CVV)/ }), '123', 1.3);
+  const holder = f.getByRole('textbox', { name: /(Cardholder name|Name on card|Tên chủ thẻ|Tên trên thẻ)/ });
+  if (await holder.count()) await h.type(holder, name, 1.4);
+  const zip = f.getByRole('textbox', { name: /(ZIP|Postal|Mã bưu)/ });
+  if (await zip.count()) await zip.fill('700000');
+  for (const fr of p.frames()) {
+    const pay = fr.getByRole('button', { name: /^(Pay|Trả|Thanh toán)/ });
+    if (await pay.count().catch(() => 0)) {
+      await h.click(pay.first());
+      break;
+    }
+  }
+}
+
+/* ── helpers for this film ─────────────────────────────────────────────── */
+async function dashLogin(h, base, user) {
+  const p = h.page;
+  await h.go(`${base}/login`);
+  await h.type(p.locator('input[autocomplete=username]'), user, 1.6);
+  await h.type(p.locator('input[type=password]'), JURY_PW, 2.2);
+  await h.click(p.locator('button[type=submit]'));
+  await p.waitForURL((u) => !/login/.test(u.toString()), { timeout: 30_000 });
+  await h.settle();
+  await h.ready();
+}
+async function setMode(h, mode) {
+  const r = h.page.getByRole('radio', { name: mode, exact: true }).first();
+  if ((await r.getAttribute('aria-checked').catch(() => null)) === 'true' || (await r.isChecked().catch(() => false))) return;
+  await h.click(r);
+  await h.settle();
+  await h.ready();
+}
+/** PayPal sign-in + pay in whatever frame/page shows it (redirect, popup or in-page overlay). */
+async function payPal(h) {
+  const p = h.page;
+  const ctx = h.ctx;
+  let F = null;
+  for (let i = 0; i < 90 && !F; i++) {
+    await p.waitForTimeout(1000);
+    for (const pg of ctx.pages()) for (const f of pg.frames()) if (await f.locator('#email').isVisible().catch(() => false)) { F = f; break; }
+  }
+  if (!F) throw new Error('PayPal sign-in not found');
+  h.mark('paypal');
+  // In a popup window the recorded page only shows PayPal's overlay: act there directly.
+  const here = F.page() === p;
+  const typeIn = (loc, v, sp) => (here ? h.type(loc, v, sp) : loc.fill(v));
+  const press = (loc) => (here ? h.click(loc) : loc.click());
+  const cookies = F.locator('#acceptAllButton').or(F.getByRole('button', { name: /Có, tôi chấp nhận|Accept/ })).first();
+  if (await cookies.isVisible().catch(() => false)) await press(cookies);
+  await typeIn(F.locator('#email'), PP_USER, 2.4);
+  if (await F.locator('#btnNext').isVisible().catch(() => false)) await press(F.locator('#btnNext'));
+  try {
+    await F.locator('#password').waitFor({ state: 'visible', timeout: 15_000 });
+  } catch (e) {
+    await F.page().screenshot({ path: `${OUTDIR}/pp-debug.png` }).catch(() => {});
+    console.log('PP-DEBUG', here, (await F.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 600));
+    throw e;
+  }
+  await typeIn(F.locator('#password'), PP_PW, 2.2);
+  await press(F.locator('#btnLogin'));
+  let pay = null;
+  for (let i = 0; i < 60 && !pay; i++) {
+    await p.waitForTimeout(1000);
+    for (const pg of ctx.pages()) for (const f of pg.frames()) {
+      const c = f.locator('[data-testid="submit-button-initial"], #payment-submit-btn').first();
+      if (await c.isVisible().catch(() => false)) { pay = c; break; }
+    }
+  }
+  if (!pay) {
+    for (const pg of ctx.pages()) for (const f of pg.frames()) {
+      const btns = await f.locator('button:visible').allInnerTexts().catch(() => []);
+      if (btns.length) console.log('PP-BTNS', f.url().slice(0, 80), JSON.stringify(btns.slice(0, 12)));
+    }
+    await p.screenshot({ path: `${OUTDIR}/pp-debug.png` }).catch(() => {});
+    throw new Error('PayPal pay button not found');
+  }
+  await h.sleep(1400);
+  h.mark('paypal_review');
+  if (pay.page() === p) await h.click(pay);
+  else await pay.click();
+}
+async function askAssistant(h, question, prefix, { waitCard = false } = {}) {
+  const p = h.page;
+  const input = p.locator('#ng-assistant-input');
+  if (!(await input.isVisible().catch(() => false))) {
+    await h.click(p.getByRole('button', { name: 'Trợ lý AI', exact: true }));
+    await input.waitFor({ timeout: 15_000 });
+    await h.sleep(700);
+  }
+  h.mark(`${prefix}_open`);
+  await h.type(input, question, 1.7);
+  await h.sleep(300);
+  h.log.keys.push({ t: now(), kind: 'key' });
+  await p.keyboard.press('Enter');
+  h.mark(`${prefix}_ask`);
+  await p.getByRole('button', { name: 'Dừng' }).waitFor({ timeout: 15_000 });
+  await p.getByRole('button', { name: 'Gửi' }).waitFor({ timeout: 240_000 });
+  h.mark(`${prefix}_done`);
+  if (waitCard) return;
+  const pane = p.locator('section[role=dialog] .overflow-y-auto').first();
+  await pane.evaluate((el) => el.scrollTo({ top: 0 })).catch(() => {});
+  await h.point(pane);
+  await h.sleep(700);
+  h.mark(`${prefix}_read`);
+  for (let i = 0; i < 6; i++) {
+    await h.scroll(200, 900);
+    await h.sleep(600);
+  }
+  h.mark(`${prefix}_end`);
+}
+
+/* ── 1 · An individual: Amazoo shopper + NoosID passkey + PayPal ───────── */
+if (want('ind')) {
+  const shop = await clip('shop');
+  const sp = shop.page;
+  await shop.go(SHOP + '/login');
+  await shop.ready();
+  shop.mark('login');
+  await shop.type(sp.getByLabel('Email or user name'), 'momotech-user-amazoo', 1.6);
+  await shop.type(sp.getByLabel('Password', { exact: true }), JURY_PW, 2.2);
+  await shop.click(sp.getByRole('button', { name: 'Sign In', exact: true }));
+  await sp.waitForURL((u) => !/\/login/.test(u.toString()), { timeout: 30_000 });
+  await shop.settle();
+  await shop.go(SHOP + '/account/security');
+  await shop.sleep(600);
+  shop.mark('security');
+  let linkUrl = null;
+  const linkBtn = sp.getByRole('button', { name: 'Link NoosID' });
+  if (await linkBtn.count()) {
+    await shop.click(linkBtn);
+    await sp.getByAltText('QR code to link NoosID').waitFor();
+    await shop.sleep(1500);
+    linkUrl = await sp.getByRole('link', { name: 'Open NoosID' }).getAttribute('href');
+  }
+  shop.mark('qr');
+
+  const phone = await clip('phone', { width: 390, height: 844, scale: 2.4, mobile: true });
+  const pp = phone.page;
+  await passkeys(phone.ctx, pp);
+  await phone.go(ID + '/');
+  await phone.sleep(900);
+  phone.mark('welcome');
+  await phone.click(pp.getByRole('button', { name: 'Đăng nhập dành cho giám khảo' }));
+  await phone.type(pp.getByLabel('Tên đăng nhập'), 'momotech-admin-noosid', 1.5);
+  await phone.type(pp.locator('input[type=password]'), JURY_PW, 2);
+  await phone.click(pp.getByRole('button', { name: 'Đăng nhập', exact: true }));
+  await phone.settle();
+  await phone.sleep(800);
+  phone.mark('in');
+  await phone.click(pp.getByRole('link', { name: 'Passkey', exact: true }).first());
+  await phone.settle();
+  await pp.getByLabel('Tên cho passkey mới').waitFor({ timeout: 20_000 });
+  await phone.sleep(700);
+  await phone.type(pp.getByLabel('Tên cho passkey mới'), 'Điện thoại giám khảo', 1.5);
+  await phone.click(pp.getByRole('button', { name: 'Thêm passkey hoặc khóa bảo mật' }));
+  await phone.sleep(2000);
+  phone.mark('passkey');
+  if (linkUrl) {
+    await phone.go(linkUrl);
+    await phone.sleep(900);
+    phone.mark('link');
+    await phone.click(pp.getByRole('button', { name: /^Liên kết / }));
+    await pp.getByText(/Đã liên kết/).waitFor({ timeout: 20_000 });
+    await phone.sleep(1200);
+    phone.mark('linked');
+  }
+
+  await shop.go(SHOP + '/products/sony-wh1000xm6-anc-headphones');
+  await shop.sleep(700);
+  shop.mark('product');
+  await shop.click(sp.getByRole('button', { name: 'Add to Cart', exact: true }).first());
+  await shop.sleep(800);
+  await shop.go(SHOP + '/checkout');
+  await shop.click(sp.getByRole('button', { name: /Continue to Delivery Address/i }));
+  const addr = sp.getByPlaceholder('123 Le Loi Boulevard, Apt 4B');
+  if (await addr.count()) await shop.type(addr, '68 Nguyễn Huệ, Quận 1', 1.8);
+  await shop.click(sp.getByRole('button', { name: /Continue to Delivery Method/i }));
+  await shop.click(sp.getByRole('button', { name: /Continue to Payment Method/i }));
+  await shop.click(sp.locator('label', { has: sp.locator('input[name="paymentMethod"][value="PAYPAL"]') }).first());
+  await shop.click(sp.getByRole('button', { name: /Review Your Order/i }));
+  await shop.sleep(400);
+  await shop.click(sp.getByRole('button', { name: /Place Order/i }));
+  await sp.waitForURL(/\/checkout\/paypal\//, { timeout: 30_000 });
+  await shop.settle();
+  shop.mark('pay');
+  await shop.click(sp.getByRole('button', { name: /Confirm and pay/i }));
+  const waiting = sp.getByText(/in NoosID$/).first();
+  const replace = sp.getByRole('button', { name: 'Replace device' });
+  const held = sp.getByText('Your order is being reviewed.');
+  await waiting.or(replace).or(held).first().waitFor({ timeout: 40_000 }).catch(() => {});
+  if (await replace.isVisible().catch(() => false)) {
+    await shop.sleep(900);
+    await shop.click(replace);
+    await waiting.or(held).first().waitFor({ timeout: 40_000 }).catch(() => {});
+  }
+  if (await waiting.isVisible().catch(() => false)) {
+    shop.mark('waiting');
+    const approveUrl = await sp.getByRole('link', { name: 'Open on this device' }).getAttribute('href');
+    await shop.sleep(1000);
+    await phone.go(approveUrl);
+    const approve = pp.getByRole('button', { name: /Duyệt bằng passkey/ });
+    await approve.waitFor({ timeout: 30_000 });
+    await phone.settle();
+    phone.mark('request');
+    await phone.sleep(2000);
+    await phone.click(pp.getByText(/Chính xác nội dung passkey của bạn ký/)).catch(() => {});
+    await phone.sleep(1600);
+    await phone.click(approve);
+    await pp.getByText(/Đã duyệt/).first().waitFor({ timeout: 30_000 });
+    phone.mark('approved');
+    await phone.sleep(1800);
+    await payPal(shop);
+    await sp.waitForURL(/\/checkout\/success/, { timeout: 90_000 });
+    await shop.settle();
+    await shop.sleep(600);
+    shop.mark('paid');
+    await shop.sleep(2600);
+  } else {
+    shop.mark('held');
+    await shop.sleep(2600);
+  }
+  await phone.save();
+  await shop.save();
+}
+
+/* ── 2 · A small seller: a guest buys merch with PayPal; the shop's admin ── */
+if (want('merch')) {
+  const buy = await clip('buyer');
+  const yp = buy.page;
+  await buy.go(MERCH + '/');
+  await buy.sleep(700);
+  buy.mark('home');
+  await buy.scroll(560, 900);
+  await buy.sleep(400);
+  await buy.click(yp.locator('a.tile').first());
+  await buy.settle();
+  await buy.sleep(500);
+  const L = yp.getByRole('button', { name: 'L', exact: true });
+  if (await L.count()) await buy.click(L);
+  await buy.click(yp.getByRole('button', { name: /Thêm vào giỏ/ }));
+  await buy.sleep(600);
+  await buy.go(MERCH + '/checkout');
+  buy.mark('checkout');
+  await buy.type(yp.getByLabel(/^Email/), `promo.${Date.now()}@example.com`, 2.6);
+  await buy.type(yp.getByLabel('Họ tên'), 'Khánh Vy', 1.5);
+  await buy.type(yp.getByLabel('Địa chỉ'), '12 Lê Lợi, Hải Châu', 1.8);
+  await buy.type(yp.getByLabel(/Thành phố/), 'Đà Nẵng', 1.5);
+  await buy.click(yp.getByRole('button', { name: /Kiểm tra an toàn/ }));
+  await yp.waitForURL(/\/orders\//, { timeout: 30_000 });
+  await yp.getByText(/Đã qua kiểm tra an toàn/).first().waitFor({ timeout: 40_000 });
+  await buy.sleep(1200);
+  buy.mark('checked');
+  const ppBtn = yp.frameLocator('iframe[title*="PayPal" i]').first().locator('[data-funding-source="paypal"]').first();
+  await ppBtn.waitFor({ timeout: 30_000 });
+  await buy.click(ppBtn);
+  await payPal(buy);
+  await yp.getByText(/Đã thanh toán|ĐÃ THANH TOÁN/i).first().waitFor({ timeout: 90_000 });
+  await buy.sleep(900);
+  buy.mark('paid');
+  await buy.sleep(2400);
+  await buy.save();
+
+  const ma = await clip('madmin');
+  const mp = ma.page;
+  await ma.go(MERCH + '/admin');
+  await ma.sleep(600);
+  ma.mark('login');
+  await ma.type(mp.getByLabel(/Tên đăng nhập/), 'momotech-admin-merch', 1.6);
+  await ma.type(mp.locator('#pw'), JURY_PW, 2.2);
+  await mp.keyboard.press('Enter');
+  ma.log.keys.push({ t: now(), kind: 'key' });
+  await mp.getByRole('link', { name: 'NoosGuard' }).waitFor({ timeout: 20_000 });
+  await ma.settle();
+  await ma.sleep(1200);
+  ma.mark('orders');
+  await ma.point(mp.getByText(/PayPal/).first()).catch(() => {});
+  await ma.sleep(1600);
+  const first = mp.locator('a[href*="/admin/orders/"], tbody tr').first();
+  if (await first.count()) {
+    await ma.click(first);
+    await ma.settle();
+    await ma.sleep(900);
+    ma.mark('order');
+    await ma.scroll(420, 900);
+    await ma.sleep(2200);
+  }
+  ma.mark('end');
+  await ma.save();
+}
+
+/* ── 3 · A business: the dashboard, an attack, the network, the map ────── */
+if (want('biz')) {
+  const biz = await clip('biz');
+  const bp = biz.page;
+  await dashLogin(biz, DASH + '/admin', 'momotech-admin-dash');
+  await setMode(biz, 'Live');
+  await biz.sleep(800);
+  biz.mark('home');
+  await biz.sleep(2400);
+  await biz.nav('Giao dịch');
+  await biz.sleep(900);
+  biz.mark('tx');
+  await biz.sleep(1400);
+  await biz.click(bp.locator('a[href*="/admin/sessions/"]').first());
+  await biz.settle();
+  await biz.ready();
+  biz.mark('decision');
+  await biz.sleep(2200);
+  await biz.scroll(520, 900);
+  await biz.sleep(1800);
+  await setMode(biz, 'Test');
+  await biz.nav('Sandbox Lab');
+  const card = bp.locator('li', { hasText: 'Auto card checker' }).first();
+  await card.scrollIntoViewIfNeeded();
+  await biz.sleep(600);
+  biz.mark('lab_start');
+  await biz.click(card.getByRole('button', { name: /Chạy/ }));
+  const panel = bp.getByText(/^Lượt chạy [0-9A-F]{6} ·/).first();
+  await panel.waitFor({ timeout: 20_000 });
+  await panel.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'smooth' }));
+  for (let i = 0; i < 150; i++) {
+    await biz.sleep(1000);
+    if (!(await bp.getByRole('button', { name: /^Dừng$/ }).count().catch(() => 0)) && i > 3) break;
+  }
+  biz.mark('lab_end');
+  await biz.sleep(1200);
+  const respond = bp.getByRole('button', { name: /Chặn thiết bị kẻ tấn công/ }).first();
+  if (await respond.count()) {
+    await biz.click(respond);
+    await biz.sleep(1600);
+  }
+  biz.mark('lab_respond');
+  await biz.sleep(1000);
+  await biz.nav('Mạng lưới giao dịch');
+  await bp.locator('svg circle, canvas').first().waitFor({ timeout: 20_000 }).catch(() => {});
+  await biz.sleep(1600);
+  biz.mark('network');
+  const ring = bp.getByRole('button', { name: /^#\d+ · \d+ khách/ }).first();
+  await biz.click(ring);
+  await biz.sleep(1200);
+  const ana = bp.getByText('PHÂN TÍCH CỦA NOOSAI', { exact: false }).first();
+  await ana.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' })).catch(() => {});
+  await biz.sleep(1000);
+  biz.mark('ring');
+  await biz.sleep(3400);
+  await biz.nav('Bản đồ giao dịch');
+  await bp.locator('canvas').first().waitFor({ timeout: 30_000 }).catch(() => {});
+  await biz.sleep(1500);
+  biz.mark('map');
+  await biz.sleep(2400);
+  await biz.click(bp.getByRole('button', { name: 'Việt Nam', exact: true }), { fast: true }).catch(() => {});
+  await biz.sleep(4200);
+  biz.mark('map_end');
+  await biz.nav('Mô hình & huấn luyện');
+  biz.mark('models');
+  await biz.sleep(2600);
+  await biz.nav('Trung tâm tích hợp');
+  biz.mark('integrate');
+  await biz.sleep(2600);
+  biz.mark('end');
+  await biz.save();
+}
+
+/* ── 4 · AI: the assistant analyses, then acts when the owner agrees ──── */
+if (want('assist')) {
+  const as = await clip('assist');
+  const ap = as.page;
+  await dashLogin(as, DASH + '/admin', 'momotech-admin-dash');
+  await setMode(as, 'Test');
+  await as.nav('Giao dịch');
+  await as.sleep(800);
+  await askAssistant(as, 'Phân tích quá trình xử lý và hành vi của đơn bị giữ gần nhất. Có đáng ngờ không?', 'a');
+  await as.type(ap.locator('#ng-assistant-input'), 'Mở hồ sơ gian lận cho đơn này và giao cho tôi.', 1.7);
+  await as.sleep(300);
+  as.log.keys.push({ t: now(), kind: 'key' });
+  await ap.keyboard.press('Enter');
+  as.mark('g_ask');
+  const proposal = ap.getByRole('group', { name: 'Đề xuất thao tác' }).last();
+  await proposal.waitFor({ timeout: 240_000 });
+  await ap.getByRole('button', { name: 'Gửi' }).waitFor({ timeout: 240_000 });
+  await proposal.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  await as.sleep(700);
+  as.mark('g_card');
+  await as.point(proposal.locator('p').nth(1));
+  await as.sleep(2000);
+  await as.click(proposal.getByRole('button', { name: 'Đồng ý' }));
+  await proposal.getByText('Đã thực hiện').waitFor({ timeout: 30_000 });
+  await as.sleep(800);
+  as.mark('g_done');
+  await as.sleep(1200);
+  await as.click(proposal.getByRole('link', { name: 'Mở trang' }));
+  await as.settle();
+  await as.ready();
+  await as.sleep(500);
+  as.mark('g_case');
+  const assigned = ap.getByText(/momotech-admin-dash/).first();
+  if (await assigned.count()) await as.point(assigned);
+  await as.sleep(2600);
+  as.mark('g_end');
+  await as.save();
+}
+
+/* ── 5 · The operations team: platform admin and its assistant ─────────── */
+if (want('ops')) {
+  const ops = await clip('ops');
+  const op = ops.page;
+  await dashLogin(ops, ADMIN + '/ops', 'momotech-admin-site');
+  await ops.sleep(800);
+  ops.mark('overview');
+  await ops.sleep(2400);
+  await askAssistant(ops, 'Hôm nay nền tảng có gì cần chú ý?', 'o');
+  await ops.click(op.locator('section[role=dialog]').getByRole('button', { name: 'Đóng' }));
+  await ops.sleep(400);
+  await ops.nav('Tài khoản');
+  ops.mark('accounts');
+  await ops.sleep(2200);
+  await ops.nav('Cài đặt nền tảng');
+  const prov = op.getByText('Nhà cung cấp AI', { exact: true }).first();
+  await prov.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'smooth' })).catch(() => {});
+  await op.getByText(/Còn .* token/).first().waitFor({ timeout: 30_000 }).catch(() => {});
+  await ops.sleep(1000);
+  ops.mark('quota');
+  await ops.point(op.getByText(/Còn .* token/).first()).catch(() => {});
+  await ops.sleep(2000);
+  await ops.nav('Thống kê');
+  await op.getByText('Quyết định mỗi ngày').first().waitFor({ timeout: 20_000 }).catch(() => {});
+  await ops.sleep(900);
+  ops.mark('analytics');
+  await ops.sleep(2000);
+  await ops.nav('Sức khỏe hệ thống');
+  await op.getByText('Tài nguyên máy chủ').first().waitFor({ timeout: 20_000 }).catch(() => {});
+  await ops.sleep(900);
+  ops.mark('system');
+  await ops.sleep(2000);
+  await ops.nav('Kiểm thử E2E');
+  ops.mark('tests');
+  await ops.sleep(2000);
+  await ops.nav('Nhật ký kiểm toán');
+  ops.mark('audit');
+  await ops.sleep(2600);
+  ops.mark('end');
+  await ops.save();
+}
+
+fs.writeFileSync(path.join(OUTDIR, 'clips.json'), JSON.stringify({ clips, recordedAt: new Date().toISOString() }));
+await b.close();
+console.log('DONE', clips.join(','));

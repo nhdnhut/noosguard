@@ -370,6 +370,14 @@ curl -s -X POST https://$NG_HOST_ADMIN/api/ops/tests/run -H "cookie: $ck" -H 'x-
 
 ## 8. Film (≤ 3 min MP4) pipeline
 
+**Current submitted film = promo4 "launch" (2026-12-01):** `~/Videos/noosguard-launch-vi.mp4`, exactly 3:00, 1080p **60 fps**, recorded with the **jury accounts**, pages zoomed out ~68% (viewport 2200×1238 @ DPR 0.873), stage in NoosGuard's own Gridded Specimen design, 3D fly-in/out transitions, persona chapters (individual → small seller → business → AI assistant → operations).
+- Record: `e2e/promo4/record.mjs` (scenes `ind`, `merch`, `biz`, `assist`, `ops`; env `JURY_PW`=NG_JUDGE_PASSWORD, `PP_USER`/`PP_PW` = PayPal sandbox **personal** buyer, ask the user), raw in `~/.cache/noosguard-film4/raw`.
+- Compose: `e2e/promo4/compose.mjs` (`LANG_FILM=vi|en`, `TARGET=180`, `DRY=1`, `PREVIEW=scene@sec,…`), audio `e2e/promo4/audio.py`. Screen scenes are stretched so the total is exactly TARGET. Cached scenes: `~/.cache/noosguard-film4/work/<lang>-scene-<id>.mp4` (delete when a scene changes).
+- After recording: the jury NoosID gets a virtual passkey + a link to the jury Amazoo shopper — revoke both (SQL in the 2026-12-01 session) so judges start clean; delete `promo.*` merch/Amazoo test shoppers if wanted (the two jury PayPal orders are kept as evidence).
+- English version: subtitles/cards are bilingual already; a proper English cut should re-record with an English UI (`locale: 'en-US'` contexts + English labels in record.mjs).
+
+The older promo3 pipeline below produced the previous film (kept as `~/Videos/noosguard-film*.mp4`).
+
 - **Record** the raw take on the live sites with
   `e2e/promo3/record.mjs` (scenes `merch`, `noosid`, `security`, `ops`, `ai`, `assist`, `opsai`;
   choose with `ONLY=`):
@@ -400,7 +408,7 @@ Everything is in `~/Downloads/NoosGuard-NopBai/`:
 
 | File | Source | How to rebuild |
 |---|---|---|
-| `NoosGuard-Demo.mp4` | film pipeline | §8 |
+| `NoosGuard-Demo.mp4` | promo4 launch film (vi, 3:00, 60 fps) | §8 |
 | `NoosGuard-HuongDan.pdf` (1 page A4, links + all trial accounts incl. PayPal buyer) | `docs/submission/guide.html` | `node e2e/render-pdf.mjs <abs html> <abs pdf>`. The repo HTML has `{{PAYPAL_BUYER}}` / `{{PAYPAL_BUYER_PW}}` placeholders: fill them into a temporary `docs/submission/guide.local.html` (gitignored) for the submitted PDF only |
 | `NoosGuard-Slides.pdf` (10 slides, 1600×900) | `docs/submission/slides.html` + `img/` (frames from the raw take) | same renderer |
 | `NoosGuard-SoDo.pdf` (6 diagrams: architecture, transaction flow, agentic assistant, API map, code structure, design system) | `docs/submission/diagrams.html` | same renderer |
