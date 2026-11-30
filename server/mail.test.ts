@@ -173,6 +173,30 @@ describe('security emails', () => {
   });
 });
 
+describe('test-run sign-ups', () => {
+  it('the runner gets a fresh code for the same pending sign-up of a reserved address; real addresses are refused', async () => {
+    process.env.NG_RUNNER_TOKEN = 'runner-token-for-tests';
+    process.env.NG_MAIL_ALLOW_RESERVED = '0';
+    try {
+      const r = await call('/api/auth/signup', { body: { accountType: 'INDIVIDUAL', name: 'E2E Seller', email: 'e2e-1-seller@example.com', password: 'E2E-seller-pass-2026' }, headers: { 'x-forwarded-for': '198.51.100.70' } });
+      expect(r.status).toBe(202);
+      const { verificationId } = (await r.json()) as { verificationId: string };
+      expect((await call('/api/internal/signup-code', { body: { verificationId } })).status).toBe(403);
+      const g = await call('/api/internal/signup-code', { body: { verificationId }, headers: { 'x-ng-runner-token': 'runner-token-for-tests' } });
+      expect(g.status).toBe(200);
+      const { code, verificationId: same } = (await g.json()) as { code: string; verificationId: string };
+      expect(same).toBe(verificationId);
+      expect((await call('/api/auth/signup/verify', { body: { verificationId, code } })).status).toBe(201);
+      const real = await call('/api/auth/signup', { body: { accountType: 'INDIVIDUAL', name: 'Real Person', email: 'real.person@shop-example.vn', password: 'Real-person-pass-2026' }, headers: { 'x-forwarded-for': '198.51.100.71' } });
+      const rid = ((await real.json()) as { verificationId: string }).verificationId;
+      expect((await call('/api/internal/signup-code', { body: { verificationId: rid }, headers: { 'x-ng-runner-token': 'runner-token-for-tests' } })).status).toBe(403);
+    } finally {
+      process.env.NG_MAIL_ALLOW_RESERVED = '1';
+      delete process.env.NG_RUNNER_TOKEN;
+    }
+  });
+});
+
 describe('email change', () => {
   it('needs the password and the code sent to the new address; both addresses are told', async () => {
     const cookie = await login('mai@mail.test', 'Mail-shop-pass-2027!', { 'x-forwarded-for': '198.51.100.61', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36' });

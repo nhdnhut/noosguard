@@ -72,6 +72,16 @@ export async function issueCode(
   return { id, code };
 }
 
+/** A fresh code for the same pending verification (same id), e.g. for test runs. */
+export async function renewCode(q: Queryable, id: string) {
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  const rows = await q.query(
+    `UPDATE email_codes SET code_hash=$2, attempts=0, expires_at=NOW() + make_interval(mins => $3) WHERE id=$1 AND used_at IS NULL RETURNING id`,
+    [id, hashCode(id, code), CODE_MINUTES],
+  );
+  return rows.length ? code : null;
+}
+
 /** Checks a code; on success marks it used and returns what was stored with it. */
 export async function useCode<T = unknown>(q: Queryable, purpose: 'signup' | 'email_change', id: string, code: string, userId?: string) {
   const [r] = await q.query<{ email: string; user_id: string | null; code_hash: string; payload_enc: string | null; attempts: number; expired: boolean; used: boolean }>(

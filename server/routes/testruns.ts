@@ -3,9 +3,9 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '../db';
-import { decryptSecret, safeEqualHex, sha256Hex, uuid } from '../lib/crypto';
+import { safeEqualHex, sha256Hex, uuid } from '../lib/crypto';
 import { undeliverable } from '../services/mailer';
-import { issueCode } from '../services/profile';
+import { renewCode } from '../services/profile';
 import { forbidden, notFound, parse, readJson } from '../lib/http';
 
 /* The e2e-runner container talks to NoosGuard over the internal network with
@@ -34,8 +34,9 @@ export function internalRoutes(db: Db) {
       [String(verificationId ?? '')],
     );
     if (!row?.payload_enc || !undeliverable(row.email)) throw forbidden('Only pending sign-ups with reserved test addresses.');
-    const { id, code } = await issueCode(db, 'signup', row.email, { payload: JSON.parse(decryptSecret(row.payload_enc)) });
-    return c.json({ verificationId: id, code });
+    const code = await renewCode(db, String(verificationId));
+    if (!code) throw forbidden('This sign-up is no longer pending.');
+    return c.json({ verificationId, code });
   });
 
   /** Claim the oldest queued run (null when there is none). */
