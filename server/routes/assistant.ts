@@ -6,6 +6,7 @@ import { ApiError, parse, readJson } from '../lib/http';
 import { loadAiSettings, resolveAi, safeError } from '../services/aiProvider';
 import { chat, ChatInput, chatsToday, logChat, userChatsToday } from '../services/assistant';
 import { platformSettings } from '../services/platformSettings';
+import { cancelAction, confirmAction } from '../services/assistantActions';
 
 /* The dashboard assistant. Needs the business's AI turned on in Settings → AI
    (NoosGuard's Claude or its own key). Answers stream as server-sent events. */
@@ -73,6 +74,21 @@ export function assistantRoutes(db: Db) {
         if (!logged) await logChat(db, t, { ...result, error, model: target.model }).catch(() => undefined);
       }
     });
+  });
+
+  /** The person agrees to a proposal: it runs now, with their own permissions. */
+  app.post('/actions/:id/confirm', async (c) => {
+    const t = await ctx(c);
+    const id = c.req.param('id');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(404, 'not_found', 'Proposal not found.');
+    return c.json(await confirmAction(db, t, id));
+  });
+
+  app.post('/actions/:id/cancel', async (c) => {
+    const t = await ctx(c);
+    const id = c.req.param('id');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(404, 'not_found', 'Proposal not found.');
+    return c.json(await cancelAction(db, t, id));
   });
 
   return app;

@@ -215,3 +215,67 @@ describe('assistant tools', () => {
     expect(typeof rings.clusters).toBe('number');
   });
 });
+
+describe('proposed actions (agree before anything runs)', () => {
+  const ctxFor = async (email: string, permissions: string[]) => {
+    const [u] = await db.query<{ id: string; email: string }>(`SELECT id, email FROM users WHERE email=$1`, [email]);
+    const [t] = await db.query<{ id: string; slug: string; name: string; pulse_config: unknown; webhook_url: string | null }>(`SELECT id, slug, name, pulse_config, webhook_url FROM tenants WHERE id=$1`, [tenantId]);
+    const perms = new Set(permissions);
+    return {
+      user: { id: u.id, email: u.email, role: 'MERCHANT' },
+      tenant: { ...t, livemode: false },
+      memberRole: 'OWNER',
+      customRole: null,
+      permissions: perms,
+      livemode: false,
+      can: () => true,
+      require: () => undefined,
+      actor: { id: u.id, label: `${u.email} (OWNER)` },
+    } as never;
+  };
+  const latest = async () => (await db.query<{ id: string; customer_ref: string }>(`SELECT id, customer_ref FROM tx_sessions WHERE tenant_id=$1 AND livemode=false AND customer_ref=$2 ORDER BY created_at DESC LIMIT 1`, [tenantId, customerRef]))[0];
+
+  it('a proposal changes nothing; Agree runs it once with the person’s permissions and audits it', async () => {
+    const { propose } = await import('./services/assistantActions');
+    const s = await latest();
+    expect(s).toBeTruthy();
+    await db.query(`DELETE FROM tenant_lists WHERE tenant_id=$1 AND kind='customer' AND value=$2`, [tenantId, s.customer_ref]);
+    const owner = await ctxFor('owner@amazoo.local', ['sessions.read', 'lists.manage']);
+    const card = await propose(db, owner, { action: 'list_from_payment', payment: s.id.slice(0, 8), list: 'block', what: 'customer', reason: 'test' }, 'en');
+    expect(card.title).toMatch(/customer/);
+    expect(JSON.stringify(card)).not.toContain(customerRef);
+    expect(await db.query(`SELECT 1 FROM tenant_lists WHERE tenant_id=$1 AND value=$2`, [tenantId, s.customer_ref])).toHaveLength(0);
+
+    // Someone else cannot agree to it.
+    const other = await app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'approver@amazoo.local', password: 'NoosGuard!2026-demo' }) });
+    const otherCookie = other.headers.get('set-cookie')!.split(';')[0];
+    const stolen = await app.request(`/api/assistant/actions/${card.id}/confirm?tenant=${tenantId}&mode=test`, { method: 'POST', headers: { cookie: otherCookie, 'x-noosguard-console': '1' } });
+    expect(stolen.status).toBe(409);
+
+    const ok = await call('POST', `/assistant/actions/${card.id}/confirm`);
+    expect(ok.status).toBe(200);
+    expect(await db.query(`SELECT 1 FROM tenant_lists WHERE tenant_id=$1 AND list='block' AND kind='customer' AND value=$2`, [tenantId, s.customer_ref])).toHaveLength(1);
+    expect(await db.query(`SELECT 1 FROM audit_events WHERE action='assistant.action' AND target=$1`, [card.id])).toHaveLength(1);
+    expect((await call('POST', `/assistant/actions/${card.id}/confirm`)).status).toBe(409);
+    await db.query(`DELETE FROM tenant_lists WHERE tenant_id=$1 AND kind='customer' AND value=$2`, [tenantId, s.customer_ref]);
+  });
+
+  it('refuses proposals the person could not approve, bad input, and runs nothing after Cancel', async () => {
+    const { propose } = await import('./services/assistantActions');
+    const s = await latest();
+    const viewer = await ctxFor('owner@amazoo.local', ['sessions.read']);
+    await expect(propose(db, viewer, { action: 'set_protection', preset: 'cautious', reason: 'x' }, 'en')).rejects.toThrow(/protection.manage/);
+    await expect(propose(db, viewer, { action: 'drop_everything', reason: 'x' }, 'en')).rejects.toThrow();
+    const owner = await ctxFor('owner@amazoo.local', ['sessions.read', 'sessions.review', 'cases.work', 'protection.manage']);
+    await expect(propose(db, owner, { action: 'review_payment', payment: s.id, decision: 'release', reason: 'x' }, 'en')).rejects.toThrow(/not held/);
+    const before = await db.query(`SELECT preset FROM tenant_protection WHERE tenant_id=$1`, [tenantId]).catch(() => []);
+    const card = await propose(db, owner, { action: 'set_protection', preset: 'cautious', reason: 'x' }, 'en');
+    expect((await call('POST', `/assistant/actions/${card.id}/cancel`)).status).toBe(200);
+    expect((await call('POST', `/assistant/actions/${card.id}/confirm`)).status).toBe(409);
+    expect(await db.query(`SELECT preset FROM tenant_protection WHERE tenant_id=$1`, [tenantId]).catch(() => [])).toEqual(before);
+    const opened = await propose(db, owner, { action: 'open_case', payment: s.id.slice(0, 8), reason: 'x' }, 'en');
+    const r = await call('POST', `/assistant/actions/${opened.id}/confirm`);
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { link: string }).link).toMatch(/^\/admin\/cases\//);
+  });
+});

@@ -9,13 +9,14 @@ import { businessTools, runChatLoop, runTool, toolLabel, type ChatEvent, type Ch
 import { mailStatus } from './mail';
 import { statusReport } from './monitor';
 import { opsHealth } from './opsAlerts';
-import { platformSettings } from './platformSettings';
+import { platformSettings, settingsSchema } from './platformSettings';
+import { staffPropose, staffProposeTool } from './assistantActions';
 
 /* The admin-site assistant for NoosGuard staff: platform health, businesses,
    cross-merchant risk, API and webhook health, and — through tenant_tool —
    the same read-only analyses a business sees, for any business.
-   Read-only: it never suspends, changes or sends anything; it links to the
-   admin page where a person does. No customer identities, no staff or
+   Its tools read. Platform admins can get PROPOSALS (assistantActions.ts):
+   a card that runs only after they click Agree, audited. No customer identities, no staff or
    requester emails, no message bodies reach the model. */
 
 const days = z.number().int().min(1).max(90).default(7);
@@ -258,7 +259,7 @@ You help operate the platform: health, businesses, fraud across merchants, API a
 Rules:
 - Answer in ${locale === 'vi' ? 'Vietnamese' : 'English'}, short and concrete: what you found, why it matters, what to do next with a link to the admin page.
 - Every number comes from a tool. Never invent data; say when samples are small.
-- You cannot change anything (no suspensions, settings, keys, emails). Recommend the action and the page; a person does it, and suspensions affect real merchants, so state the evidence first.
+- You never change anything yourself. ${u.role === 'PLATFORM_ADMIN' ? 'When asked (or when it clearly follows), call propose_action for a platform setting, suspending/reactivating a business, or an inquiry status: a card with Agree / Cancel appears and it runs only after the admin agrees. Suspensions affect real merchants: state the evidence first.' : 'This staff role cannot approve changes; recommend the action and the page for a platform admin.'} Anything else: link the page; a person does it. Never claim a proposal is done. Name the buttons as shown: ${locale === 'vi' ? '“Đồng ý” / “Hủy”' : '“Agree” / “Cancel”'}.
 - Never ask for or repeat secrets. You do not see customer identities or people's emails; do not try to identify them.
 - Business-level data is the business's own; use it only to operate and protect the platform.
 
@@ -277,10 +278,15 @@ export async function staffChat(db: Db, u: ConsoleUser, target: AiTarget, input:
     client,
     model: target.model,
     system: staffSystemPrompt(u, locale),
-    tools: TOOLS.map((t) => t.tool),
+    tools: [...TOOLS.map((t) => t.tool), ...(u.role === 'PLATFORM_ADMIN' ? [staffProposeTool] : [])],
     messages,
-    run: (name, raw) => runStaffTool(db, name, raw, { canRead, locale }),
-    label: (name) => staffToolLabel(name, locale),
+    run: async (name, raw) => {
+      if (name !== 'propose_action') return runStaffTool(db, name, raw, { canRead, locale });
+      const card = await staffPropose(db, u, raw, locale, settingsSchema as never);
+      await emit({ type: 'action', action: card });
+      return { proposed: true, id: card.id, title: card.title, status: 'Waiting for the admin to click Agree or Cancel. Nothing has changed yet.' };
+    },
+    label: (name) => (name === 'propose_action' ? (locale === 'vi' ? 'Đang chuẩn bị đề xuất' : 'Preparing a proposal') : staffToolLabel(name, locale)),
     locale,
     emit,
     signal,

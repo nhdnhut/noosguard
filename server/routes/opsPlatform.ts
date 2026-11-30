@@ -8,6 +8,7 @@ import { ApiError, forbidden, notFound, parse, readJson } from '../lib/http';
 import { checkBaseUrl, checkQuota, envAi, keyHint, listAiModels, platformAi, quotaHistory, safeError, testAi, unusable, type AiTarget, type Quota } from '../services/aiProvider';
 import { ChatInput } from '../services/assistant';
 import { logStaffChat, staffChat, staffChatsToday } from '../services/staffAssistant';
+import { staffCancel, staffConfirm } from '../services/assistantActions';
 import { audit } from '../services/audit';
 import { analytics } from '../services/analytics';
 import { baselineDataset, trainBaseline } from '../services/ml/baseline';
@@ -20,6 +21,8 @@ import { PLATFORM_SETTINGS, platformSettings, setPlatformSettings, settingsSchem
    Reads: any staff. Changes: platform admins, audited; keys never returned. */
 
 type Vars = { Variables: { user: ConsoleUser } };
+
+const isUuidish = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
 
 export function opsPlatformRoutes(db: Db) {
   const app = new Hono<Vars>();
@@ -445,6 +448,16 @@ export function opsPlatformRoutes(db: Db) {
       cap: settings.staffAssistantDailyCap,
       canConfigure: c.get('user').role === 'PLATFORM_ADMIN',
     });
+  });
+
+  /** A platform admin agrees to the staff assistant's proposal. */
+  app.post('/assistant/actions/:id/confirm', async (c) => {
+    if (!isUuidish(c.req.param('id'))) throw notFound('Proposal not found.');
+    return c.json(await staffConfirm(db, c.get('user'), c.req.param('id'), (patch, by) => setPlatformSettings(db, patch, by)));
+  });
+  app.post('/assistant/actions/:id/cancel', async (c) => {
+    if (!isUuidish(c.req.param('id'))) throw notFound('Proposal not found.');
+    return c.json(await staffCancel(db, c.get('user'), c.req.param('id')));
   });
 
   app.post('/assistant/chat', async (c) => {

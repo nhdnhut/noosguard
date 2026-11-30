@@ -1,20 +1,98 @@
-import { ArrowUp, ChatCircleDots, Stop, Trash, X } from '@phosphor-icons/react';
+import { ArrowUp, ChatCircleDots, CheckCircle, Lightning, Stop, Trash, X, XCircle } from '@phosphor-icons/react';
 import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useI18n } from '../i18n/I18nProvider';
-import { api } from './api';
+import { api, ConsoleApiError } from './api';
 import { useConsole, useTenantPath } from './ConsoleAuth';
 
 /* The dashboard assistant: a side panel that answers questions about this
    business with its real data (read-only tools on the server), streams the
-   answer, and links to the page where a person acts. The conversation lives in
-   this tab only (sessionStorage) and is not stored by NoosGuard. */
+   answer, and links to the page where a person acts. It can also PROPOSE an
+   action: a card with Agree / Cancel; the server runs it only after Agree,
+   with this person's permissions. The conversation lives in this tab only
+   (sessionStorage) and is not stored by NoosGuard. */
 
+interface Proposal {
+  id: string;
+  kind: string;
+  title: string;
+  details: string[];
+  reason: string;
+  expiresAt: string;
+  state?: 'pending' | 'running' | 'done' | 'failed' | 'cancelled';
+  message?: string;
+  link?: string | null;
+}
 interface Msg {
   role: 'user' | 'assistant';
   content: string;
   tools?: string[];
+  actions?: Proposal[];
   error?: boolean;
+}
+
+/** What the model reads back next turn: the outcome of each card. */
+const withOutcomes = (m: Msg) =>
+  m.actions?.length
+    ? `${m.content}\n\n${m.actions.map((p) => `[Proposal "${p.title}": ${p.state === 'done' ? 'the person agreed and it was done' : p.state === 'cancelled' ? 'the person cancelled it' : p.state === 'failed' ? `failed: ${p.message ?? ''}` : 'not answered yet'}]`).join('\n')}`
+    : m.content;
+
+function ActionCard({ p, onAgree, onCancel, close }: { p: Proposal; onAgree: () => void; onCancel: () => void; close: () => void }) {
+  const { t } = useI18n();
+  const x = t.console.assistant.act;
+  const state = p.state ?? 'pending';
+  const expired = state === 'pending' && new Date(p.expiresAt).getTime() < Date.now();
+  return (
+    <div className="my-2 border border-[var(--ng-ai)] bg-[var(--ng-ai-tint)] p-3 text-[12.5px]" role="group" aria-label={x.label}>
+      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--ng-ai)]">
+        <Lightning size={13} weight="fill" aria-hidden /> {x.label}
+      </p>
+      <p className="mt-1 font-semibold">{p.title}</p>
+      {p.details.length > 0 && (
+        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--ng-admin-text-secondary)]">
+          {p.details.map((d, i) => (
+            <li key={i}>{d}</li>
+          ))}
+        </ul>
+      )}
+      {p.reason && (
+        <p className="mt-1.5 text-[var(--ng-admin-text-secondary)]">
+          <span className="font-semibold">{x.why}:</span> {p.reason}
+        </p>
+      )}
+      {state === 'pending' && !expired && (
+        <>
+          <div className="mt-2.5 flex gap-2">
+            <button type="button" onClick={onAgree} className="cf-admin-keycap-active inline-flex items-center gap-1 px-3 py-1.5 text-[12.5px] font-semibold">
+              <CheckCircle size={14} weight="bold" aria-hidden /> {x.agree}
+            </button>
+            <button type="button" onClick={onCancel} className="border border-[var(--ng-admin-border)] bg-[var(--ng-admin-card)] px-3 py-1.5 text-[12.5px] hover:bg-[var(--ng-admin-hover)]">
+              {x.cancel}
+            </button>
+          </div>
+          <p className="mt-1.5 text-[10.5px] text-[var(--ng-admin-text-muted)]">{x.note}</p>
+        </>
+      )}
+      {state === 'running' && <p className="mt-2 text-[var(--ng-admin-text-muted)]">{x.running}</p>}
+      {state === 'done' && (
+        <p className="mt-2 flex flex-wrap items-center gap-2 font-semibold text-[var(--ng-allow)]">
+          <CheckCircle size={14} weight="fill" aria-hidden /> {x.done}
+          {p.link && (
+            <Link to={p.link} onClick={close} className="font-semibold text-[var(--ng-accent-text)] underline underline-offset-2">
+              {x.open}
+            </Link>
+          )}
+        </p>
+      )}
+      {state === 'cancelled' && <p className="mt-2 text-[var(--ng-admin-text-muted)]">{x.cancelled}</p>}
+      {(state === 'failed' || expired) && (
+        <p className="mt-2 flex items-start gap-1.5 text-[var(--ng-deny)]">
+          <XCircle size={14} weight="fill" className="mt-0.5 shrink-0" aria-hidden /> {x.failed}
+          {p.message ? `: ${p.message}` : ''}
+        </p>
+      )}
+    </div>
+  );
 }
 interface Status {
   enabled: boolean;
@@ -192,7 +270,7 @@ export function AssistantLauncher({ area = 'dash' }: { area?: 'dash' | 'ops' }) 
   async function send(text: string) {
     const q = text.trim();
     if (!q || busy) return;
-    const history: Msg[] = [...msgs.filter((m) => !m.error), { role: 'user', content: q }];
+    const history: Msg[] = [...msgs.filter((m) => !m.error).map((m) => ({ ...m, content: withOutcomes(m) })), { role: 'user', content: q }];
     setMsgs([...msgs, { role: 'user', content: q }, { role: 'assistant', content: '' }]);
     setDraft('');
     setBusy(true);
@@ -227,13 +305,16 @@ export function AssistantLauncher({ area = 'dash' }: { area?: 'dash' | 'ops' }) 
           buf = buf.slice(i + 2);
           const data = chunk.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trimStart()).join('\n');
           if (!data) continue;
-          const e = JSON.parse(data) as { type: string; text?: string; label?: string; name?: string; message?: string; tools?: string[] };
+          const e = JSON.parse(data) as { type: string; text?: string; label?: string; name?: string; message?: string; tools?: string[]; action?: Proposal };
           if (e.type === 'text') {
             setTool(null);
             patch((m) => ({ ...m, content: m.content + (e.text ?? '') }));
           } else if (e.type === 'tool') {
             setTool(e.label ?? e.name ?? null);
             patch((m) => ({ ...m, tools: [...(m.tools ?? []), e.label ?? e.name ?? ''] }));
+          } else if (e.type === 'action' && e.action) {
+            const card = { ...e.action, state: 'pending' as const };
+            patch((m) => ({ ...m, actions: [...(m.actions ?? []), card] }));
           } else if (e.type === 'error') patch((m) => ({ ...m, error: true, content: m.content ? `${m.content}\n\n${e.message}` : (e.message ?? a.failed) }));
         }
       }
@@ -245,6 +326,18 @@ export function AssistantLauncher({ area = 'dash' }: { area?: 'dash' | 'ops' }) 
       setTool(null);
       abortRef.current = null;
       api.get<Status>(tp('/assistant/status')).then(setStatus, () => undefined);
+    }
+  }
+
+  const setCard = (id: string, fn: (p: Proposal) => Proposal) =>
+    setMsgs((all) => all.map((m) => (m.actions?.some((p) => p.id === id) ? { ...m, actions: m.actions.map((p) => (p.id === id ? fn(p) : p)) } : m)));
+  async function decide(id: string, agree: boolean) {
+    setCard(id, (p) => ({ ...p, state: agree ? 'running' : 'cancelled' }));
+    try {
+      const r = await api.post<{ link?: string | null }>(tp(`/assistant/actions/${id}/${agree ? 'confirm' : 'cancel'}`));
+      if (agree) setCard(id, (p) => ({ ...p, state: 'done', link: r.link ?? null }));
+    } catch (err) {
+      setCard(id, (p) => ({ ...p, state: 'failed', message: err instanceof ConsoleApiError ? err.message : undefined }));
     }
   }
 
@@ -345,7 +438,10 @@ export function AssistantLauncher({ area = 'dash' }: { area?: 'dash' | 'ops' }) 
                           ))}
                         </p>
                       )}
-                      {m.content ? <Markdown text={m.content} close={close} /> : busy && i === msgs.length - 1 ? <p className="text-[var(--ng-admin-text-muted)]">{tool ?? a.thinking}…</p> : null}
+                      {m.content ? <Markdown text={m.content} close={close} /> : busy && i === msgs.length - 1 && !m.actions?.length ? <p className="text-[var(--ng-admin-text-muted)]">{tool ?? a.thinking}…</p> : null}
+                      {m.actions?.map((p) => (
+                        <ActionCard key={p.id} p={p} close={close} onAgree={() => void decide(p.id, true)} onCancel={() => void decide(p.id, false)} />
+                      ))}
                       {m.error && m.content === a.off && status?.canConfigure && (
                         <Link to={settingsLink} onClick={close} className="font-semibold underline">
                           {a.enable}
