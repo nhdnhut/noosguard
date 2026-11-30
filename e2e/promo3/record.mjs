@@ -448,7 +448,7 @@ if (want('security')) {
   const sec = await clip('sec');
   const xp = sec.page;
   await sec.go(DASH + '/admin/login');
-  await xp.locator('input[type=email]').fill('owner@amazoo.local');
+  await xp.locator('input[autocomplete=username]').fill('owner@amazoo.local');
   await xp.locator('input[type=password]').fill(OWNER_PW);
   await xp.locator('button[type=submit]').click();
   await xp.waitForURL((u) => !/login/.test(u.toString()), { timeout: 30_000 });
@@ -519,7 +519,7 @@ if (want('ops')) {
   const ops = await clip('ops');
   const op = ops.page;
   await ops.go(ADMIN + '/ops/login');
-  await op.locator('input[type=email]').fill(STAFF_EMAIL);
+  await op.locator('input[autocomplete=username]').fill(STAFF_EMAIL);
   await op.locator('input[type=password]').fill(STAFF_PW);
   await op.locator('button[type=submit]').click();
   await op.waitForURL((u) => !/login/.test(u.toString()), { timeout: 30_000 });
@@ -540,7 +540,7 @@ if (want('ai')) {
   const ai = await clip('ai');
   const xp = ai.page;
   await ai.go(DASH + '/admin/login');
-  await xp.locator('input[type=email]').fill('owner@amazoo.local');
+  await xp.locator('input[autocomplete=username]').fill('owner@amazoo.local');
   await xp.locator('input[type=password]').fill(OWNER_PW);
   await xp.locator('button[type=submit]').click();
   await xp.waitForURL((u) => !/login/.test(u.toString()), { timeout: 30_000 });
@@ -584,6 +584,88 @@ if (want('ai')) {
   ai.mark('decided');
   await ai.sleep(2600);
   await ai.save();
+}
+
+/* ── 5 · AI applications: the dashboard assistant and the staff assistant ── */
+async function askAssistant(h, question, prefix) {
+  const p = h.page;
+  await h.click(p.getByRole('button', { name: 'Trợ lý AI', exact: true }));
+  await p.locator('#ng-assistant-input').waitFor({ timeout: 15_000 });
+  await h.sleep(900);
+  h.mark(`${prefix}_open`);
+  await h.type(p.locator('#ng-assistant-input'), question, 1.6);
+  await h.sleep(350);
+  h.log.keys.push({ t: now(), kind: 'key' });
+  await p.keyboard.press('Enter');
+  h.mark(`${prefix}_ask`);
+  await p.getByRole('button', { name: 'Dừng' }).waitFor({ timeout: 15_000 });
+  // First tool shown, then the first words of the answer.
+  await p.locator('section[role=dialog] p').filter({ hasText: /^Đang / }).first().waitFor({ timeout: 60_000 }).catch(() => {});
+  h.mark(`${prefix}_tool`);
+  await p.getByRole('button', { name: 'Gửi' }).waitFor({ timeout: 240_000 });
+  h.mark(`${prefix}_done`);
+  await h.sleep(900);
+  // Read it: scroll the answer back to its top, then down slowly.
+  const pane = p.locator('section[role=dialog] .overflow-y-auto').first();
+  await pane.evaluate((el) => el.scrollTo({ top: 0 })).catch(() => {});
+  await h.point(pane);
+  await h.sleep(800);
+  h.mark(`${prefix}_read`);
+  for (let i = 0; i < 6; i++) {
+    await h.scroll(170, 900);
+    await h.sleep(650);
+  }
+  h.mark(`${prefix}_end`);
+  await h.sleep(800);
+}
+
+if (want('assist')) {
+  const as = await clip('assist');
+  const ap = as.page;
+  await as.go(DASH + '/admin/login');
+  await ap.locator('input[autocomplete=username]').fill('owner@amazoo.local');
+  await ap.locator('input[type=password]').fill(OWNER_PW);
+  await ap.locator('button[type=submit]').click();
+  await ap.waitForURL((u) => !/login/.test(u.toString()), { timeout: 30_000 });
+  await as.settle();
+  await as.nav('Giao dịch');
+  await as.sleep(1200);
+  as.mark('tx');
+  await askAssistant(as, 'Phân tích các đơn đang chờ rà soát. Nếu hạ ngưỡng rủi ro xuống 0,6 thì sao, có nên đổi không?', 'a');
+  await as.save();
+}
+
+if (want('opsai')) {
+  const oa = await clip('opsai');
+  const op = oa.page;
+  await oa.go(ADMIN + '/ops/login');
+  await op.locator('input[autocomplete=username]').fill(STAFF_EMAIL);
+  await op.locator('input[type=password]').fill(STAFF_PW);
+  await op.locator('button[type=submit]').click();
+  await op.waitForURL((u) => !/login/.test(u.toString()), { timeout: 30_000 });
+  await oa.settle();
+  await oa.ready();
+  await oa.sleep(800);
+  oa.mark('overview');
+  await askAssistant(oa, 'Hôm nay nền tảng có gì cần chú ý? Doanh nghiệp nào rủi ro nhất và nên làm gì?', 'o');
+  await oa.click(op.locator('section[role=dialog]').getByRole('button', { name: 'Đóng' }));
+  await oa.sleep(500);
+  await oa.nav('Cài đặt nền tảng');
+  const prov = op.getByText('Nhà cung cấp AI', { exact: true }).first();
+  await prov.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 70, behavior: 'smooth' })).catch(() => {});
+  await op.getByText(/Còn .* token/).first().waitFor({ timeout: 30_000 }).catch(() => {});
+  await oa.sleep(1200);
+  oa.mark('quota');
+  await oa.point(op.getByText(/Còn .* token/).first());
+  await oa.sleep(2200);
+  await oa.click(op.getByRole('button', { name: /^Request$/i }).first());
+  await op.getByText('Nhật ký request của khóa này', { exact: false }).waitFor({ timeout: 20_000 }).catch(() => {});
+  await oa.sleep(900);
+  oa.mark('history');
+  await oa.scroll(260, 900);
+  await oa.sleep(2600);
+  oa.mark('history_end');
+  await oa.save();
 }
 
 fs.writeFileSync(path.join(OUTDIR, 'clips.json'), JSON.stringify({ clips, recordedAt: new Date().toISOString() }));
