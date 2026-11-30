@@ -118,11 +118,12 @@ async function findPayment(q: Queryable, s: Scope, ref: string) {
 async function findMember(q: Queryable, t: TenantContext, who: string, vi: boolean) {
   if (who.toLowerCase() === 'nobody') return { id: null as string | null, label: vi ? 'không ai' : 'nobody' };
   if (who.toLowerCase() === 'me') return { id: t.user.id as string | null, label: t.user.email };
-  const [u] = await q.query<{ id: string; email: string }>(
-    `SELECT u.id, u.email FROM tenant_members m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=$1 AND (lower(u.email)=lower($2) OR lower(split_part(u.email,'@',1))=lower($2))`,
+  const rows = await q.query<{ id: string; email: string }>(
+    `SELECT u.id, u.email FROM tenant_members m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=$1 AND (lower(u.email)=lower($2) OR lower(split_part(u.email,'@',1))=lower($2)) LIMIT 3`,
     [t.tenant.id, who],
   );
-  if (!u) throw notFound('No member of this business matches that person.');
+  const u = rows.find((r) => r.email.toLowerCase() === who.toLowerCase()) ?? (rows.length === 1 ? rows[0] : undefined);
+  if (!u) throw notFound(rows.length > 1 ? 'Several members match; give the full email.' : 'No member of this business matches that person.');
   return { id: u.id as string | null, label: u.email };
 }
 
@@ -135,7 +136,7 @@ async function findCase(q: Queryable, s: Scope, n: number) {
   return c;
 }
 
-const money = (cents: number, cur: string) => `${(cur === 'VND' ? cents : cents / 100).toLocaleString('en-US')} ${cur}`;
+const money = (cents: number, cur: string, vi = false) => `${(cur === 'VND' ? cents : cents / 100).toLocaleString(vi ? 'vi-VN' : 'en-US')} ${cur === 'VND' && vi ? '₫' : cur}`;
 
 /** Checks a proposal and stores it; returns the card the person sees. Nothing changes. */
 export async function propose(q: Queryable, t: TenantContext, raw: unknown, locale: 'vi' | 'en'): Promise<ProposalCard> {
@@ -157,7 +158,7 @@ export async function propose(q: Queryable, t: TenantContext, raw: unknown, loca
       if (p.verdict !== 'HOLD' || p.review_status !== 'PENDING') throw conflict('This payment is not held awaiting review.');
       params = { sessionId: p.id, decision: a.decision, note: a.note ?? null };
       title = vi ? `${a.decision === 'release' ? 'Duyệt' : 'Từ chối'} giao dịch đang giữ ${p.order_ref}` : `${a.decision === 'release' ? 'Release' : 'Reject'} held payment ${p.order_ref}`;
-      details.push(`${vi ? 'Số tiền' : 'Amount'}: ${money(p.amount_cents, p.currency)}`, `${vi ? 'Mã' : 'Id'}: ${p.id.slice(0, 8)}`);
+      details.push(`${vi ? 'Số tiền' : 'Amount'}: ${money(p.amount_cents, p.currency, vi)}`, `${vi ? 'Mã' : 'Id'}: ${p.id.slice(0, 8)}`);
       details.push(a.decision === 'release' ? (vi ? 'Cửa hàng được báo để tiếp tục thanh toán.' : 'The shop is notified to continue the payment.') : vi ? 'Giao dịch bị hủy, không bị trừ tiền.' : 'The payment is cancelled; nothing is charged.');
       if (a.note) details.push(`${vi ? 'Ghi chú' : 'Note'}: ${a.note}`);
       break;
@@ -167,7 +168,7 @@ export async function propose(q: Queryable, t: TenantContext, raw: unknown, loca
       const who = a.assignee ? await findMember(q, t, a.assignee, vi) : null;
       params = { sessionId: p.id, note: a.note ?? null, assigneeId: who?.id ?? null };
       title = vi ? `Mở hồ sơ gian lận cho ${p.order_ref}` : `Open a fraud case for ${p.order_ref}`;
-      details.push(`${vi ? 'Số tiền' : 'Amount'}: ${money(p.amount_cents, p.currency)} · ${p.verdict ?? '—'}`);
+      details.push(`${vi ? 'Số tiền' : 'Amount'}: ${money(p.amount_cents, p.currency, vi)} · ${p.verdict ?? '—'}`);
       if (who?.id) details.push(`${vi ? 'Giao cho' : 'Assign to'}: ${who.label}`);
       if (a.note) details.push(`${vi ? 'Ghi chú' : 'Note'}: ${a.note}`);
       break;

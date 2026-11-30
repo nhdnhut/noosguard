@@ -28,7 +28,7 @@ b { color: var(--ink); }
 .card { background: var(--panel); border: 1px solid var(--line); padding: 26px 28px; }
 .card h3 { font: 700 26px 'Chakra Petch'; color: var(--ink); margin-bottom: 8px; letter-spacing: .02em; }
 .card p { font-size: 21px; }
-.shot { border: 1px solid var(--line); background: #0b1322; overflow: hidden; display: flex; align-items: flex-start; justify-content: center; }
+.shot { align-self: flex-start; border: 1px solid var(--line); background: #0b1322; overflow: hidden; display: flex; align-items: flex-start; justify-content: center; }
 .shot img { width: 100%; display: block; }
 ul { list-style: none; display: grid; gap: 12px; }
 ul li { padding-left: 30px; position: relative; font-size: 23px; }
@@ -158,22 +158,22 @@ ul li::before { content: ''; position: absolute; left: 0; top: 14px; width: 14px
 <section class="s" data-n="08">
   <p class="k">Đang chạy thật</p>
   <h2>Hai cửa hàng mẫu, thanh toán sandbox thật, kiểm thử tự động</h2>
-  <div class="row" style="flex:0;margin-top:34px">
-    <div class="stat col"><div class="big">__CARDTESTING__</div><span>lượt dò thẻ bị chặn trong lượt mô phỏng botnet gần nhất (Sandbox Lab)</span></div>
-    <div class="stat col"><div class="big">__ATO__</div><span>lần chiếm tài khoản bị chặn: mật khẩu đúng, thiết bị sai</span></div>
-    <div class="stat col"><div class="big">__SHIELD__</div><span>cảnh báo NoosShield khi mô phỏng script đánh cắp thẻ</span></div>
-    <div class="stat col"><div class="big">__AUC__</div><span>AUC của mô hình đang chạy, __VALN__</span></div>
+  <div class="row" style="flex:none;margin-top:34px">
+    <div class="stat col"><div class="big">59/60</div><span>lượt dò thẻ bị chặn trong lượt mô phỏng botnet gần nhất (Sandbox Lab)</span></div>
+    <div class="stat col"><div class="big">12/12</div><span>lần chiếm tài khoản bị chặn: mật khẩu đúng, thiết bị sai</span></div>
+    <div class="stat col"><div class="big">3</div><span>cảnh báo NoosShield khi mô phỏng script đánh cắp thẻ</span></div>
+    <div class="stat col"><div class="big">1,000</div><span>AUC của mô hình đang chạy, trên 53 phiên kiểm định từ dữ liệu Lab mô phỏng (vì vậy lạc quan)</span></div>
   </div>
   <div class="row" style="margin-top:30px">
     <div class="col">
       <ul>
-        <li><b>Amazoo</b> (sàn lớn) và <b>NoosForge Merch</b> (shop nhỏ) dùng NoosGuard với <b>Stripe test mode</b> và <b>PayPal sandbox</b>; tranh chấp từ Stripe/PayPal tự mở hồ sơ trong NoosGuard.</li>
+        <li><b>Amazoo</b> (sàn lớn) và <b>NoosForge Merch</b> (shop nhỏ) dùng NoosGuard với <b>Stripe test mode</b> và <b>PayPal sandbox</b>; tranh chấp Stripe tự mở hồ sơ trong NoosGuard (đã kiểm thử đầu-cuối).</li>
         <li>Plugin <b>WooCommerce</b>, SDK Node, trang thanh toán dựng sẵn.</li>
       </ul>
     </div>
     <div class="col">
       <ul>
-        <li><b>__TESTS__</b> bài kiểm thử tự động (API, phân quyền, NoosID, AI, webhook, giao diện, shop).</li>
+        <li><b>242</b> bài kiểm thử tự động (API, phân quyền, NoosID, AI, webhook, giao diện, shop).</li>
         <li><b>9 hành trình đầu-cuối</b> (Playwright) chạy trên địa chỉ thật từ trang quản trị.</li>
       </ul>
     </div>
@@ -200,7 +200,7 @@ ul li::before { content: ''; position: absolute; left: 0; top: 14px; width: 14px
 <section class="s" data-n="10" style="justify-content:center">
   <p class="k">Tiếp theo</p>
   <h2 style="font-size:64px">Từ sandbox đến giao dịch thật</h2>
-  <div class="row" style="flex:0;margin-top:40px">
+  <div class="row" style="flex:none;margin-top:40px">
     <div class="card col"><h3>Kết nối thêm cổng thanh toán</h3><p>Khóa live của Stripe/PayPal không cần đổi mã; thêm connector cho các cổng nội địa.</p></div>
     <div class="card col"><h3>Mạng lưới đa cửa hàng</h3><p>Thiết bị và thẻ gian lận phát hiện ở một shop cảnh báo cho các shop khác — chỉ bằng mã băm.</p></div>
     <div class="card col"><h3>Trợ lý AI làm nhiều hơn</h3><p>Thêm thao tác có xác nhận: tích hợp, cấu hình, báo cáo định kỳ — vẫn theo nguyên tắc người đồng ý.</p></div>
