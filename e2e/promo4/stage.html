@@ -59,10 +59,10 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); 
 #tag .who.ai { background: var(--ai); }
 #tag .who.ops { background: var(--ink); }
 #tag .who.ind { background: var(--allow); }
-#tag .what { font: 700 22px/1 'Chakra Petch'; letter-spacing: .02em; background: #fff; border: 1.5px solid var(--ink); border-left: 0; padding: 10px 16px 9px; box-shadow: 6px 6px 0 rgba(10,92,255,.16); }
-#tag .who { padding: 11px 14px 10px !important; border: 1.5px solid var(--ink); }
+#tag .what { font: 700 22px/1.25 'Chakra Petch'; letter-spacing: .02em; background: #fff; border: 1.5px solid var(--ink); border-left: 0; padding: 10px 16px 9px; box-shadow: 6px 6px 0 rgba(10,92,255,.16); }
+#tag .who { line-height: 1.25 !important; padding: 9px 14px 8px !important; border: 1.5px solid var(--ink); }
 
-#subtitle { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); max-width: 1600px; padding: 10px 24px 12px; background: var(--ink); color: #fff; font: 500 30px/1.38 'Be Vietnam Pro'; text-align: center; white-space: nowrap; box-shadow: 8px 8px 0 rgba(10,92,255,.35); }
+#subtitle { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); max-width: 1600px; padding: 10px 24px 12px; background: var(--ink); color: #fff; font: 500 30px/1.42 'Be Vietnam Pro'; text-align: center; white-space: normal; text-wrap: balance; width: max-content; max-width: 1500px; box-shadow: 8px 8px 0 rgba(10,92,255,.35); }
 #keycap { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; font: 700 22px/1 'Be Vietnam Pro'; color: var(--ink); }
 .key { padding: 11px 15px; background: #fff; border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--blue); font-family: 'JetBrains Mono', monospace; }
 
@@ -71,8 +71,8 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); 
 #card.center { align-items: center; text-align: center; }
 #card .logo { height: 120px; margin-bottom: 18px; }
 #card .k { font: 700 22px/1 'Chakra Petch'; letter-spacing: .26em; color: var(--blue); text-transform: uppercase; }
-#card h1 { font: 700 150px/0.95 'Chakra Petch'; letter-spacing: -.01em; text-transform: uppercase; margin-top: 18px; }
-#card h2 { font: 700 92px/1.0 'Chakra Petch'; text-transform: uppercase; margin-top: 18px; max-width: 1450px; }
+#card h1 { font: 700 150px/1.12 'Chakra Petch'; padding-top: .08em; letter-spacing: -.01em; text-transform: uppercase; margin-top: 18px; }
+#card h2 { font: 700 88px/1.16 'Chakra Petch'; padding-top: .06em; text-transform: uppercase; margin-top: 18px; max-width: 1450px; }
 #card .line { margin-top: 30px; font: 500 32px/1.45 'Be Vietnam Pro'; color: var(--ink2); max-width: 1300px; }
 #card .rule { width: 760px; height: 2px; background: var(--blue); margin-top: 34px; position: relative; }
 #card .rule::after { content: ''; position: absolute; right: 90px; bottom: 0; width: 2.5px; height: 210px; background: var(--blue); transform: rotate(20deg); transform-origin: bottom; }
@@ -81,12 +81,12 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); 
 .persona { padding: 28px 26px 30px; border-right: 1.5px solid var(--ink); text-align: left; }
 .persona:last-child { border-right: 0; }
 .persona i { display: block; font: 700 14px/1 'Chakra Petch'; letter-spacing: .2em; color: var(--blue); font-style: normal; }
-.persona b { display: block; font: 700 36px/1.05 'Chakra Petch'; margin-top: 12px; text-transform: uppercase; }
+.persona b { display: block; font: 700 34px/1.2 'Chakra Petch'; margin-top: 12px; text-transform: uppercase; }
 .persona span { display: block; margin-top: 12px; font: 500 19px/1.4 'Be Vietnam Pro'; color: var(--ink2); }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 46px; width: 100%; max-width: 1480px; border-top: 2px solid var(--blue); border-bottom: 2px solid var(--blue); }
 .stat { padding: 30px 26px; border-right: 1.5px solid var(--rule); text-align: left; }
 .stat:last-child { border-right: 0; }
-.stat b { display: block; font: 700 76px/1 'Chakra Petch'; color: var(--blue); }
+.stat b { display: block; font: 700 76px/1.15 'Chakra Petch'; color: var(--blue); }
 .stat span { display: block; margin-top: 12px; font: 500 20px/1.35 'Be Vietnam Pro'; color: var(--ink2); }
 .stat small { display: block; margin-top: 8px; font: 500 14px/1.35 'Be Vietnam Pro'; color: var(--muted); }
 .pills { display: flex; gap: 0; margin-top: 40px; border: 1.5px solid var(--ink); }
@@ -108,7 +108,7 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); 
 .how .s { padding: 26px 20px 28px; border-right: 1.5px solid var(--ink); text-align: left; position: relative; }
 .how .s:last-child { border-right: 0; }
 .how .s i { display: block; font: 700 14px/1 'Chakra Petch'; letter-spacing: .2em; color: var(--blue); font-style: normal; }
-.how .s b { display: block; font: 700 30px/1.05 'Chakra Petch'; margin-top: 10px; }
+.how .s b { display: block; font: 700 28px/1.2 'Chakra Petch'; margin-top: 10px; }
 .how .s span { display: block; margin-top: 10px; font: 500 17px/1.35 'Be Vietnam Pro'; color: var(--ink2); }
 .how .s.lit { background: #eef3ff; }
 .how .s.ai.lit { background: #f1edfc; }
@@ -117,7 +117,7 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); 
 .verdicts { display: flex; gap: 0; margin-top: 34px; border: 1.5px solid var(--ink); }
 .verdicts span { font: 700 26px/1 'Chakra Petch'; padding: 18px 28px; border-right: 1.5px solid var(--ink); background: #fff; }
 .verdicts span:last-child { border-right: 0; }
-.problem { font: 700 84px/1.02 'Chakra Petch'; text-transform: uppercase; max-width: 1480px; margin-top: 18px; }
+.problem { font: 700 78px/1.18 'Chakra Petch'; padding-top: .06em; text-transform: uppercase; max-width: 1480px; margin-top: 18px; }
 .problem em { font-style: normal; color: var(--blue); }
 #fade { position: absolute; inset: 0; background: #fff; pointer-events: none; }
 </style>
@@ -173,7 +173,6 @@ window.render = async (s) => {
       const p = ease((s.card.t - d) / 0.6);
       el.style.opacity = p;
       el.style.transform = `translateY(${(1 - p) * 40}px)`;
-      el.style.clipPath = `inset(0 ${(1 - p) * 100}% 0 0)`;
     });
     // How-it-works: a pulse runs along the rail and lights each step it passes
     const how = card.querySelector('.how');

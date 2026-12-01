@@ -251,7 +251,12 @@ async function payPal(h) {
     await p.waitForTimeout(1000);
     for (const pg of ctx.pages()) for (const f of pg.frames()) if (await f.locator('#email').isVisible().catch(() => false)) { F = f; break; }
   }
-  if (!F) throw new Error('PayPal sign-in not found');
+  if (!F) {
+    let i = 0;
+    for (const pg of ctx.pages()) await pg.screenshot({ path: `${OUTDIR}/pp-nf-${i++}.png` }).catch(() => {});
+    console.log('PP-NF pages', ctx.pages().map((x) => x.url().slice(0, 90)).join(' | '));
+    throw new Error('PayPal sign-in not found');
+  }
   h.mark('paypal');
   // In a popup window the recorded page only shows PayPal's overlay: act there directly.
   const here = F.page() === p;
@@ -260,7 +265,13 @@ async function payPal(h) {
   const cookies = F.locator('#acceptAllButton').or(F.getByRole('button', { name: /Có, tôi chấp nhận|Accept/ })).first();
   if (await cookies.isVisible().catch(() => false)) await press(cookies);
   await typeIn(F.locator('#email'), PP_USER, 2.4);
-  if (await F.locator('#btnNext').isVisible().catch(() => false)) await press(F.locator('#btnNext'));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await cookies.isVisible().catch(() => false)) await press(cookies);
+    if (await F.locator('#btnNext').isVisible().catch(() => false)) await press(F.locator('#btnNext'));
+    if (await F.locator('#password').isVisible({ timeout: 6000 }).catch(() => false)) break;
+    await F.locator('#password').waitFor({ state: 'visible', timeout: 6000 }).catch(() => {});
+    if (await F.locator('#password').isVisible().catch(() => false)) break;
+  }
   try {
     await F.locator('#password').waitFor({ state: 'visible', timeout: 15_000 });
   } catch (e) {
@@ -497,6 +508,144 @@ if (want('merch')) {
     await ma.sleep(2200);
   }
   ma.mark('end');
+  await ma.save();
+}
+
+/* ── 0 · A business deploys NoosGuard: new business → site → keys → webhook →
+   a real API call → the shop pastes its keys → first protected order ─── */
+if (want('deploy')) {
+  const dep = await clip('dep');
+  const dp = dep.page;
+  await dashLogin(dep, DASH + '/admin', 'momotech-admin-dash');
+  await dep.go(DASH + '/admin/onboarding?new=1');
+  await dp.getByLabel(T('Tên doanh nghiệp', 'Business name')).waitFor({ timeout: 20_000 });
+  await dep.sleep(700);
+  dep.mark('new');
+  await dep.type(dp.getByLabel(T('Tên doanh nghiệp', 'Business name')), 'Lumen Studio', 1.5);
+  await dep.type(dp.getByLabel(T('Website (không bắt buộc)', 'Website (optional)')), 'merch.noosguard.workers.dev', 2.2);
+  await dep.type(dp.getByLabel(T('Ngành hàng (không bắt buộc)', 'Industry (optional)')), T('Thời trang', 'Fashion'), 1.5);
+  await dep.click(dp.getByRole('button', { name: T('Tiếp tục', 'Continue') }).first());
+  await dp.getByPlaceholder('shop.example.vn').waitFor({ timeout: 20_000 });
+  await dep.settle();
+  dep.mark('site');
+  await dep.type(dp.getByPlaceholder('shop.example.vn'), 'merch.noosguard.workers.dev', 2.2);
+  await dep.type(dp.getByLabel(T('Tên site', 'Site name')), 'Lumen Studio Store', 1.6);
+  await dep.click(dp.getByRole('button', { name: T('Thêm site', 'Add site') }));
+  await dp.getByRole('button', { name: T('Tạo khóa bí mật test', 'Create test secret key') }).waitFor({ timeout: 20_000 });
+  await dep.sleep(600);
+  await dep.click(dp.getByRole('button', { name: T('Tạo khóa bí mật test', 'Create test secret key') }));
+  await dp.getByText(/^ngk_test_/).first().waitFor({ timeout: 20_000 });
+  await dep.sleep(900);
+  dep.mark('key');
+  const secret = (await dp.getByText(/^ngk_test_/).first().innerText()).trim();
+  const pk = (await dp.getByText(/^ngp_/).first().innerText()).trim();
+  await dep.sleep(1400);
+  await dep.nav(T('API & webhook', 'API & webhooks'));
+  dep.mark('webhook');
+  await dep.type(dp.getByLabel(T('Địa chỉ nhận webhook', 'Webhook endpoint')), `${MERCH}/api/noosguard/webhook`, 2.6);
+  await dep.click(dp.getByRole('button', { name: T('Lưu', 'Save') }).first());
+  await dep.sleep(900);
+  await dep.click(dp.getByRole('button', { name: T('Xoay vòng khóa ký', 'Rotate signing secret') }));
+  await dp.getByText(/^whsec_/).first().waitFor({ timeout: 20_000 });
+  const whsec = (await dp.getByText(/^whsec_/).first().innerText()).trim();
+  await dep.sleep(1300);
+  dep.mark('webhook_done');
+  await setMode(dep, 'Test');
+  await dep.nav(T('Nhà phát triển', 'Developers'));
+  await dep.click(dp.getByRole('button', { name: T('Gọi thử API', 'API explorer') }).or(dp.getByRole('tab', { name: T('Gọi thử API', 'API explorer') })).first());
+  await dep.settle();
+  await dep.sleep(900);
+  dep.mark('explorer');
+  await dep.click(dp.getByRole('button', { name: T('Gửi request', 'Send request') }));
+  await dp.getByText(/HTTP 2\d\d|"sessionId"|"id"/).first().waitFor({ timeout: 30_000 }).catch(() => {});
+  await dep.sleep(2200);
+  dep.mark('explorer_done');
+
+  // The shop owner pastes the three keys into the store admin.
+  const ma = await clip('mcon');
+  const mp = ma.page;
+  await ma.go(MERCH + '/admin');
+  await ma.type(mp.getByLabel(T(/Tên đăng nhập/, /User name/)), 'momotech-admin-merch', 1.6);
+  await ma.type(mp.locator('#pw'), JURY_PW, 2.2);
+  await mp.keyboard.press('Enter');
+  ma.log.keys.push({ t: now(), kind: 'key' });
+  await mp.getByRole('link', { name: 'NoosGuard' }).waitFor({ timeout: 20_000 });
+  await ma.sleep(500);
+  await ma.click(mp.getByRole('link', { name: 'NoosGuard' }));
+  await mp.locator('input[name=apiKey]').waitFor();
+  await ma.sleep(600);
+  ma.mark('ngc');
+  await ma.scroll(560, 800);
+  await ma.paste(mp.locator('input[name=apiKey]'), secret);
+  await ma.paste(mp.locator('input[name=publishableKey]'), pk);
+  await ma.paste(mp.locator('input[name=webhookSecret]'), whsec);
+  await ma.sleep(300);
+  await ma.click(mp.getByRole('button', { name: T(/Kiểm tra & kết nối/, /Test & connect|Check & connect|connect/i) }).first());
+  await mp.getByText(T(/Đã kết nối\. Từ đơn tiếp theo/, /Connected\./)).first().waitFor({ timeout: 30_000 });
+  await mp.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  await ma.sleep(900);
+  ma.mark('connected');
+  await ma.sleep(1800);
+
+  // A customer buys; the order is checked by the new business, paid with PayPal.
+  const buy = await clip('buyer');
+  const yp = buy.page;
+  await buy.go(MERCH + '/');
+  await buy.sleep(600);
+  buy.mark('home');
+  await buy.scroll(560, 900);
+  await buy.click(yp.locator('a.tile').first());
+  await buy.settle();
+  await buy.sleep(400);
+  const L = yp.getByRole('button', { name: 'L', exact: true });
+  if (await L.count()) await buy.click(L);
+  await buy.click(yp.getByRole('button', { name: T(/Thêm vào giỏ/, /Add to cart/) }));
+  await yp.waitForTimeout(1200);
+  await buy.go(MERCH + '/checkout');
+  await yp.getByLabel(/^Email/).waitFor({ timeout: 20_000 });
+  await buy.sleep(500);
+  buy.mark('checkout');
+  await buy.type(yp.getByLabel(/^Email/), `promo.${Date.now()}@example.com`, 2.6);
+  await buy.type(yp.getByLabel(T('Họ tên', 'Full name')), T('Khánh Vy', 'Khanh Vy'), 1.5);
+  await buy.type(yp.getByLabel(T('Địa chỉ', 'Address')), T('12 Lê Lợi, Hải Châu', '12 Le Loi, Hai Chau'), 1.8);
+  await buy.type(yp.getByLabel(T(/Thành phố/, /City/)), T('Đà Nẵng', 'Da Nang'), 1.5);
+  await buy.click(yp.getByRole('button', { name: T(/Kiểm tra an toàn/, /Safety check/) }));
+  await yp.waitForURL(/\/orders\//, { timeout: 30_000 });
+  await yp.getByText(T(/Đã qua kiểm tra an toàn/, /Safety check passed/)).first().waitFor({ timeout: 40_000 });
+  await buy.sleep(1200);
+  buy.mark('checked');
+  const ppBtn = yp.frameLocator('iframe[title*="PayPal" i]').first().locator('[data-funding-source="paypal"]').first();
+  await ppBtn.waitFor({ timeout: 30_000 });
+  await buy.click(ppBtn);
+  await payPal(buy);
+  await yp.getByText(T(/Đã thanh toán|ĐÃ THANH TOÁN/i, /^Paid/i)).first().waitFor({ timeout: 90_000 });
+  await buy.sleep(900);
+  buy.mark('paid');
+  await buy.sleep(2400);
+  await buy.save();
+
+  // Back in the new business: the integration check and the first protected order.
+  await dep.nav(T('Trung tâm tích hợp', 'Integration center'));
+  await dep.sleep(600);
+  await dep.click(dp.getByRole('button', { name: T('Chạy kiểm tra', 'Run check') }).first()).catch(() => {});
+  await dep.sleep(3500);
+  dep.mark('check');
+  await dep.scroll(500, 900);
+  await dep.sleep(1800);
+  await dep.nav(T('Giao dịch', 'Transactions'));
+  await dep.sleep(900);
+  dep.mark('tx');
+  await dep.sleep(1200);
+  await dep.click(dp.locator('a[href*="/admin/sessions/"]').first());
+  await dep.settle();
+  await dep.ready();
+  dep.mark('decision');
+  await dep.sleep(2600);
+  dep.mark('end');
+  await dep.save();
+
+  // The store goes back to its own NoosGuard account (the film's business is temporary).
+  await mp.evaluate(() => fetch('/api/admin/noosguard', { method: 'DELETE', credentials: 'same-origin' }));
   await ma.save();
 }
 

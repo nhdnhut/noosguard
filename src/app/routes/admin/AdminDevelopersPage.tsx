@@ -137,7 +137,9 @@ function ExplorerTab({ spec, start }: { spec: Spec; start: Endpoint | null }) {
   const { mode } = useConsole();
   const tp = useTenantPath();
   const usable = spec.api.filter((e) => e.explorer);
-  const [id, setId] = useState(start?.id ?? usable[0]?.id ?? '');
+  // Default to the core call (create a checkout session): it works for every business as-is.
+  const core = usable.find((e) => e.method === 'POST' && e.path === '/v1/sessions');
+  const [id, setId] = useState(start?.id ?? core?.id ?? usable[0]?.id ?? '');
   const ep = usable.find((e) => e.id === id) ?? usable[0];
   const [path, setPath] = useState(ep?.path ?? '');
   const [body, setBody] = useState(ep?.body ? JSON.stringify(ep.body, null, 2) : '');

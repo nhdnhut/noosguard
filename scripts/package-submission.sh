@@ -13,6 +13,7 @@ git -C "$ROOT" archive --format=tar --prefix=noosguard/ HEAD | tar -x -C "$TMP"
 git -C "$AMAZOO" archive --format=tar --prefix=amazoo/ HEAD | tar -x -C "$TMP"
 git -C "$STORE" archive --format=tar --prefix=noosforge-store/ HEAD | tar -x -C "$TMP"
 cp "$ROOT/README.md" "$TMP/README.md"
+cp "$ROOT/README.en.md" "$TMP/README.en.md"
 # Development-only folders that are not part of the product.
 rm -rf "$TMP"/noosguard/.claude "$TMP"/noosguard/.gemini "$TMP"/noosguard/.impeccable
 rm -f "$OUT"

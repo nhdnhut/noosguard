@@ -91,6 +91,7 @@ async function liveNumbers() {
 const LOGO = 'https://site.noosguard.workers.dev/noos-mark-sky.png';
 const AMZ = 'amazoo.noosguard.workers.dev', MER = 'merch.noosguard.workers.dev', DSH = 'dash.noosguard.workers.dev/admin', ADM = 'admin.noosguard.workers.dev/ops', NID = 'id.noosguard.workers.dev';
 const WHO = {
+  dep: { kind: '', vi: 'Triển khai', en: 'Deployment' },
   ind: { kind: 'ind', vi: 'Cá nhân', en: 'Individual' },
   sell: { kind: '', vi: 'Người bán nhỏ', en: 'Small seller' },
   biz: { kind: '', vi: 'Doanh nghiệp', en: 'Business' },
@@ -104,16 +105,16 @@ function storyboard(n) {
   const scr = (o) => S.push({ type: 'screen', layout: 'wide', zoom: true, chapter, ...o, who: WHO[o.who], what: o.what });
   const chap = (num, who, title, sub) => {
     chapter = { n: num, t: L(WHO[who]) };
-    card(`ch${num}`, 2.6, `<div class="num" data-in="0">${num} / 05</div><h2 data-in="0.12">${L(title)}</h2><div class="rule" data-in="0.3"></div><div class="line" data-in="0.42">${L(sub)}</div>`);
+    card(`ch${num}`, 2.4, `<div class="num" data-in="0">${num} / 05</div><h2 data-in="0.12">${L(title)}</h2><div class="rule" data-in="0.3"></div><div class="line" data-in="0.42">${L(sub)}</div>`);
   };
 
-  card('intro', 5, `<img class="logo" data-in="0" src="${LOGO}"><div class="k" data-in="0.2">Imagine the Future Workspace</div><h1 data-in="0.35">NoosGuard</h1><div class="rule" data-in="0.6"></div>
+  card('intro', 4.2, `<img class="logo" data-in="0" src="${LOGO}"><div class="k" data-in="0.2">Imagine the Future Workspace</div><h1 data-in="0.35">NoosGuard</h1><div class="rule" data-in="0.6"></div>
     <div class="line" data-in="0.85">${L({ vi: 'Hạ tầng niềm tin cho mọi giao dịch số. AI làm việc — con người quyết định.', en: 'Trust infrastructure for every digital payment. AI does the work — people decide.' })}</div>
     <div class="pills" data-in="1.2"><span class="pill on">HUMAN CENTERED</span><span class="pill">AI POWERED</span><span class="pill">${L({ vi: 'ĐANG CHẠY THẬT', en: 'LIVE TODAY' })}</span></div>`, { hideBrand: true });
-  card('problem', 5.2, `<div class="k" data-in="0">${L({ vi: 'Vấn đề', en: 'The problem' })}</div>
+  card('problem', 4.6, `<div class="k" data-in="0">${L({ vi: 'Vấn đề', en: 'The problem' })}</div>
     <div class="problem" data-in="0.15">${L({ vi: 'Kẻ gian dò thẻ, chèn mã đánh cắp, chiếm tài khoản — <em>người bán nhỏ</em> và <em>người mua</em> chịu thiệt.', en: 'Fraudsters test cards, skim checkouts and take over accounts — <em>small sellers</em> and <em>shoppers</em> pay for it.' })}</div>
     <div class="rule" data-in="0.55"></div><div class="line" data-in="0.7">${L({ vi: 'Công cụ chống gian lận thường là hộp đen: chặn nhầm khách thật, không giải thích, cần cả đội rủi ro.', en: 'Fraud tools are usually black boxes: they block real customers, explain nothing, and need a risk team.' })}</div>`);
-  card('eco', 6.2, `<div class="k" data-in="0">${L({ vi: 'Một hệ sinh thái · bốn vai trò', en: 'One ecosystem · four roles' })}</div><h2 data-in="0.15">${L({ vi: 'Ai cũng được bảo vệ', en: 'Everyone is protected' })}</h2>
+  card('eco', 5.4, `<div class="k" data-in="0">${L({ vi: 'Một hệ sinh thái · bốn vai trò', en: 'One ecosystem · four roles' })}</div><h2 data-in="0.15">${L({ vi: 'Ai cũng được bảo vệ', en: 'Everyone is protected' })}</h2>
     <div class="personas" data-in="0.45">
       <div class="persona"><i>01</i><b>${L(WHO.ind)}</b><span>${L({ vi: 'NoosID: tự duyệt thanh toán bằng passkey, thấy đúng số tiền.', en: 'NoosID: approve payments with a passkey, see the exact amount.' })}</span></div>
       <div class="persona"><i>02</i><b>${L(WHO.sell)}</b><span>${L({ vi: 'Gắn vào shop trong vài bước, được bảo vệ như sàn lớn.', en: 'Plug into a shop in a few steps, protected like a marketplace.' })}</span></div>
@@ -132,55 +133,71 @@ function storyboard(n) {
     </div>
     <div class="verdicts" data-in="4.5"><span style="color:#0f8a45">${L({ vi: 'CHO QUA', en: 'ALLOW' })}</span><span style="color:#b26e00">${L({ vi: 'GIỮ ĐỂ NGƯỜI DUYỆT', en: 'HOLD FOR A HUMAN' })}</span><span style="color:#d4343a">${L({ vi: 'TỪ CHỐI', en: 'DENY' })}</span></div>`);
 
-  chap('01', 'ind', { vi: 'Mua sắm & tự bảo vệ', en: 'Shop & protect yourself' }, { vi: 'Chính chủ duyệt mỗi khoản thanh toán bằng passkey — không mật khẩu, không OTP.', en: 'The owner approves each payment with a passkey — no password, no OTP.' });
-  scr({ id: 'ind_link', clip: 'shop', a: at('shop', 'security', -0.3), b: at('shop', 'qr', 0.6), fit: 4.5, url: `${AMZ}/account/security`, who: 'ind', what: 'Amazoo · NoosID',
-    subs: [{ vi: 'Tài khoản giám khảo trên sàn Amazoo liên kết NoosID bằng mã QR.', en: "The jury's Amazoo account links NoosID with a QR code." }] });
-  scr({ id: 'ind_phone', clip: 'phone', layout: 'phone', zoom: false, a: at('phone', 'welcome', -0.3), b: at('phone', 'linked', 1.0), fit: 8.5, url: '', who: 'ind', what: 'NoosID',
-    subs: [{ vi: 'Trên điện thoại: đăng nhập NoosID, thêm passkey của máy…', en: 'On the phone: sign in to NoosID, add this device’s passkey…' }, { vi: '…và liên kết với Amazoo. Khóa bí mật không bao giờ rời thiết bị.', en: '…and link Amazoo. The private key never leaves the device.' }] });
-  scr({ id: 'ind_buy', clip: 'shop', a: at('shop', 'product', -0.3), b: at('shop', 'waiting', 1.4), fit: 8.5, url: AMZ, who: 'ind', what: { vi: 'Mua hàng', en: 'Checkout' },
-    subs: [{ vi: 'Đặt tai nghe 322,92 USD, chọn thẻ Visa/Mastercard qua Stripe…', en: 'Order headphones for $322.92, pay by card via Stripe…' }, { vi: '…NoosGuard yêu cầu chính chủ duyệt trên NoosID.', en: '…NoosGuard asks the owner to approve in NoosID.' }] });
-  scr({ id: 'ind_ok', callouts: [{ at: 'approved', tag: 'NOOSID', kind: 'ok', text: { vi: 'Passkey ký đúng 322,92 USD · Amazoo', en: 'The passkey signs exactly $322.92 · Amazoo' } }],  clip: 'phone', layout: 'phone', zoom: false, a: at('phone', 'request', -0.3), b: at('phone', 'approved', 1.2), fit: 6.5, url: '', who: 'ind', what: { vi: 'Duyệt bằng passkey', en: 'Approve with a passkey' }, chimes: ['approved'],
-    subs: [{ vi: 'Thấy đúng số tiền, cửa hàng, mã đơn — rồi duyệt bằng passkey.', en: 'The exact amount, shop and order — then approve with a passkey.' }] });
-  scr({ id: 'ind_pay', clip: 'shop', a: at('shop', 'stripe', -0.4), b: at('shop', 'paid', 4.5), fit: 8, url: 'checkout.stripe.com', who: 'ind', what: 'Stripe', chimes: ['paid'],
-    callouts: [{ at: 'paid', tag: 'STRIPE', kind: 'ok', text: { vi: 'Đơn PAID · gắn với quyết định NoosGuard', en: 'Order PAID · linked to the NoosGuard decision' } }],
-    subs: [{ vi: 'Thanh toán thật trên Stripe (test mode, thẻ 4242)…', en: 'A real payment on Stripe (test mode, card 4242)…' }, { vi: '…đơn đã PAID, gắn với quyết định của NoosGuard.', en: '…the order is PAID and linked to NoosGuard’s decision.' }] });
-
-  chap('02', 'sell', { vi: 'Cửa hàng nhỏ, bảo vệ lớn', en: 'Small shop, big protection' }, { vi: 'Không cần đội rủi ro: mỗi đơn được ký trên thiết bị và kiểm tra trước khi tiền đi.', en: 'No risk team needed: every order is signed on the device and checked before money moves.' });
-  scr({ id: 'm_buy', callouts: [{ at: 'checked', tag: 'NOOSGUARD', kind: 'ok', text: { vi: 'CHO QUA · thiết bị đã ký đơn', en: 'ALLOW · signed by the device' } }],  clip: 'buyer', a: at('buyer', 'home', -0.3), b: at('buyer', 'checked', 1.0), fit: 8, url: MER, who: 'sell', what: { vi: 'Khách mua hàng', en: 'A customer buys' },
-    subs: [{ vi: 'Một khách mua áo ở shop merch nhỏ…', en: 'A customer buys a tee at a small merch shop…' }, { vi: '…trình duyệt ký đơn, NoosGuard kiểm tra an toàn.', en: '…the browser signs the order, NoosGuard checks it.' }] });
-  scr({ id: 'm_pay', callouts: [{ at: 'paid', tag: 'PAYPAL', kind: 'ok', text: { vi: 'Đã thanh toán · tiền về tài khoản doanh nghiệp', en: 'Paid · straight to the business account' } }],  clip: 'buyer', a: at('buyer', 'paypal', -0.5), b: at('buyer', 'paid', 3.2), fit: 6.5, url: MER, who: 'sell', what: 'PayPal', chimes: ['paid'],
+  chap('01', 'dep', { vi: 'Triển khai trong vài phút', en: 'Deploy in minutes' }, { vi: 'Doanh nghiệp mới → khóa API → webhook → gọi API thật → shop nối vào → đơn đầu tiên được bảo vệ.', en: 'New business → API keys → webhook → a real API call → the shop plugs in → the first protected order.' });
+  scr({ id: 'dep_new', clip: 'dep', a: at('dep', 'new', -0.3), b: at('dep', 'key', 1.6), fit: 9, url: `${DSH}/onboarding`, who: 'dep', what: { vi: 'Doanh nghiệp mới · khóa API', en: 'New business · API keys' },
+    callouts: [{ at: 'key', tag: 'API KEY', kind: '', text: { vi: 'Khóa bí mật chỉ hiện một lần — NoosGuard chỉ lưu bản băm', en: 'The secret key shows once — NoosGuard stores only a hash' } }],
+    subs: [{ vi: 'Giám khảo tạo doanh nghiệp “Lumen Studio”, thêm site của shop…', en: 'The jury creates the business “Lumen Studio” and adds its shop…' }, { vi: '…rồi tạo khóa API test: khóa công khai cho trình duyệt, khóa bí mật cho máy chủ.', en: '…then a test API key pair: a public key for the browser, a secret key for the server.' }] });
+  scr({ id: 'dep_hook', clip: 'dep', a: at('dep', 'webhook', -0.3), b: at('dep', 'webhook_done', 0.3), fit: 4.5, url: `${DSH}/integrations`, who: 'dep', what: 'Webhook',
+    subs: [{ vi: 'Webhook ký HMAC: mọi quyết định được báo về shop.', en: 'An HMAC-signed webhook reports every decision to the shop.' }] });
+  scr({ id: 'dep_api', clip: 'dep', a: at('dep', 'explorer', -0.3), b: at('dep', 'explorer_done', 0), fit: 6, url: `${DSH}/developers`, who: 'dep', what: { vi: 'Gọi API thật', en: 'A real API call' },
+    callouts: [{ at: 'explorer_done', tag: 'POST /v1/sessions', kind: 'ok', text: { vi: '201 · phiên kiểm tra được tạo', en: '201 · a checkout session is created' } }],
+    subs: [{ vi: 'Nhà phát triển gọi thử POST /v1/sessions — request thật, response thật, kèm mã curl và Node.', en: 'A developer calls POST /v1/sessions — a real request and response, with curl and Node code.' }] });
+  scr({ id: 'dep_shop', clip: 'mcon', a: at('mcon', 'ngc', -0.3), b: at('mcon', 'connected', 1.4), fit: 6.5, url: `${MER}/admin/noosguard`, who: 'sell', what: { vi: 'Shop gắn 3 khóa', en: 'The shop adds 3 keys' },
+    callouts: [{ at: 'connected', tag: 'NOOSGUARD', kind: 'ok', text: { vi: 'Đã kết nối — không sửa một dòng mã', en: 'Connected — no code changes' } }],
+    subs: [{ vi: 'Chủ shop nhỏ dán 3 khóa vào trang quản trị; shop kiểm tra với NoosGuard rồi lưu mã hóa.', en: 'The small-shop owner pastes 3 keys; the shop checks them with NoosGuard and stores them encrypted.' }] });
+  scr({ id: 'dep_buy', clip: 'buyer', a: at('buyer', 'home', -0.3), b: at('buyer', 'checked', 1.0), fit: 6, url: MER, who: 'sell', what: { vi: 'Khách mua hàng', en: 'A customer buys' },
+    callouts: [{ at: 'checked', tag: 'NOOSGUARD', kind: 'ok', text: { vi: 'CHO QUA · thiết bị đã ký đơn', en: 'ALLOW · signed by the device' } }],
+    subs: [{ vi: 'Đơn đầu tiên: trình duyệt ký đơn, NoosGuard kiểm tra trước khi tiền đi.', en: 'The first order: the browser signs it, NoosGuard checks it before money moves.' }] });
+  scr({ id: 'dep_pay', clip: 'buyer', a: at('buyer', 'paypal', -0.5), b: at('buyer', 'paid', 3.0), fit: 5.5, url: MER, who: 'sell', what: 'PayPal', chimes: ['paid'],
+    callouts: [{ at: 'paid', tag: 'PAYPAL', kind: 'ok', text: { vi: 'Đã thanh toán qua PayPal sandbox', en: 'Paid with PayPal sandbox' } }],
     subs: [{ vi: 'Trả bằng PayPal — tiền về đúng tài khoản doanh nghiệp.', en: 'Paid with PayPal — straight to the business account.' }] });
-  scr({ id: 'm_admin', clip: 'madmin', a: at('madmin', 'login', -0.2), b: at('madmin', 'end', 0), fit: 7.5, url: `${MER}/admin`, who: 'sell', what: { vi: 'Quản trị shop', en: 'Shop admin' },
-    subs: [{ vi: 'Chủ shop thấy đơn, quyết định của NoosGuard và mã thanh toán PayPal.', en: 'The owner sees the order, NoosGuard’s decision and the PayPal capture.' }] });
+  scr({ id: 'dep_check', clip: 'dep', a: at('dep', 'check', -1.2), b: at('dep', 'decision', 2.4), fit: 8, url: `${DSH}/integrate`, who: 'dep', what: { vi: 'Kiểm tra tích hợp', en: 'Integration check' },
+    subs: [{ vi: 'Trung tâm tích hợp kiểm tra thật từng phần: khóa, máy chủ, trình duyệt, thiết bị…', en: 'The integration center checks each part for real: keys, server, browser, devices…' }, { vi: '…và đơn đầu tiên đã có trong dashboard, kèm từng lớp quyết định.', en: '…and the first order is already in the dashboard, with every decision layer.' }] });
+
+  chap('02', 'ind', { vi: 'Mua sắm & tự bảo vệ', en: 'Shop & protect yourself' }, { vi: 'Chính chủ duyệt mỗi khoản thanh toán bằng passkey — không mật khẩu, không OTP.', en: 'The owner approves each payment with a passkey — no password, no OTP.' });
+  scr({ id: 'ind_link', clip: 'shop', a: at('shop', 'security', -0.3), b: at('shop', 'qr', 0.6), fit: 3.5, url: `${AMZ}/account/security`, who: 'ind', what: 'Amazoo · NoosID',
+    subs: [{ vi: 'Người mua trên sàn Amazoo liên kết NoosID bằng mã QR.', en: 'A shopper on Amazoo links NoosID with a QR code.' }] });
+  scr({ id: 'ind_phone', clip: 'phone', layout: 'phone', zoom: false, a: at('phone', 'welcome', -0.3), b: at('phone', 'linked', 1.0), fit: 6.5, url: '', who: 'ind', what: 'NoosID',
+    subs: [{ vi: 'Trên điện thoại: đăng nhập NoosID, thêm passkey, liên kết Amazoo.', en: 'On the phone: sign in to NoosID, add a passkey, link Amazoo.' }] });
+  scr({ id: 'ind_buy', clip: 'shop', a: at('shop', 'product', -0.3), b: at('shop', 'waiting', 1.4), fit: 6.5, url: AMZ, who: 'ind', what: { vi: 'Mua hàng', en: 'Checkout' },
+    subs: [{ vi: 'Đặt tai nghe 322,92 USD, trả bằng thẻ qua Stripe…', en: 'Headphones for $322.92, paid by card via Stripe…' }, { vi: '…NoosGuard yêu cầu chính chủ duyệt trên NoosID.', en: '…NoosGuard asks the owner to approve in NoosID.' }] });
+  scr({ id: 'ind_ok', clip: 'phone', layout: 'phone', zoom: false, a: at('phone', 'request', -0.3), b: at('phone', 'approved', 1.2), fit: 5.5, url: '', who: 'ind', what: { vi: 'Duyệt bằng passkey', en: 'Approve with a passkey' }, chimes: ['approved'],
+    callouts: [{ at: 'approved', tag: 'NOOSID', kind: 'ok', text: { vi: 'Passkey ký đúng 322,92 USD · Amazoo', en: 'The passkey signs exactly $322.92 · Amazoo' } }],
+    subs: [{ vi: 'Thấy đúng số tiền, cửa hàng, mã đơn — rồi duyệt bằng passkey.', en: 'The exact amount, shop and order — then approve with a passkey.' }] });
+  scr({ id: 'ind_pay', clip: 'shop', a: at('shop', 'stripe', -0.4), b: at('shop', 'paid', 4.5), fit: 6.5, url: 'checkout.stripe.com', who: 'ind', what: 'Stripe', chimes: ['paid'],
+    callouts: [{ at: 'paid', tag: 'STRIPE', kind: 'ok', text: { vi: 'Đơn PAID · gắn với quyết định NoosGuard', en: 'Order PAID · linked to the NoosGuard decision' } }],
+    subs: [{ vi: 'Thanh toán thật trên Stripe (test mode, thẻ 4242) — đơn PAID.', en: 'A real Stripe payment (test mode, card 4242) — the order is PAID.' }] });
 
   chap('03', 'biz', { vi: 'Phát hiện · Ngăn chặn · Phản ứng', en: 'Detect · Prevent · Respond' }, { vi: 'Mỗi quyết định đều có lý do. AI phân tích — con người nắm quyền.', en: 'Every decision has a reason. AI analyses — people stay in charge.' });
-  scr({ id: 'b_dec', clip: 'biz', a: at('biz', 'home', -0.3), b: at('biz', 'decision', 3.6), fit: 9.5, url: DSH, who: 'biz', what: { vi: 'Dashboard · LIVE', en: 'Dashboard · LIVE' },
-    subs: [{ vi: 'Dashboard Amazoo ở chế độ LIVE: đơn vừa mua đã có ở đây…', en: 'Amazoo’s dashboard in LIVE mode: the order we just placed…' }, { vi: '…từng lớp kiểm tra giải thích vì sao đơn được cho qua.', en: '…each layer explains why it was allowed.' }] });
-  scr({ id: 'b_lab', callouts: [{ at: 'lab_end', tag: 'NOOSPULSE', kind: 'deny', text: { vi: `${n.cardTesting} lượt dò thẻ bị chặn`, en: `${n.cardTesting} card tests stopped` } }],  clip: 'biz', a: at('biz', 'lab_start', -0.3), b: at('biz', 'lab_respond', 0.8), fit: 10, url: `${DSH}/lab`, who: 'biz', what: 'Sandbox Lab',
-    subs: [{ vi: 'Mô phỏng: botnet dùng nhiều thiết bị dò thẻ hàng loạt…', en: 'Simulation: a botnet tests stolen cards from many devices…' }, { vi: `…NoosPulse chặn ${n.cardTesting} lượt trước khi tới ngân hàng, rồi khóa thiết bị.`, en: `…NoosPulse stops ${n.cardTesting} before the bank, then blocks the devices.` }] });
-  scr({ id: 'b_ring', callouts: [{ at: 'ring', tag: 'NOOSAI', kind: 'ai', text: { vi: 'Cụm rủi ro cao — và vì sao', en: 'A high-risk ring — and why' } }],  clip: 'biz', a: at('biz', 'network', -0.4), b: at('biz', 'ring', 3.2), fit: 8.5, url: `${DSH}/network`, who: 'biz', what: { vi: 'NoosAI · mạng lưới', en: 'NoosAI · network' },
-    subs: [{ vi: 'NoosAI nối khách hàng qua thiết bị và thẻ dùng chung…', en: 'NoosAI links customers through shared devices and cards…' }, { vi: '…tìm ra cụm gian lận và giải thích vì sao đáng ngờ.', en: '…finds fraud rings and explains why they look risky.' }] });
-  scr({ id: 'b_map', clip: 'biz', a: at('biz', 'map', -0.2), b: at('biz', 'map_end', 0), fit: 6, zoom: false, url: `${DSH}/map`, who: 'biz', what: { vi: 'Bản đồ giao dịch', en: 'Payment map' },
+  scr({ id: 'b_dec', clip: 'biz', a: at('biz', 'home', -0.3), b: at('biz', 'decision', 3.6), fit: 7, url: DSH, who: 'biz', what: { vi: 'Dashboard · LIVE', en: 'Dashboard · LIVE' },
+    subs: [{ vi: 'Dashboard của sàn Amazoo ở chế độ LIVE: đơn vừa mua có ngay ở đây…', en: 'Amazoo’s dashboard in LIVE mode: the order we just placed…' }, { vi: '…từng lớp kiểm tra giải thích vì sao đơn được cho qua.', en: '…each layer explains why it was allowed.' }] });
+  scr({ id: 'b_lab', clip: 'biz', a: at('biz', 'lab_start', -0.3), b: at('biz', 'lab_respond', 0.8), fit: 8.5, url: `${DSH}/lab`, who: 'biz', what: 'Sandbox Lab',
+    callouts: [{ at: 'lab_end', tag: 'NOOSPULSE', kind: 'deny', text: { vi: `${n.cardTesting} lượt dò thẻ bị chặn`, en: `${n.cardTesting} card tests stopped` } }],
+    subs: [{ vi: 'Mô phỏng: botnet dùng nhiều thiết bị dò thẻ hàng loạt…', en: 'Simulation: a botnet tests stolen cards from many devices…' }, { vi: '…NoosPulse chặn trước khi tới ngân hàng, rồi khóa thiết bị kẻ tấn công.', en: '…NoosPulse stops it before the bank, then blocks the attacker’s devices.' }] });
+  scr({ id: 'b_ring', clip: 'biz', a: at('biz', 'network', -0.4), b: at('biz', 'ring', 3.2), fit: 7, url: `${DSH}/network`, who: 'biz', what: { vi: 'NoosAI · mạng lưới', en: 'NoosAI · network' },
+    callouts: [{ at: 'ring', tag: 'NOOSAI', kind: 'ai', text: { vi: 'Cụm rủi ro cao — và vì sao', en: 'A high-risk ring — and why' } }],
+    subs: [{ vi: 'NoosAI nối khách hàng qua thiết bị và thẻ dùng chung, tìm ra cụm gian lận và giải thích.', en: 'NoosAI links customers through shared devices and cards, finds fraud rings and explains them.' }] });
+  scr({ id: 'b_map', clip: 'biz', a: at('biz', 'map', -0.2), b: at('biz', 'map_end', 0), fit: 5, zoom: false, url: `${DSH}/map`, who: 'biz', what: { vi: 'Bản đồ giao dịch', en: 'Payment map' },
     subs: [{ vi: 'Bản đồ giao dịch: cùng một thẻ ở hai nơi — NoosGuard nối chúng lại.', en: 'The payment map: one card in two places — NoosGuard connects them.' }] });
-  scr({ id: 'b_models', clip: 'biz', a: at('biz', 'models', -0.3), b: at('biz', 'end', 0), fit: 6.5, url: `${DSH}/models`, who: 'biz', what: { vi: 'Mô hình · tích hợp', en: 'Models · integration' },
-    subs: [{ vi: 'Mô hình mới chạy shadow, cần người thứ hai duyệt…', en: 'New models run in shadow and need a second approver…' }, { vi: '…và đội kỹ thuật tích hợp bằng SDK, plugin hay trang thanh toán có sẵn.', en: '…engineers integrate with the SDK, a plugin or a hosted page.' }] });
 
   chap('04', 'ai', { vi: 'Chỉ cần ra lệnh và Đồng ý', en: 'Just ask, then Agree' }, { vi: 'Trợ lý AI đọc dữ liệu thật, phân tích — và làm thao tác khi bạn đồng ý.', en: 'The AI assistant reads real data, analyses — and acts when you agree.' });
-  scr({ id: 'a_ask', clip: 'assist', a: at('assist', 'a_open', -0.3), b: at('assist', 'a_ask', 0.8), fit: 3.5, url: `${DSH}/transactions`, who: 'ai', what: { vi: 'Hỏi', en: 'Ask' },
+  scr({ id: 'a_ask', clip: 'assist', a: at('assist', 'a_open', -0.3), b: at('assist', 'a_ask', 0.8), fit: 3, url: `${DSH}/transactions`, who: 'ai', what: { vi: 'Hỏi', en: 'Ask' },
     subs: [{ vi: 'Hỏi trợ lý về đơn bị giữ gần nhất.', en: 'Ask about the latest held payment.' }] });
-  scr({ id: 'a_stream', clip: 'assist', a: at('assist', 'a_ask', 0.8), b: at('assist', 'a_done', 0.3), fit: 3.5, url: `${DSH}/transactions`, who: 'ai', what: 'Claude',
+  scr({ id: 'a_stream', clip: 'assist', a: at('assist', 'a_ask', 0.8), b: at('assist', 'a_done', 0.3), fit: 3, url: `${DSH}/transactions`, who: 'ai', what: 'Claude',
     subs: [{ vi: 'Claude đọc dữ liệu thật — không email, tên hay số thẻ.', en: 'Claude reads real data — no emails, names or card numbers.' }] });
-  scr({ id: 'a_read', clip: 'assist', a: at('assist', 'a_read', -0.2), b: at('assist', 'a_end', 0), fit: 6, url: `${DSH}/transactions`, who: 'ai', what: { vi: 'Phân tích', en: 'Analysis' },
+  scr({ id: 'a_read', clip: 'assist', a: at('assist', 'a_read', -0.2), b: at('assist', 'a_end', 0), fit: 5.5, url: `${DSH}/transactions`, who: 'ai', what: { vi: 'Phân tích', en: 'Analysis' },
     subs: [{ vi: 'Dựng lại quá trình xử lý, hành vi, và khuyên nên làm gì.', en: 'It rebuilds the processing path and behaviour, and advises.' }] });
-  scr({ id: 'g_ask', clip: 'assist', a: at('assist', 'g_ask', -0.6), b: at('assist', 'g_card', 0.4), fit: 4.5, url: `${DSH}/transactions`, who: 'ai', what: { vi: 'Ra lệnh', en: 'Command' },
+  scr({ id: 'g_ask', clip: 'assist', a: at('assist', 'g_ask', -0.6), b: at('assist', 'g_card', 0.4), fit: 4, url: `${DSH}/transactions`, who: 'ai', what: { vi: 'Ra lệnh', en: 'Command' },
     subs: [{ vi: '“Mở hồ sơ gian lận cho đơn này và giao cho tôi.”', en: '“Open a fraud case for this order and assign it to me.”' }] });
-  scr({ id: 'g_ok', callouts: [{ at: 'g_done', tag: { vi: 'ĐỒNG Ý', en: 'AGREE' }, kind: 'ai', text: { vi: 'Đã thực hiện · ghi nhật ký kiểm toán', en: 'Done · recorded in the audit log' } }],  clip: 'assist', a: at('assist', 'g_card', -0.1), b: at('assist', 'g_end', 0), fit: 8.5, url: `${DSH}/cases`, who: 'ai', what: { vi: 'Đồng ý', en: 'Agree' }, chimes: ['g_done'],
+  scr({ id: 'g_ok', clip: 'assist', a: at('assist', 'g_card', -0.1), b: at('assist', 'g_end', 0), fit: 7.5, url: `${DSH}/cases`, who: 'ai', what: { vi: 'Đồng ý', en: 'Agree' }, chimes: ['g_done'],
+    callouts: [{ at: 'g_done', tag: { vi: 'ĐỒNG Ý', en: 'AGREE' }, kind: 'ai', text: { vi: 'Đã thực hiện · ghi nhật ký kiểm toán', en: 'Done · recorded in the audit log' } }],
     subs: [{ vi: 'Bấm Đồng ý: chạy bằng đúng quyền của bạn, ghi nhật ký kiểm toán.', en: 'Click Agree: it runs with your permissions and is audited.' }, { vi: 'Hồ sơ đã mở và giao — AI làm thao tác, con người quyết định.', en: 'The case is open and assigned — AI does the work, people decide.' }] });
 
   chap('05', 'ops', { vi: 'Vận hành cả nền tảng', en: 'Run the whole platform' }, { vi: 'Một bảng điều khiển và một trợ lý cho đội vận hành NoosGuard.', en: 'One console and one assistant for the NoosGuard operations team.' });
-  scr({ id: 'o_ai', callouts: [{ at: 0.55, tag: 'OPS AI', kind: 'ops', text: { vi: 'Đọc sức khỏe toàn nền tảng', en: 'Reads the whole platform’s health' } }],  clip: 'ops', a: at('ops', 'overview', -0.3), b: at('ops', 'o_end', 0), fit: 8, url: ADM, who: 'ops', what: { vi: 'Trợ lý vận hành', en: 'Ops assistant' },
-    subs: [{ vi: 'Tổng quan toàn nền tảng…', en: 'The whole platform at a glance…' }, { vi: '…trợ lý của đội vận hành chỉ ra việc cần chú ý hôm nay.', en: '…and the ops assistant points out what needs attention today.' }] });
-  scr({ id: 'o_tour', clip: 'ops', a: at('ops', 'accounts', -0.3), b: at('ops', 'end', 0), fit: 11, url: ADM, who: 'ops', what: { vi: 'Quản trị', en: 'Administration' },
+  scr({ id: 'o_ai', clip: 'ops', a: at('ops', 'overview', -0.3), b: at('ops', 'o_end', 0), fit: 7, url: ADM, who: 'ops', what: { vi: 'Trợ lý vận hành', en: 'Ops assistant' },
+    callouts: [{ at: 0.55, tag: 'OPS AI', kind: 'ops', text: { vi: 'Đọc sức khỏe toàn nền tảng', en: 'Reads the whole platform’s health' } }],
+    subs: [{ vi: 'Tổng quan toàn nền tảng — trợ lý vận hành chỉ ra việc cần chú ý hôm nay.', en: 'The whole platform at a glance — the ops assistant points out what needs attention.' }] });
+  scr({ id: 'o_tour', clip: 'ops', a: at('ops', 'accounts', -0.3), b: at('ops', 'end', 0), fit: 9, url: ADM, who: 'ops', what: { vi: 'Quản trị', en: 'Administration' },
     subs: [{ vi: 'Doanh nghiệp · khóa Claude và quota · thống kê…', en: 'Businesses · Claude keys and quota · analytics…' }, { vi: '…sức khỏe máy chủ · kiểm thử E2E · nhật ký kiểm toán.', en: '…server health · E2E tests · the audit log.' }] });
 
   chapter = null;
