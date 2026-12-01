@@ -209,8 +209,8 @@ async function stripeCard(h, name) {
     }
   }
   await h.type(f.getByRole('textbox', { name: /^(Card number|Số thẻ)$/ }), '4242 4242 4242 4242', 1.5);
-  await h.type(f.getByRole('textbox', { name: /(Expiration|Ngày hết hạn)/ }), '12 / 34', 1.3);
-  await h.type(f.getByRole('textbox', { name: /^(CVC|Mã bảo mật|CVV)/ }), '123', 1.3);
+  await h.type(f.getByRole('textbox', { name: /(Expiration|Expiry|Ngày hết hạn|MM)/ }), '12 / 34', 1.3);
+  await h.type(f.getByRole('textbox', { name: /^(CVC|Mã bảo mật|CVV|Security code)/ }), '123', 1.3);
   const holder = f.getByRole('textbox', { name: /(Cardholder name|Name on card|Tên chủ thẻ|Tên trên thẻ)/ });
   if (await holder.count()) await h.type(holder, name, 1.4);
   const zip = f.getByRole('textbox', { name: /(ZIP|Postal|Mã bưu)/ });
@@ -372,7 +372,7 @@ if (want('ind')) {
     await phone.sleep(900);
     phone.mark('link');
     await phone.click(pp.getByRole('button', { name: T(/^Liên kết /, /^Link /) }));
-    await pp.getByText(T(/Đã liên kết/, /^Linked\./)).waitFor({ timeout: 20_000 });
+    await pp.getByText(T(/Đã liên kết/, /Linked\. Future payments/)).waitFor({ timeout: 20_000 });
     await phone.sleep(1200);
     phone.mark('linked');
   }
@@ -596,7 +596,7 @@ if (want('assist')) {
   await as.point(proposal.locator('p').nth(1));
   await as.sleep(2000);
   await as.click(proposal.getByRole('button', { name: T('Đồng ý', 'Agree') }));
-  await proposal.getByText(T('Đã thực hiện', 'Done'), { exact: true }).waitFor({ timeout: 30_000 });
+  await proposal.getByText(T('Đã thực hiện', 'Done')).waitFor({ timeout: 30_000 });
   await as.sleep(800);
   as.mark('g_done');
   await as.sleep(1200);

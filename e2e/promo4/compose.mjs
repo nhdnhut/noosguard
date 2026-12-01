@@ -174,7 +174,7 @@ function storyboard(n) {
     subs: [{ vi: 'Dựng lại quá trình xử lý, hành vi, và khuyên nên làm gì.', en: 'It rebuilds the processing path and behaviour, and advises.' }] });
   scr({ id: 'g_ask', clip: 'assist', a: at('assist', 'g_ask', -0.6), b: at('assist', 'g_card', 0.4), fit: 4.5, url: `${DSH}/transactions`, who: 'ai', what: { vi: 'Ra lệnh', en: 'Command' },
     subs: [{ vi: '“Mở hồ sơ gian lận cho đơn này và giao cho tôi.”', en: '“Open a fraud case for this order and assign it to me.”' }] });
-  scr({ id: 'g_ok', callouts: [{ at: 'g_done', tag: 'ĐỒNG Ý', kind: 'ai', text: { vi: 'Đã thực hiện · ghi nhật ký kiểm toán', en: 'Done · recorded in the audit log' } }],  clip: 'assist', a: at('assist', 'g_card', -0.1), b: at('assist', 'g_end', 0), fit: 8.5, url: `${DSH}/cases`, who: 'ai', what: { vi: 'Đồng ý', en: 'Agree' }, chimes: ['g_done'],
+  scr({ id: 'g_ok', callouts: [{ at: 'g_done', tag: { vi: 'ĐỒNG Ý', en: 'AGREE' }, kind: 'ai', text: { vi: 'Đã thực hiện · ghi nhật ký kiểm toán', en: 'Done · recorded in the audit log' } }],  clip: 'assist', a: at('assist', 'g_card', -0.1), b: at('assist', 'g_end', 0), fit: 8.5, url: `${DSH}/cases`, who: 'ai', what: { vi: 'Đồng ý', en: 'Agree' }, chimes: ['g_done'],
     subs: [{ vi: 'Bấm Đồng ý: chạy bằng đúng quyền của bạn, ghi nhật ký kiểm toán.', en: 'Click Agree: it runs with your permissions and is audited.' }, { vi: 'Hồ sơ đã mở và giao — AI làm thao tác, con người quyết định.', en: 'The case is open and assigned — AI does the work, people decide.' }] });
 
   chap('05', 'ops', { vi: 'Vận hành cả nền tảng', en: 'Run the whole platform' }, { vi: 'Một bảng điều khiển và một trợ lý cho đội vận hành NoosGuard.', en: 'One console and one assistant for the NoosGuard operations team.' });
