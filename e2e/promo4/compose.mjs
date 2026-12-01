@@ -169,7 +169,7 @@ function storyboard(n) {
     subs: [{ vi: 'Thanh toán thật trên Stripe (test mode, thẻ 4242) — đơn PAID.', en: 'A real Stripe payment (test mode, card 4242) — the order is PAID.' }] });
 
   chap('03', 'biz', { vi: 'Phát hiện · Ngăn chặn · Phản ứng', en: 'Detect · Prevent · Respond' }, { vi: 'Mỗi quyết định đều có lý do. AI phân tích — con người nắm quyền.', en: 'Every decision has a reason. AI analyses — people stay in charge.' });
-  scr({ id: 'b_dec', clip: 'biz', a: at('biz', 'home', -0.3), b: at('biz', 'decision', 3.6), fit: 7, url: DSH, who: 'biz', what: { vi: 'Dashboard · LIVE', en: 'Dashboard · LIVE' },
+  scr({ id: 'b_dec', clip: 'biz', a: at('biz', 'home', 0.9), b: at('biz', 'decision', 3.6), fit: 7, url: DSH, who: 'biz', what: { vi: 'Dashboard · LIVE', en: 'Dashboard · LIVE' },
     subs: [{ vi: 'Dashboard của sàn Amazoo ở chế độ LIVE: đơn vừa mua có ngay ở đây…', en: 'Amazoo’s dashboard in LIVE mode: the order we just placed…' }, { vi: '…từng lớp kiểm tra giải thích vì sao đơn được cho qua.', en: '…each layer explains why it was allowed.' }] });
   scr({ id: 'b_lab', clip: 'biz', a: at('biz', 'lab_start', -0.3), b: at('biz', 'lab_respond', 0.8), fit: 8.5, url: `${DSH}/lab`, who: 'biz', what: 'Sandbox Lab',
     callouts: [{ at: 'lab_end', tag: 'NOOSPULSE', kind: 'deny', text: { vi: `${n.cardTesting} lượt dò thẻ bị chặn`, en: `${n.cardTesting} card tests stopped` } }],
