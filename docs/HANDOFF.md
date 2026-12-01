@@ -374,7 +374,9 @@ curl -s -X POST https://$NG_HOST_ADMIN/api/ops/tests/run -H "cookie: $ck" -H 'x-
 - Record: `e2e/promo4/record.mjs` (scenes `ind`, `merch`, `biz`, `assist`, `ops`; env `JURY_PW`=NG_JUDGE_PASSWORD, `PP_USER`/`PP_PW` = PayPal sandbox **personal** buyer, ask the user), raw in `~/.cache/noosguard-film4/raw`.
 - Compose: `e2e/promo4/compose.mjs` (`LANG_FILM=vi|en`, `TARGET=180`, `DRY=1`, `PREVIEW=scene@sec,…`), audio `e2e/promo4/audio.py`. Screen scenes are stretched so the total is exactly TARGET. Cached scenes: `~/.cache/noosguard-film4/work/<lang>-scene-<id>.mp4` (delete when a scene changes).
 - After recording: the jury NoosID gets a virtual passkey + a link to the jury Amazoo shopper — revoke both (SQL in the 2026-12-01 session) so judges start clean; delete `promo.*` merch/Amazoo test shoppers if wanted (the two jury PayPal orders are kept as evidence).
-- English version: subtitles/cards are bilingual already; a proper English cut should re-record with an English UI (`locale: 'en-US'` contexts + English labels in record.mjs).
+- Two languages: `FILM_LANG=en` records the whole product with an English UI (localStorage `ng_locale`/`nf_lang` preset, `en-US` contexts, every label bilingual via `T(vi, en)` in record.mjs) into `~/.cache/noosguard-film4/raw-en`; compose with `LANG_FILM=en RAW=…/raw-en`. Outputs `~/Videos/noosguard-launch-vi.mp4` and `noosguard-launch-en.mp4`.
+- Payments in the film: Amazoo (individual chapter) pays by **Stripe** test card after the NoosID passkey approval; Merch pays with **PayPal** sandbox.
+- Before each recording, reset the jury NoosID (revoke its links, delete its credentials) or the link step is skipped.
 
 The older promo3 pipeline below produced the previous film (kept as `~/Videos/noosguard-film*.mp4`).
 
