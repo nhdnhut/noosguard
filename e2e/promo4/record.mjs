@@ -31,7 +31,7 @@ const rnd = (a, c) => a + Math.random() * (c - a);
 const clips = [];
 const shared = {};
 
-async function clip(name, { width = 2200, height = 1238, scale = 0.873, mobile = false } = {}) {
+async function clip(name, { width = 1920, height = 1080, scale = 1, mobile = false } = {}) {
   const dir = path.join(OUTDIR, name);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
@@ -46,7 +46,7 @@ async function clip(name, { width = 2200, height = 1238, scale = 0.873, mobile =
   }, FL);
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
-  const log = { name, viewport: { width, height, scale, mobile }, frames: [], moves: [], clicks: [], keys: [], marks: {} };
+  const log = { name, viewport: { width, height, scale, mobile }, frames: [], moves: [], clicks: [], keys: [], marks: {}, focus: [] };
   let n = 0;
   cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
     const f = `${String(n++).padStart(6, '0')}.jpg`;
@@ -93,6 +93,13 @@ async function clip(name, { width = 2200, height = 1238, scale = 0.873, mobile =
     ctx,
     log,
     sleep: (ms) => page.waitForTimeout(ms),
+    /** Where the viewer should look: the camera leans in and a spotlight frames it. */
+    async focus(label, locator, hold = 2.6) {
+      await locator.scrollIntoViewIfNeeded().catch(() => {});
+      await page.waitForTimeout(250);
+      const box = await locator.boundingBox().catch(() => null);
+      if (box && box.width > 4 && box.height > 4) log.focus.push({ t: now(), label, x: box.x, y: box.y, w: box.width, h: box.height, hold });
+    },
     mark(label) {
       log.marks[label] = now();
       console.log(`${name} ${label}`);
@@ -437,6 +444,7 @@ if (want('ind')) {
     await shop.settle();
     await shop.sleep(600);
     shop.mark('paid');
+    await shop.focus('paid', sp.getByText('PAID').first(), 2.6);
     await shop.sleep(2600);
   } else {
     shop.mark('held');
@@ -473,6 +481,7 @@ if (want('merch')) {
   await yp.getByText(T(/Đã qua kiểm tra an toàn/, /Safety check passed/)).first().waitFor({ timeout: 40_000 });
   await buy.sleep(1200);
   buy.mark('checked');
+  await buy.focus('checked', yp.getByText(T(/Đã qua kiểm tra an toàn/, /Safety check passed/)).first(), 2.4);
   const ppBtn = yp.frameLocator('iframe[title*="PayPal" i]').first().locator('[data-funding-source="paypal"]').first();
   await ppBtn.waitFor({ timeout: 30_000 });
   await buy.click(ppBtn);
@@ -480,6 +489,7 @@ if (want('merch')) {
   await yp.getByText(T(/Đã thanh toán|ĐÃ THANH TOÁN/i, /^Paid/i)).first().waitFor({ timeout: 90_000 });
   await buy.sleep(900);
   buy.mark('paid');
+  await buy.focus('paid', yp.getByText(T(/Đã thanh toán|ĐÃ THANH TOÁN/i, /^Paid/i)).first(), 2.4);
   await buy.sleep(2400);
   await buy.save();
 
@@ -537,6 +547,7 @@ if (want('deploy')) {
   await dp.getByText(/^ngk_test_/).first().waitFor({ timeout: 20_000 });
   await dep.sleep(900);
   dep.mark('key');
+  await dep.focus('key', dp.getByText(/^ngk_test_/).first(), 2.6);
   const secret = (await dp.getByText(/^ngk_test_/).first().innerText()).trim();
   const pk = (await dp.getByText(/^ngp_/).first().innerText()).trim();
   await dep.sleep(1400);
@@ -550,6 +561,7 @@ if (want('deploy')) {
   const whsec = (await dp.getByText(/^whsec_/).first().innerText()).trim();
   await dep.sleep(1300);
   dep.mark('webhook_done');
+  await dep.focus('whsec', dp.getByText(/^whsec_/).first(), 2.2);
   await setMode(dep, 'Test');
   await dep.nav(T('Nhà phát triển', 'Developers'));
   await dep.click(dp.getByRole('button', { name: T('Gọi thử API', 'API explorer') }).or(dp.getByRole('tab', { name: T('Gọi thử API', 'API explorer') })).first());
@@ -560,6 +572,7 @@ if (want('deploy')) {
   await dp.getByText(/HTTP 2\d\d|"sessionId"|"id"/).first().waitFor({ timeout: 30_000 }).catch(() => {});
   await dep.sleep(2200);
   dep.mark('explorer_done');
+  await dep.focus('response', dp.locator('pre').filter({ hasText: '"session"' }).first(), 3.0);
 
   // The shop owner pastes the three keys into the store admin.
   const ma = await clip('mcon');
@@ -585,6 +598,7 @@ if (want('deploy')) {
   await mp.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
   await ma.sleep(900);
   ma.mark('connected');
+  await ma.focus('connected', mp.getByText(T(/Đã kết nối\. Từ đơn tiếp theo/, /Connected\./)).first(), 2.6);
   await ma.sleep(1800);
 
   // A customer buys; the order is checked by the new business, paid with PayPal.
@@ -603,6 +617,9 @@ if (want('deploy')) {
   await yp.waitForTimeout(1200);
   await buy.go(MERCH + '/checkout');
   await yp.getByLabel(/^Email/).waitFor({ timeout: 20_000 });
+  // Never film an empty cart: wait until the order summary shows the item.
+  await yp.getByText(/\$\d+\.\d\d/).first().waitFor({ timeout: 20_000 });
+  await buy.settle();
   await buy.sleep(500);
   buy.mark('checkout');
   await buy.type(yp.getByLabel(/^Email/), `promo.${Date.now()}@example.com`, 2.6);
@@ -640,6 +657,7 @@ if (want('deploy')) {
   await dep.settle();
   await dep.ready();
   dep.mark('decision');
+  await dep.focus('decision', dp.getByText(T('Quyết định được đưa ra thế nào', 'How the decision was made'), { exact: false }).first(), 2.6);
   await dep.sleep(2600);
   dep.mark('end');
   await dep.save();
@@ -666,6 +684,7 @@ if (want('biz')) {
   await biz.settle();
   await biz.ready();
   biz.mark('decision');
+  await biz.focus('decision', bp.getByText(T('Quyết định được đưa ra thế nào', 'How the decision was made'), { exact: false }).first(), 2.6);
   await biz.sleep(2200);
   await biz.scroll(520, 900);
   await biz.sleep(1800);
@@ -684,6 +703,7 @@ if (want('biz')) {
     if (!(await bp.getByRole('button', { name: T(/^Dừng$/, /^Stop$/) }).count().catch(() => 0)) && i > 3) break;
   }
   biz.mark('lab_end');
+  await biz.focus('lab', bp.getByText(T(/^Lượt chạy [0-9A-F]{6} ·/, /^Run [0-9A-F]{6} ·/)).first(), 2.6);
   await biz.sleep(1200);
   const respond = bp.getByRole('button', { name: T(/Chặn thiết bị kẻ tấn công/, /Block attacker devices/) }).first();
   if (await respond.count()) {
@@ -703,6 +723,7 @@ if (want('biz')) {
   await ana.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' })).catch(() => {});
   await biz.sleep(1000);
   biz.mark('ring');
+  await biz.focus('ring', bp.getByText(T('PHÂN TÍCH CỦA NOOSAI', 'NoosAI analysis'), { exact: false }).first(), 3.2);
   await biz.sleep(3400);
   await biz.nav(T('Bản đồ giao dịch', 'Transaction map'));
   await bp.locator('canvas').first().waitFor({ timeout: 30_000 }).catch(() => {});
@@ -742,12 +763,14 @@ if (want('assist')) {
   await proposal.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   await as.sleep(700);
   as.mark('g_card');
+  await as.focus('card', proposal, 2.8);
   await as.point(proposal.locator('p').nth(1));
   await as.sleep(2000);
   await as.click(proposal.getByRole('button', { name: T('Đồng ý', 'Agree') }));
   await proposal.getByText(T('Đã thực hiện', 'Done')).waitFor({ timeout: 30_000 });
   await as.sleep(800);
   as.mark('g_done');
+  await as.focus('done', proposal, 2.2);
   await as.sleep(1200);
   await as.click(proposal.getByRole('link', { name: T('Mở trang', 'Open page') }));
   await as.settle();
@@ -781,6 +804,7 @@ if (want('ops')) {
   await op.getByText(T(/Còn .* token/, /tokens left/)).first().waitFor({ timeout: 30_000 }).catch(() => {});
   await ops.sleep(1000);
   ops.mark('quota');
+  await ops.focus('quota', op.getByText(T(/Còn .* token/, /tokens left/)).first(), 2.4);
   await ops.point(op.getByText(T(/Còn .* token/, /tokens left/)).first()).catch(() => {});
   await ops.sleep(2000);
   await ops.nav(T('Thống kê', 'Analytics'));

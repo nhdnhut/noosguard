@@ -31,6 +31,8 @@ for (const name of fs.readdirSync(RAW)) {
   log.frames.sort((a, b) => a.t - b.t);
   log.ts = log.frames.map((f) => f.t);
   log.dir = path.join(RAW, name);
+  const sk = path.join(RAW, name, 'skips.json');
+  log.skips = fs.existsSync(sk) ? JSON.parse(fs.readFileSync(sk, 'utf8')) : [];
   clips[name] = log;
 }
 const frameAt = (c, t) => {
@@ -90,6 +92,10 @@ async function liveNumbers() {
 /* ── Storyboard ──────────────────────────────────────────────────────── */
 const LOGO = 'https://site.noosguard.workers.dev/noos-mark-sky.png';
 const AMZ = 'amazoo.noosguard.workers.dev', MER = 'merch.noosguard.workers.dev', DSH = 'dash.noosguard.workers.dev/admin', ADM = 'admin.noosguard.workers.dev/ops', NID = 'id.noosguard.workers.dev';
+const DEPLOY_STEPS = [
+  { vi: 'Doanh nghiệp', en: 'Business' }, { vi: 'Site', en: 'Site' }, { vi: 'Khóa API', en: 'API keys' }, { vi: 'Webhook', en: 'Webhook' },
+  { vi: 'Gọi API', en: 'API call' }, { vi: 'Gắn vào shop', en: 'Plug in' }, { vi: 'Đơn đầu tiên', en: 'First order' },
+];
 const WHO = {
   dep: { kind: '', vi: 'Triển khai', en: 'Deployment' },
   ind: { kind: 'ind', vi: 'Cá nhân', en: 'Individual' },
@@ -108,9 +114,9 @@ function storyboard(n) {
     card(`ch${num}`, 2.4, `<div class="num" data-in="0">${num} / 05</div><h2 data-in="0.12">${L(title)}</h2><div class="rule" data-in="0.3"></div><div class="line" data-in="0.42">${L(sub)}</div>`);
   };
 
-  card('intro', 4.2, `<img class="logo" data-in="0" src="${LOGO}"><div class="k" data-in="0.2">Imagine the Future Workspace</div><h1 data-in="0.35">NoosGuard</h1><div class="rule" data-in="0.6"></div>
-    <div class="line" data-in="0.85">${L({ vi: 'Hạ tầng niềm tin cho mọi giao dịch số. AI làm việc — con người quyết định.', en: 'Trust infrastructure for every digital payment. AI does the work — people decide.' })}</div>
-    <div class="pills" data-in="1.2"><span class="pill on">HUMAN CENTERED</span><span class="pill">AI POWERED</span><span class="pill">${L({ vi: 'ĐANG CHẠY THẬT', en: 'LIVE TODAY' })}</span></div>`, { hideBrand: true });
+  card('intro', 4.6, `<img class="logo" data-in="0" src="${LOGO}" style="height:96px"><div class="k" data-in="0.15">NoosGuard · Imagine the Future Workspace</div><h2 data-in="0.3" style="font-size:96px">${L({ vi: 'Mỗi giao dịch đều được kiểm chứng', en: 'Every payment, verified' })}</h2><div class="rule" data-in="0.55"></div>
+    <div class="line" data-in="0.75">${L({ vi: 'AI làm việc — con người quyết định. Đang chạy thật, dùng được ngay hôm nay.', en: 'AI does the work — people decide. Live and usable today.' })}</div>
+    <div class="pills" data-in="1.05"><span class="pill on">${L({ vi: 'TRỢ LÝ AI', en: 'AI ASSISTANT' })}</span><span class="pill">${L({ vi: 'AN NINH MẠNG', en: 'CYBERSECURITY' })}</span><span class="pill">${L({ vi: 'CHỐNG LỪA ĐẢO', en: 'ANTI-FRAUD' })}</span></div>`, { hideBrand: true });
   card('problem', 4.6, `<div class="k" data-in="0">${L({ vi: 'Vấn đề', en: 'The problem' })}</div>
     <div class="problem" data-in="0.15">${L({ vi: 'Kẻ gian dò thẻ, chèn mã đánh cắp, chiếm tài khoản — <em>người bán nhỏ</em> và <em>người mua</em> chịu thiệt.', en: 'Fraudsters test cards, skim checkouts and take over accounts — <em>small sellers</em> and <em>shoppers</em> pay for it.' })}</div>
     <div class="rule" data-in="0.55"></div><div class="line" data-in="0.7">${L({ vi: 'Công cụ chống gian lận thường là hộp đen: chặn nhầm khách thật, không giải thích, cần cả đội rủi ro.', en: 'Fraud tools are usually black boxes: they block real customers, explain nothing, and need a risk team.' })}</div>`);
@@ -134,24 +140,24 @@ function storyboard(n) {
     <div class="verdicts" data-in="4.5"><span style="color:#0f8a45">${L({ vi: 'CHO QUA', en: 'ALLOW' })}</span><span style="color:#b26e00">${L({ vi: 'GIỮ ĐỂ NGƯỜI DUYỆT', en: 'HOLD FOR A HUMAN' })}</span><span style="color:#d4343a">${L({ vi: 'TỪ CHỐI', en: 'DENY' })}</span></div>`);
 
   chap('01', 'dep', { vi: 'Triển khai trong vài phút', en: 'Deploy in minutes' }, { vi: 'Doanh nghiệp mới → khóa API → webhook → gọi API thật → shop nối vào → đơn đầu tiên được bảo vệ.', en: 'New business → API keys → webhook → a real API call → the shop plugs in → the first protected order.' });
-  scr({ id: 'dep_new', clip: 'dep', a: at('dep', 'new', -0.3), b: at('dep', 'key', 1.6), fit: 9, url: `${DSH}/onboarding`, who: 'dep', what: { vi: 'Doanh nghiệp mới · khóa API', en: 'New business · API keys' },
+  scr({ id: 'dep_new', steps: { items: DEPLOY_STEPS, at: [[0, 0], ['site', 1], ['key', 2]] }, clip: 'dep', a: at('dep', 'new', -0.3), b: at('dep', 'key', 1.6), fit: 9, url: `${DSH}/onboarding`, who: 'dep', what: { vi: 'Doanh nghiệp mới · khóa API', en: 'New business · API keys' },
     callouts: [{ at: 'key', tag: 'API KEY', kind: '', text: { vi: 'Khóa bí mật chỉ hiện một lần — NoosGuard chỉ lưu bản băm', en: 'The secret key shows once — NoosGuard stores only a hash' } }],
     subs: [{ vi: 'Giám khảo tạo doanh nghiệp “Lumen Studio”, thêm site của shop…', en: 'The jury creates the business “Lumen Studio” and adds its shop…' }, { vi: '…rồi tạo khóa API test: khóa công khai cho trình duyệt, khóa bí mật cho máy chủ.', en: '…then a test API key pair: a public key for the browser, a secret key for the server.' }] });
-  scr({ id: 'dep_hook', clip: 'dep', a: at('dep', 'webhook', -0.3), b: at('dep', 'webhook_done', 0.3), fit: 4.5, url: `${DSH}/integrations`, who: 'dep', what: 'Webhook',
+  scr({ id: 'dep_hook', steps: { items: DEPLOY_STEPS, at: [[0, 3]] }, clip: 'dep', a: at('dep', 'webhook', -0.3), b: at('dep', 'webhook_done', 0.3), fit: 4.5, url: `${DSH}/integrations`, who: 'dep', what: 'Webhook',
     subs: [{ vi: 'Webhook ký HMAC: mọi quyết định được báo về shop.', en: 'An HMAC-signed webhook reports every decision to the shop.' }] });
-  scr({ id: 'dep_api', clip: 'dep', a: at('dep', 'explorer', -0.3), b: at('dep', 'explorer_done', 0), fit: 6, url: `${DSH}/developers`, who: 'dep', what: { vi: 'Gọi API thật', en: 'A real API call' },
+  scr({ id: 'dep_api', steps: { items: DEPLOY_STEPS, at: [[0, 4]] }, clip: 'dep', a: at('dep', 'explorer', -0.3), b: at('dep', 'explorer_done', 0), fit: 6, url: `${DSH}/developers`, who: 'dep', what: { vi: 'Gọi API thật', en: 'A real API call' },
     callouts: [{ at: 'explorer_done', tag: 'POST /v1/sessions', kind: 'ok', text: { vi: '201 · phiên kiểm tra được tạo', en: '201 · a checkout session is created' } }],
     subs: [{ vi: 'Nhà phát triển gọi thử POST /v1/sessions — request thật, response thật, kèm mã curl và Node.', en: 'A developer calls POST /v1/sessions — a real request and response, with curl and Node code.' }] });
-  scr({ id: 'dep_shop', clip: 'mcon', a: at('mcon', 'ngc', -0.3), b: at('mcon', 'connected', 1.4), fit: 6.5, url: `${MER}/admin/noosguard`, who: 'sell', what: { vi: 'Shop gắn 3 khóa', en: 'The shop adds 3 keys' },
+  scr({ id: 'dep_shop', steps: { items: DEPLOY_STEPS, at: [[0, 5]] }, clip: 'mcon', a: at('mcon', 'ngc', -0.3), b: at('mcon', 'connected', 1.4), fit: 6.5, url: `${MER}/admin/noosguard`, who: 'sell', what: { vi: 'Shop gắn 3 khóa', en: 'The shop adds 3 keys' },
     callouts: [{ at: 'connected', tag: 'NOOSGUARD', kind: 'ok', text: { vi: 'Đã kết nối — không sửa một dòng mã', en: 'Connected — no code changes' } }],
     subs: [{ vi: 'Chủ shop nhỏ dán 3 khóa vào trang quản trị; shop kiểm tra với NoosGuard rồi lưu mã hóa.', en: 'The small-shop owner pastes 3 keys; the shop checks them with NoosGuard and stores them encrypted.' }] });
-  scr({ id: 'dep_buy', clip: 'buyer', a: at('buyer', 'home', -0.3), b: at('buyer', 'checked', 1.0), fit: 6, url: MER, who: 'sell', what: { vi: 'Khách mua hàng', en: 'A customer buys' },
+  scr({ id: 'dep_buy', steps: { items: DEPLOY_STEPS, at: [[0, 6]] }, clip: 'buyer', a: at('buyer', 'home', -0.3), b: at('buyer', 'checked', 1.0), fit: 6, url: MER, who: 'sell', what: { vi: 'Khách mua hàng', en: 'A customer buys' },
     callouts: [{ at: 'checked', tag: 'NOOSGUARD', kind: 'ok', text: { vi: 'CHO QUA · thiết bị đã ký đơn', en: 'ALLOW · signed by the device' } }],
     subs: [{ vi: 'Đơn đầu tiên: trình duyệt ký đơn, NoosGuard kiểm tra trước khi tiền đi.', en: 'The first order: the browser signs it, NoosGuard checks it before money moves.' }] });
-  scr({ id: 'dep_pay', clip: 'buyer', a: at('buyer', 'paypal', -0.5), b: at('buyer', 'paid', 3.0), fit: 5.5, url: MER, who: 'sell', what: 'PayPal', chimes: ['paid'],
+  scr({ id: 'dep_pay', steps: { items: DEPLOY_STEPS, at: [[0, 6]] }, clip: 'buyer', a: at('buyer', 'paypal', -0.5), b: at('buyer', 'paid', 3.0), fit: 5.5, url: MER, who: 'sell', what: 'PayPal', chimes: ['paid'],
     callouts: [{ at: 'paid', tag: 'PAYPAL', kind: 'ok', text: { vi: 'Đã thanh toán qua PayPal sandbox', en: 'Paid with PayPal sandbox' } }],
     subs: [{ vi: 'Trả bằng PayPal — tiền về đúng tài khoản doanh nghiệp.', en: 'Paid with PayPal — straight to the business account.' }] });
-  scr({ id: 'dep_check', clip: 'dep', a: at('dep', 'check', -1.2), b: at('dep', 'decision', 2.4), fit: 8, url: `${DSH}/integrate`, who: 'dep', what: { vi: 'Kiểm tra tích hợp', en: 'Integration check' },
+  scr({ id: 'dep_check', steps: { items: DEPLOY_STEPS, at: [[0, 7]] }, clip: 'dep', a: at('dep', 'check', -1.2), b: at('dep', 'decision', 2.4), fit: 8, url: `${DSH}/integrate`, who: 'dep', what: { vi: 'Kiểm tra tích hợp', en: 'Integration check' },
     subs: [{ vi: 'Trung tâm tích hợp kiểm tra thật từng phần: khóa, máy chủ, trình duyệt, thiết bị…', en: 'The integration center checks each part for real: keys, server, browser, devices…' }, { vi: '…và đơn đầu tiên đã có trong dashboard, kèm từng lớp quyết định.', en: '…and the first order is already in the dashboard, with every decision layer.' }] });
 
   chap('02', 'ind', { vi: 'Mua sắm & tự bảo vệ', en: 'Shop & protect yourself' }, { vi: 'Chính chủ duyệt mỗi khoản thanh toán bằng passkey — không mật khẩu, không OTP.', en: 'The owner approves each payment with a passkey — no password, no OTP.' });
@@ -212,8 +218,43 @@ function storyboard(n) {
   return S;
 }
 
+/* ── Loading frames are cut: a scene keeps its intended visible length ── */
+function segmentsOf(s) {
+  const skips = (clips[s.clip]?.skips ?? []).filter(([x, y]) => y > s.a && x < s.b + 30).sort((p, q) => p[0] - q[0]);
+  let b = s.b;
+  for (const [x, y] of skips) if (x < b && y > s.a) b += Math.min(y, b) - Math.max(x, s.a);
+  const segs = [];
+  let cur = s.a;
+  for (const [x, y] of skips) {
+    if (y <= cur || x >= b) continue;
+    if (x > cur) segs.push([cur, x]);
+    cur = Math.max(cur, y);
+  }
+  if (cur < b) segs.push([cur, b]);
+  return segs;
+}
+const rawLen = (s) => segmentsOf(s).reduce((a, [x, y]) => a + (y - x), 0);
+/** Film offset (raw seconds of kept material) → raw time. */
+function rawAt(s, u) {
+  for (const [x, y] of s.segs) {
+    if (u <= y - x) return x + u;
+    u -= y - x;
+  }
+  const last = s.segs[s.segs.length - 1];
+  return last ? last[1] : s.b;
+}
+/** Raw time → film offset, or null when it falls in a cut. */
+function filmAt(s, T) {
+  let acc = 0;
+  for (const [x, y] of s.segs) {
+    if (T < x) return null;
+    if (T <= y) return acc + (T - x);
+    acc += y - x;
+  }
+  return null;
+}
+
 /* ── Fit to exactly TARGET seconds ───────────────────────────────────── */
-const rawLen = (s) => (s.b - s.a);
 function fitToTarget(S) {
   const cards = S.filter((s) => s.type === 'card');
   const screens = S.filter((s) => s.type === 'screen');
@@ -222,6 +263,7 @@ function fitToTarget(S) {
   const base = screens.reduce((a, s) => a + s.fit, 0);
   const k = want / base;
   for (const s of screens) {
+    s.segs = segmentsOf(s);
     const d = Math.round(s.fit * k * FPS) / FPS;
     s.speed = rawLen(s) / d;
     s.dur = d;
@@ -273,7 +315,7 @@ function sceneStates(s, start) {
   const n = Math.round(dur * FPS);
   const Lo = layoutFor(s, c);
   const sx = Lo.screenW / Lo.vw;
-  const events = [...c.clicks.map((e) => ({ ...e, kind: 'click' })), ...c.keys.map((e) => ({ ...e, kind: e.kind }))].filter((e) => e.t >= s.a - 1 && e.t <= s.b + 1);
+  const events = [...c.clicks.map((e) => ({ ...e, kind: 'click' })), ...c.keys.map((e) => ({ ...e, kind: e.kind }))].filter((e) => e.t >= s.a - 1 && e.t <= (s.segs?.at(-1)?.[1] ?? s.b) + 1);
   const lastClickBefore = (t) => {
     let p = null;
     for (const e of c.clicks) if (e.t <= t) p = e;
@@ -283,9 +325,25 @@ function sceneStates(s, start) {
   const out = [];
   for (let i = 0; i < n; i++) {
     const lt = i / FPS;
-    const T = s.a + lt * s.speed;
+    const T = rawAt(s, lt * s.speed);
     let tz = 1, tx = zx, ty = zy;
-    if (s.zoom) {
+    // Spotlight: a recorded focus box, held for `hold` seconds of film time.
+    // A focus ends after its hold, or at the next click (the page may change under it).
+    const fz = (c.focus ?? [])
+      .map((f) => {
+        const nextClick = c.clicks.find((k) => k.t > f.t + 0.3);
+        const endRaw = nextClick ? filmAt(s, nextClick.t) : null;
+        const lt0 = (filmAt(s, f.t) ?? -99) / s.speed;
+        const lt1 = Math.min(lt0 + f.hold, endRaw != null ? endRaw / s.speed : Infinity);
+        return { ...f, lt0, hold: Math.max(0, lt1 - lt0) };
+      })
+      .filter((f) => lt >= f.lt0 - 0.15 && lt <= f.lt0 + f.hold).pop();
+    const focusState = fz ? { x: fz.x, y: fz.y, w: fz.w, h: fz.h, o: Math.min(1, (lt - fz.lt0 + 0.15) / 0.3, (fz.lt0 + fz.hold - lt) / 0.3) } : null;
+    if (fz && Lo.kind !== 'phone') {
+      tz = Math.max(1.15, Math.min(1.9, Math.min((Lo.vw * 0.55) / fz.w, (Lo.vw * 0.5625 * 0.55) / fz.h)));
+      tx = fz.x + fz.w / 2;
+      ty = fz.y + fz.h / 2;
+    } else if (s.zoom) {
       const busy = events.some((e) => e.t >= T - 0.9 * Math.max(1, s.speed) && e.t <= T + 0.4 * Math.max(1, s.speed));
       const cl = lastClickBefore(T + 0.4 * Math.max(1, s.speed));
       if (busy && cl) {
@@ -316,7 +374,7 @@ function sceneStates(s, start) {
     const pastes = c.keys.filter((k) => k.kind === 'paste' && T - k.t > -0.15 && T - k.t < 1.0);
     const tagP = Math.min(1, Math.max(0, (lt - 0.35) / 0.5));
     const callouts = (s.callouts ?? []).map((co) => {
-      const t0 = typeof co.at === 'number' ? co.at * dur : (at(s.clip, co.at) - s.a) / s.speed;
+      const t0 = typeof co.at === 'number' ? co.at * dur : (filmAt(s, at(s.clip, co.at)) ?? filmAt(s, at(s.clip, co.at) + 0.01) ?? 0) / s.speed;
       return { tag: typeof co.tag === 'string' ? co.tag : L(co.tag), kind: co.kind, text: L(co.text), p: (lt - t0) / 0.45, out: Math.max((lt - (t0 + 3.2)) / 0.4, eout * 2) };
     }).filter((c) => c.p > 0 && c.out < 1);
     out.push({
@@ -327,12 +385,17 @@ function sceneStates(s, start) {
       ripples,
       subtitle: subAt(s.subs, lt, dur),
       callouts,
+      focus: focusState,
+      steps: s.steps ? { items: s.steps.items.map((x) => L(x)), active: s.steps.at.reduce((acc, [m, i]) => ((typeof m === 'number' ? lt >= m * dur : lt >= (filmAt(s, at(s.clip, m)) ?? 0) / s.speed) ? i : acc), s.steps.at[0][1]), o: Math.min(1, lt / 0.4) * (1 - eout) } : null,
       tag: s.who ? { who: L(s.who), kind: s.who.kind, what: L(s.what ?? ''), p: tagP, hide: eout } : null,
       keycap: pastes.length ? { p: (T - pastes[0].t + 0.15) / 0.25, out: (T - pastes[0].t - 0.75) / 0.25 } : null,
     });
   }
-  const evs = events.filter((ev) => ev.t >= s.a && ev.t <= s.b).map((ev) => ({ t: (ev.t - s.a) / s.speed, type: ev.kind }));
-  for (const m of s.chimes ?? []) if (has(s.clip, m)) evs.push({ t: (at(s.clip, m) - s.a) / s.speed, type: 'chime' });
+  const evs = events.map((ev) => ({ f: filmAt(s, ev.t), type: ev.kind })).filter((ev) => ev.f != null).map((ev) => ({ t: ev.f / s.speed, type: ev.type }));
+  for (const m of s.chimes ?? []) if (has(s.clip, m)) {
+    const f = filmAt(s, at(s.clip, m));
+    if (f != null) evs.push({ t: f / s.speed, type: 'chime' });
+  }
   return { states: out, events: evs };
 }
 
@@ -433,6 +496,6 @@ chain += `[vx]fade=t=in:st=0:d=0.4,fade=t=out:st=${(total - 0.7).toFixed(3)}:d=0
 const silent = path.join(WORK, `${LANG}-video.mp4`);
 ff([...parts.flatMap((p) => ['-i', p.file]), '-filter_complex', chain, '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-r', String(FPS), '-movflags', '+faststart', silent]);
 const wav = path.join(WORK, `${LANG}-soundtrack.wav`);
-execFileSync(PYTHON, ['-I', path.join(HERE, 'audio.py'), total.toFixed(3), path.join(WORK, `${LANG}-events.json`), wav], { stdio: 'inherit' });
+execFileSync(PYTHON, ['-I', path.join(HERE, 'audio2.py'), total.toFixed(3), path.join(WORK, `${LANG}-events.json`), wav], { stdio: 'inherit' });
 ff(['-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', total.toFixed(3), '-movflags', '+faststart', '-metadata', 'title=NoosGuard — Imagine the Future Workspace', OUT]);
 console.log(`total ${total.toFixed(3)}s, ${sounds.filter((x) => x.type === 'click').length} clicks, ${sounds.filter((x) => x.type === 'chime').length} chimes → ${OUT}`);
