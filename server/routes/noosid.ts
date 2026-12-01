@@ -6,6 +6,7 @@ import type { Db } from '../db';
 import { env } from '../env';
 import { ApiError, badRequest, forbidden, parse, readJson, unauthorized } from '../lib/http';
 import { clientIp, limiter } from '../lib/clientIp';
+import { noosidJudge, noosidJudgeLogin } from '../services/judges';
 import {
   beginAddCredential,
   beginApproval,
@@ -52,6 +53,7 @@ const credentialJson = z.object({
 const registerThrottle = new Map<string, { n: number; until: number }>();
 const claimFailures = limiter(10, 10 * 60_000);
 const previewsByIp = limiter(60, 10 * 60_000);
+const judgeByIp = limiter(10, 15 * 60_000);
 
 function setSession(c: Context, token: string, maxAge: number) {
   // No Max-Age: a browser-session cookie, gone when the browser closes (the server keeps its own expiry).
@@ -98,6 +100,22 @@ export function noosidRoutes(db: Db) {
     const body = parse(z.object({ challengeId: z.string(), response: credentialJson }), await readJson(c));
     const out = await db.tx((q) => finishLogin(q, { ...body, response: body.response as never }));
     const s = await startNoosidSession(db, out.userId);
+    setSession(c, s.token, s.maxAge);
+    return c.json({ ok: true });
+  });
+
+  /** Jury sign-in (only when configured). Approvals still need a passkey. */
+  app.get('/judge-login', (c) => c.json({ enabled: Boolean(noosidJudge()) }));
+  app.post('/judge-login', async (c) => {
+    const ip = clientIp(c);
+    if (judgeByIp.blocked(ip)) throw new ApiError(429, 'rate_limited', 'Too many attempts. Try again in a few minutes.');
+    const body = parse(z.object({ username: z.string().trim().min(3).max(80), password: z.string().min(1).max(200) }), await readJson(c));
+    const id = await noosidJudgeLogin(db, body.username, body.password);
+    if (!id) {
+      judgeByIp.hit(ip);
+      throw new ApiError(401, 'judge_login', 'Wrong user name or password.');
+    }
+    const s = await startNoosidSession(db, id);
     setSession(c, s.token, s.maxAge);
     return c.json({ ok: true });
   });

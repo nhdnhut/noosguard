@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ConnectorsTab, ListsTab, NotificationsTab, ProtectionTab } from './SettingsTabs';
+import { ModeCard } from '../../../components/admin/ModeCard';
+import { AiTab, BusinessTab, ConnectorsTab, ListsTab, NotificationsTab, ProtectionTab } from './SettingsTabs';
 import { api } from '../../../console/api';
 import { useConsole, useTenantPath } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
@@ -21,12 +22,11 @@ export default function AdminSettingsPage() {
   const act = useAction();
   const [pulse, setPulse] = useState<PulseForm>(DEFAULTS);
   const [saved, setSaved] = useState<string | null>(null);
-  const [pw, setPw] = useState({ current: '', next: '' });
 
   useDocumentMeta({ title: `${s.title} | NoosGuard Console`, description: s.subtitle, canonicalPath: ROUTES.adminSettings });
 
   const [params, setParams] = useSearchParams();
-  const TABS = ['general', 'protection', 'lists', 'notifications', 'connectors'] as const;
+  const TABS = ['general', 'business', 'protection', 'lists', 'notifications', 'connectors', 'ai'] as const;
   const tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as (typeof TABS)[number]) : 'general';
 
   useEffect(() => {
@@ -59,6 +59,8 @@ export default function AdminSettingsPage() {
         {tab === 'lists' && <ListsTab />}
         {tab === 'notifications' && <NotificationsTab />}
         {tab === 'connectors' && <ConnectorsTab />}
+        {tab === 'ai' && <AiTab />}
+        {tab === 'business' && <BusinessTab />}
       </div>
     );
   }
@@ -69,6 +71,7 @@ export default function AdminSettingsPage() {
       {tabBar}
       <ErrorNote error={act.error} />
       {saved && <Pill tone="ok">{saved}</Pill>}
+      <ModeCard full />
 
       <Panel title={`${s.pulseTitle} · ${tenant?.name ?? ''}`}>
         <form
@@ -103,27 +106,6 @@ export default function AdminSettingsPage() {
         </form>
       </Panel>
 
-      <Panel title={s.passwordTitle}>
-        <form
-          className="grid max-w-xl gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void act.run('pw', async () => {
-              await api.post('/auth/password', pw);
-              setPw({ current: '', next: '' });
-              setSaved(s.changed);
-            });
-          }}
-        >
-          <Field label={s.current} type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-          <Field label={s.next} type="password" autoComplete="new-password" minLength={12} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-          <div>
-            <Btn type="submit" busy={act.busy === 'pw'} disabled={pw.next.length < 12 || !pw.current}>
-              {s.change}
-            </Btn>
-          </div>
-        </form>
-      </Panel>
       <RetentionPanel />
     </div>
   );

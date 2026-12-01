@@ -12,6 +12,7 @@ import {
   type Membership,
   type Mode,
   type Role,
+  type SignupPending,
   type TenantRow,
 } from './api';
 
@@ -32,7 +33,13 @@ interface ConsoleAuthValue {
   /** Resolves the session, or { mfaRequired, ticket } when the account uses two-step sign-in. */
   login: (email: string, password: string) => Promise<MePayload | { mfaRequired: true; ticket: string }>;
   loginMfa: (ticket: string, code: string) => Promise<MePayload>;
-  signup: (input: SignupInput) => Promise<string>;
+  /** Creates the account, or returns a pending sign-up that waits for the emailed code. */
+  signup: (input: SignupInput) => Promise<{ tenantId: string } | SignupPending>;
+  verifySignup: (verificationId: string, code: string) => Promise<string>;
+  resendSignup: (verificationId: string) => Promise<string>;
+  /** Replaces the signed-in person's profile after an edit. */
+  setMe: (me: MePayload) => void;
+  notice: string;
   logout: () => Promise<void>;
   tenants: TenantRow[];
   tenant: TenantRow | null;
@@ -81,7 +88,7 @@ export function ConsoleAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // A site that was closed starts signed out (see closedSiteGuard).
-    guardClosedSite('console', () => api.post('/auth/logout'))
+    guardClosedSite('console', () => api.post('/auth/logout', { closedSite: true }))
       .then(() => api.get<MePayload | { user: null }>('/auth/state'))
       .then(async (res) => {
         if (!res.user) return;
@@ -95,6 +102,18 @@ export function ConsoleAuthProvider({ children }: { children: ReactNode }) {
   }, [refreshTenants]);
 
   const tenant = tenants.find((t) => t.id === tenantId) ?? null;
+
+  const signedUp = useCallback(
+    async (res: MePayload & { tenantId: string }) => {
+      setMe(res);
+      setTenantIdState(res.tenantId);
+      writeStored(TENANT_KEY, res.tenantId);
+      setModeState('test');
+      writeStored(MODE_KEY, 'test');
+      await refreshTenants();
+    },
+    [refreshTenants],
+  );
 
   const value = useMemo<ConsoleAuthValue>(() => {
     const actions = allowedActions(tenant?.permissions);
@@ -129,24 +148,29 @@ export function ConsoleAuthProvider({ children }: { children: ReactNode }) {
         return res;
       },
       signup: async (input) => {
-        const res = await api.post<MePayload & { tenantId: string }>('/auth/signup', input);
-        setMe(res);
-        setTenantIdState(res.tenantId);
-        writeStored(TENANT_KEY, res.tenantId);
-        setModeState('test');
-        writeStored(MODE_KEY, 'test');
-        await refreshTenants();
+        const res = await api.post<(MePayload & { tenantId: string }) | SignupPending>('/auth/signup', input);
+        if ('verify' in res) return res;
+        await signedUp(res);
+        return { tenantId: res.tenantId };
+      },
+      verifySignup: async (verificationId, code) => {
+        const res = await api.post<MePayload & { tenantId: string }>('/auth/signup/verify', { verificationId, code });
+        await signedUp(res);
         return res.tenantId;
       },
+      resendSignup: async (verificationId) => (await api.post<{ verificationId: string }>('/auth/signup/resend', { verificationId })).verificationId,
+      setMe,
+      notice: me?.notice ?? '',
       logout: async () => {
-        await api.post('/auth/logout').catch(() => undefined);
+        // Never let a slow network keep someone signed in on screen.
+        await Promise.race([api.post('/auth/logout').catch(() => undefined), new Promise((r) => window.setTimeout(r, 3000))]);
         setMe(null);
         setTenants([]);
       },
       can: (...roles) => Boolean(me && roles.includes(me.user.role)),
       allowed: (action) => actions.has(action),
     };
-  }, [me, ready, tenants, tenant, tenantId, refreshTenants, mode]);
+  }, [me, ready, tenants, tenant, tenantId, refreshTenants, mode, signedUp]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

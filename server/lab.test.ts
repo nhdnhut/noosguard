@@ -129,4 +129,19 @@ describe('Sandbox Lab', () => {
     const keys = await db.query<{ revoked_at: Date | null }>(`SELECT k.revoked_at FROM api_keys k JOIN lab_runs r ON r.api_key_id=k.id WHERE r.id=$1`, [first.id]);
     expect(keys[0].revoked_at).not.toBeNull();
   });
+
+  it('the NoosAI baseline learns from Lab ground truth only and scores businesses without a champion', async () => {
+    const { trainBaseline, activeBaseline } = await import('./services/ml/baseline');
+    const r = await trainBaseline(db, { id: null, label: 'test' }, { minExamples: 10, minPerClass: 2 });
+    expect(r.trained).toBe(true);
+    expect((await activeBaseline(db))?.version).toMatch(/^ng-baseline-/);
+    const [{ n }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM ai_models WHERE status='CHAMPION'`);
+    expect(Number(n)).toBe(0);
+    await run('baseline', { orders: 3 });
+    const [row] = await db.query<{ scores: { champion?: { baseline?: boolean; version: string } } }>(`SELECT scores FROM tx_features ORDER BY created_at DESC LIMIT 1`);
+    expect(row.scores.champion).toMatchObject({ baseline: true, version: expect.stringMatching(/^ng-baseline-/) });
+    // Advisory only: a baseline score never holds a payment.
+    const held = await db.query(`SELECT 1 FROM tx_sessions WHERE reasons::text LIKE '%ng-baseline-%'`);
+    expect(held).toHaveLength(0);
+  });
 });

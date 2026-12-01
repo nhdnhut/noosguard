@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { AdminSidebar } from '../../components/admin/AdminSidebar';
 import { AdminTopbar } from '../../components/admin/AdminTopbar';
 import { DemoBanner } from '../../components/admin/DemoBanner';
+import { AssistantLauncher } from '../../console/Assistant';
 import { RequireConsoleAuth, useConsole } from '../../console/ConsoleAuth';
 import { Callout } from '../../console/ui';
 import { usePreferences } from '../../hooks/usePreferences';
@@ -11,7 +12,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const { adminTheme, toggleAdminTheme } = usePreferences();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { tenant } = useConsole();
+  const { tenant, notice } = useConsole();
 
   return (
     <RequireConsoleAuth>
@@ -52,6 +53,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             <div className="print:hidden">
               <DemoBanner />
             </div>
+            {notice && (
+              <Callout tone="info" className="mb-4">
+                {notice}
+              </Callout>
+            )}
             {tenant?.suspended_at && (
               <Callout tone="bad" title={t.console.suspended.title} className="mb-4">
                 {t.console.suspended.body.replace('{reason}', tenant.suspended_reason ?? '—')}
@@ -61,6 +67,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
+      <AssistantLauncher />
     </div>
     </RequireConsoleAuth>
   );

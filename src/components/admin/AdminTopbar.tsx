@@ -15,6 +15,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import { useConsole, useTenantPath } from '../../console/ConsoleAuth';
 import { usePoll } from '../../console/usePoll';
 import { fill } from '../../console/ui';
+import { UserMenu } from './UserMenu';
 
 interface AdminTopbarProps {
   onOpenMobileMenu: () => void;
@@ -35,7 +36,7 @@ export function AdminTopbar({
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
-  const { user, mode, setMode } = useConsole();
+  const { mode, setMode } = useConsole();
   const tp = useTenantPath();
   const overview = usePoll<{
     sessions: { review_pending: string };
@@ -268,12 +269,7 @@ export function AdminTopbar({
               )}
             </div>
 
-            <div className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap border border-[var(--ng-admin-border)] bg-[var(--ng-admin-elevated)] px-3 py-1.5 text-xs xl:flex">
-              <span className="inline-flex h-5 w-5 items-center justify-center bg-[var(--ng-accent)] font-mono-tabular text-[10px] font-bold text-[var(--ng-accent-ink)]">
-                {(user?.name ?? 'NG').slice(0, 2).toUpperCase()}
-              </span>
-              <span className="font-medium text-[var(--ng-admin-text)]">{user?.name}</span>
-            </div>
+            <UserMenu adminTheme={adminTheme} onToggleTheme={onToggleTheme} />
           </div>
         </div>
       </header>

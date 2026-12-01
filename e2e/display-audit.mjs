@@ -69,7 +69,7 @@ async function run(width, signIn) {
     for (const u of [...PUBLIC, ...SHOPS, ...ANON]) await check(page, u, width);
   } else if (signIn === 'owner') {
     await page.goto(DASH + '/admin/login', { waitUntil: 'networkidle' });
-    await page.fill('input[type=email]', 'owner@amazoo.local');
+    await page.fill('input[autocomplete=username]', 'owner@amazoo.local');
     await page.fill('input[type=password]', OWNER_PW);
     await page.click('button[type=submit]');
     await page.waitForURL((u) => !/login/.test(u.toString()));
@@ -78,7 +78,7 @@ async function run(width, signIn) {
     for (const h of links) await check(page, DASH + h, width);
   } else {
     await page.goto(ADMIN + '/ops/login', { waitUntil: 'networkidle' });
-    await page.fill('input[type=email]', STAFF_EMAIL);
+    await page.fill('input[autocomplete=username]', STAFF_EMAIL);
     await page.fill('input[type=password]', STAFF_PW);
     await page.click('button[type=submit]');
     await page.waitForURL((u) => !/login/.test(u.toString()));

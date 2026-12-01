@@ -16,6 +16,8 @@
 const ANSWER_MS = 350;
 /** A page that opens this soon after one closed is a reload or an in-site navigation. */
 const RELOAD_MS = 5_000;
+/** The page never waits longer than this for the server to end a stale session. */
+const END_MS = 3_000;
 
 const started = new Map<string, Promise<void>>();
 
@@ -71,7 +73,10 @@ async function check(name: string, endSession: () => Promise<unknown>): Promise<
   }
   if (channel) {
     const alive = justReloaded || (await otherTabsAnswer(channel));
-    if (!alive) await endSession().catch(() => undefined);
+    if (!alive) {
+      // Bounded: a slow answer must not leave the page on its loading screen.
+      await Promise.race([endSession().catch(() => undefined), new Promise((r) => window.setTimeout(r, END_MS))]);
+    }
     // From now on this tab answers for the visit.
     channel.addEventListener('message', (e: MessageEvent) => {
       if (e.data?.type === 'anyone') channel!.postMessage({ type: 'here', nonce: e.data.nonce });

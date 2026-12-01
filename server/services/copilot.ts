@@ -1,8 +1,8 @@
-import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import { z } from 'zod';
 import type { Queryable } from '../db';
 import type { SessionDetail } from './insight';
+import { aiClient, recordAiResult, resolveAi, safeError, type AiTarget } from './aiProvider';
 
 /* NoosAI copilot: a short, plain-language explanation of one decision and an
    advisory suggestion for the reviewer. It never decides — a person releases
@@ -12,10 +12,11 @@ import type { SessionDetail } from './insight';
    - 'model'  (always available, free): written from the scoring model's own
      feature contributions, the layer facts and the customer/card/device
      history. Deterministic; nothing is estimated.
-   - 'claude' (only when ANTHROPIC_API_KEY is set): Claude rewrites the same
-     facts as a reviewer would read them. Only non-identifying facts are sent
-     (no email, name, full card number, IP, customer reference). Results are
-     cached per session and capped per business per day. */
+   - 'claude' (only when the business turned it on in Settings → AI, with
+     NoosGuard's Claude access or its own key): Claude rewrites the same facts
+     as a reviewer would read them. Only non-identifying facts are sent (no
+     email, name, full card number, IP, customer reference). Results are
+     cached per session and capped per business per day (its own cap). */
 
 export type Suggestion = 'release' | 'reject' | 'verify';
 export interface Explanation {
@@ -26,9 +27,8 @@ export interface Explanation {
   suggestionReason: string;
 }
 
-const LLM_DAILY_CAP = Number(process.env.NG_COPILOT_DAILY_CAP ?? 200);
-const MODEL = 'claude-opus-5-5';
-export const llmEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
+/** Whether this business has Claude explanations turned on (and configured). */
+export const llmEnabled = async (q: Queryable, tenantId: string) => Boolean(await resolveAi(q, tenantId));
 
 const FEATURE_TEXT: Record<string, { vi: (v: number) => string; en: (v: number) => string }> = {
   // Stored as log10(1 + minor units): describe it without a misleading number.
@@ -78,6 +78,7 @@ export function facts(d: SessionDetail) {
       ? {
           version: d.model.version,
           risk: Math.round(d.model.p * 100) / 100,
+          advisoryBaseline: Boolean(d.model.baseline),
           threshold: d.model.threshold,
           topFactors: d.model.contributions.slice(0, 5).map((c) => ({ feature: c.feature, value: displayValue(c.feature, c.value), pushesRisk: c.contribution > 0, weight: c.contribution })),
         }
@@ -102,7 +103,8 @@ export function ruleSuggestion(d: SessionDetail): { s: Suggestion; why: { vi: st
   if (blockedCard || f.history.cardPriorDenied >= 2) {
     return { s: 'reject', why: { vi: 'Thẻ đã bị chặn hoặc bị từ chối nhiều lần gần đây.', en: 'The card is blocked or was denied several times recently.' } };
   }
-  if (p !== null && p >= 0.9 && f.history.customerPriorAllowed === 0) {
+  // An advisory baseline alone is never grounds to reject (it was not trained on this business).
+  if (p !== null && p >= 0.9 && !f.model?.advisoryBaseline && f.history.customerPriorAllowed === 0) {
     return { s: 'reject', why: { vi: 'Rủi ro rất cao và khách chưa có giao dịch hợp lệ nào trước đó.', en: 'Very high risk and no earlier legitimate payment from this customer.' } };
   }
   if ((p === null || p < 0.5) && f.history.customerPriorAllowed >= 2 && f.history.customerPriorRejected === 0) {
@@ -160,13 +162,11 @@ const ClaudeOut = z.object({
   suggestionReason: z.string(),
 });
 
-let client: Anthropic | null = null;
-
-async function claudeExplanation(d: SessionDetail, locale: 'vi' | 'en'): Promise<Explanation> {
-  client ??= new Anthropic({ timeout: 25_000, maxRetries: 1 });
+async function claudeExplanation(t: AiTarget, d: SessionDetail, locale: 'vi' | 'en'): Promise<Explanation> {
+  const client = await aiClient(t);
   const lang = locale === 'vi' ? 'Vietnamese' : 'English';
   const response = await client.messages.parse({
-    model: MODEL,
+    model: t.model,
     max_tokens: 2000,
     output_config: {
       effort: 'low',
@@ -196,9 +196,10 @@ async function claudeExplanation(d: SessionDetail, locale: 'vi' | 'en'): Promise
   return { source: 'claude', ...out, points: out.points.slice(0, 6) };
 }
 
-/** Cached explanation; Claude when enabled and under the daily cap, else the model's own. */
+/** Cached explanation; Claude when the business enabled it and is under its daily cap, else the model's own. */
 export async function explain(q: Queryable, d: SessionDetail, tenantId: string, locale: 'vi' | 'en', preferLlm = true): Promise<Explanation> {
-  const want: 'claude' | 'model' = preferLlm && llmEnabled() ? 'claude' : 'model';
+  const target = preferLlm ? await resolveAi(q, tenantId) : null;
+  const want: 'claude' | 'model' = target ? 'claude' : 'model';
   const [cached] = await q.query<{ body: Explanation }>(
     `SELECT body FROM ai_explanations WHERE session_id=$1 AND locale=$2 AND source=$3`,
     [d.session.id, locale, want],
@@ -206,17 +207,20 @@ export async function explain(q: Queryable, d: SessionDetail, tenantId: string, 
   if (cached) return cached.body;
 
   let out = modelExplanation(d, locale);
-  if (want === 'claude') {
+  if (target) {
     const [{ n }] = await q.query<{ n: string }>(
       `SELECT COUNT(*) AS n FROM ai_explanations WHERE tenant_id=$1 AND source='claude' AND created_at > NOW() - interval '1 day'`,
       [tenantId],
     );
-    if (Number(n) < LLM_DAILY_CAP) {
+    if (Number(n) < target.dailyCap) {
       try {
-        out = await claudeExplanation(d, locale);
+        out = await claudeExplanation(target, d, locale);
+        await recordAiResult(q, tenantId, null);
       } catch (err) {
         // Fall back to the model's own explanation; never block a review on the LLM.
-        console.warn('[copilot] Claude unavailable:', err instanceof Error ? err.message : err);
+        const msg = safeError(err, target.apiKey);
+        console.warn('[copilot] Claude unavailable:', msg);
+        await recordAiResult(q, tenantId, msg).catch(() => undefined);
       }
     }
   }

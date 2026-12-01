@@ -1,21 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../config/brand';
 import { SignIn } from '@phosphor-icons/react';
 import { BrandLogo } from '../../../components/common/BrandLogo';
 import { ConsoleApiError } from '../../../console/api';
 import { useConsole } from '../../../console/ConsoleAuth';
-import { Btn, ErrorNote, Field } from '../../../console/ui';
+import { Btn, ErrorNote, Field, PasswordField } from '../../../console/ui';
 import { useDocumentMeta } from '../../../hooks/useDocumentMeta';
 import { usePreferences } from '../../../hooks/usePreferences';
 import { useI18n } from '../../../i18n/I18nProvider';
-
-interface DemoInfo {
-  enabled: boolean;
-  judged?: boolean;
-  password?: string;
-  accounts?: Array<{ email: string; name: string; role: string }>;
-}
 
 export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops' }) {
   const { t } = useI18n();
@@ -30,16 +23,6 @@ export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const c = t.console;
-  const [demo, setDemo] = useState<DemoInfo | null>(null);
-  useEffect(() => {
-    fetch('/api/public/demo', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : { enabled: false }))
-      .then(setDemo)
-      .catch(() => setDemo({ enabled: false }));
-  }, []);
-  const roleLabel = (r: string) =>
-    (c.memberRoles as Record<string, string>)[r] ?? (c.roles as Record<string, string>)[r] ?? r;
-
   useDocumentMeta({ title: `${c.login.title} | NoosGuard`, description: c.login.subtitle, canonicalPath: '/admin/login' });
 
   // Staff land in the platform admin, businesses in their dashboard.
@@ -75,7 +58,7 @@ export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops
         <div className="mb-6 flex justify-center">
           <BrandLogo />
         </div>
-        <form onSubmit={submit} className="cf-admin-panel space-y-4 rounded-2xl p-6" noValidate>
+        <form onSubmit={submit} className="cf-admin-panel space-y-4 p-6" noValidate>
           <div>
             <h1 className="font-display text-xl font-bold">{area === 'ops' ? t.platform.title : c.login.title}</h1>
             <p className="mt-1 text-sm text-[var(--ng-admin-text-muted)]">{area === 'ops' ? t.platform.staffOnly : c.login.subtitle}</p>
@@ -96,10 +79,11 @@ export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops
             </>
           ) : (
             <>
-              <Field label={c.login.email} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-              <Field
+              <Field label={c.login.email} type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <PasswordField
                 label={c.login.password}
-                type="password"
+                showLabel={t.console.signup.showPassword}
+                hideLabel={t.console.signup.hidePassword}
                 autoComplete="current-password"
                 required
                 value={password}
@@ -107,7 +91,7 @@ export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops
               />
             </>
           )}
-          {area === 'dash' && (
+          {!ticket && (
             <Link to={`${ROUTES.adminForgot}${email.includes('@') ? `?email=${encodeURIComponent(email.trim())}` : ''}`} className="-mt-2 block text-right text-xs font-semibold text-[var(--ng-accent-text)] hover:underline">
               {t.console.signup.forgot}
             </Link>
@@ -127,29 +111,6 @@ export default function AdminLoginPage({ area = 'dash' }: { area?: 'dash' | 'ops
           )}
         </form>
 
-        {area === 'dash' && demo?.enabled && demo.accounts && (
-          <div className="cf-admin-panel mt-4 rounded-2xl p-4 text-xs">
-            <p className="font-semibold">{demo.judged ? c.login.judgeTitle : c.login.devTitle}</p>
-            <p className="mt-0.5 text-[var(--ng-admin-text-muted)]">{c.login.devNote.replace('{password}', demo.password ?? '')}</p>
-            <ul className="mt-3 space-y-1.5">
-              {demo.accounts.map((a) => (
-                <li key={a.email}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail(a.email);
-                      setPassword(demo.password ?? '');
-                    }}
-                    className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-[var(--ng-admin-hover)]"
-                  >
-                    <span className="font-mono-tabular">{a.email}</span>
-                    <span className="text-[var(--ng-admin-text-muted)]">{roleLabel(a.role)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
     </div>
   );

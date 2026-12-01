@@ -3,8 +3,10 @@ import { geoInterpolate } from 'd3-geo';
 import { feature } from 'topojson-client';
 import type { Feature, FeatureCollection, Geometry, LineString, Point } from 'geojson';
 import type { Topology } from 'topojson-specification';
-import maplibregl from 'maplibre-gl/dist/maplibre-gl-csp.js';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url';
+// MapLibre 6: ESM build with a separate worker file (no eval/blob workers, CSP-safe).
+import * as maplibregl from 'maplibre-gl';
+import type { MapLayerMouseEvent } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import world from 'world-atlas/countries-50m.json';
 import { NUMERIC_TO_ALPHA2 } from './isoCountries';
@@ -209,7 +211,7 @@ export function GeoMap({
       m.addLayer({ id: 'pulse', type: 'circle', source: 'points', filter: ['>', ['get', 'deny'], 0], paint: { 'circle-color': 'transparent', 'circle-stroke-color': C.deny, 'circle-stroke-width': 1, 'circle-radius': ['get', 'r'], 'circle-stroke-opacity': 0.7 } });
       m.addLayer({ id: 'dots', type: 'circle', source: 'points', paint: { 'circle-color': ['get', 'color'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, ['*', ['get', 'r'], 0.8], 4, ['*', ['get', 'r'], 1.25], 7, ['*', ['get', 'r'], 1.8]], 'circle-opacity': 0.95, 'circle-stroke-color': 'rgba(255,255,255,0.55)', 'circle-stroke-width': 0.8, 'circle-blur': 0.05 } });
       const hover = (kind: 'point' | 'arc' | 'link', layer: string) => {
-        m.on('mousemove', layer, (e) => {
+        m.on('mousemove', layer, (e: MapLayerMouseEvent) => {
           m.getCanvas().style.cursor = kind === 'point' ? 'pointer' : 'default';
           const i = e.features?.[0]?.properties?.i;
           if (typeof i === 'number') latest.current.onHover({ kind, i });
@@ -222,7 +224,7 @@ export function GeoMap({
       hover('link', 'links');
       hover('arc', 'arcs');
       hover('point', 'dots');
-      m.on('click', 'dots', (e) => {
+      m.on('click', 'dots', (e: MapLayerMouseEvent) => {
         const i = e.features?.[0]?.properties?.i;
         const p = typeof i === 'number' ? latest.current.data.points[i] : undefined;
         if (p) latest.current.onPick(p);

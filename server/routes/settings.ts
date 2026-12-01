@@ -4,6 +4,7 @@ import type { Db } from '../db';
 import { type ConsoleUser, tenantContext } from '../lib/access';
 import { decryptSecret, encryptSecret, randomToken, uuid } from '../lib/crypto';
 import { ApiError, badRequest, notFound, parse, readJson } from '../lib/http';
+import { ANTHROPIC_URL, checkBaseUrl, checkQuota, clearAiSettings, listAiModels, loadAiSettings, platformAi, publicAiSettings, recordAiResult, resolveAi, safeError, saveAiSettings, testAi, type AiTarget } from '../services/aiProvider';
 import { audit } from '../services/audit';
 import { paypalToken } from '../services/connectors';
 import { mailConfigured } from '../services/mail';
@@ -11,7 +12,8 @@ import { deliver, NOTIFY_EVENTS } from '../services/notify';
 import { getProtection, PRESETS, setProtection } from '../services/protection';
 
 /* Settings for small sellers: protection, allow/block lists, notifications,
-   payment-provider connectors. Reads need membership; writes need 'manage'. */
+   payment-provider connectors, the AI provider. Reads need membership;
+   writes need the matching permission. */
 
 type Vars = { Variables: { user: ConsoleUser } };
 
@@ -211,6 +213,112 @@ export function settingsRoutes(db: Db) {
     await db.query(`DELETE FROM payment_connectors WHERE tenant_id=$1 AND livemode=$2 AND provider=$3`, [t.tenant.id, t.livemode, c.req.param('provider')]);
     await audit(db, t.actor, 'settings.connector_removed', { tenantId: t.tenant.id, target: c.req.param('provider') });
     return c.json({ ok: true });
+  });
+
+  /* ------------------------------------------------------------ AI */
+
+  const aiInput = z.object({
+    mode: z.enum(['noosai', 'platform', 'own']),
+    baseUrl: z.string().trim().max(300).optional(),
+    apiKey: z.string().trim().min(8).max(400).regex(/^\S+$/, 'The key has no spaces.').optional(),
+    model: z.string().trim().min(2).max(120).regex(/^[A-Za-z0-9._:/@\[\]-]+$/, 'Model names use letters, digits and . _ - / : [ ]').optional(),
+    dailyCap: z.number().int().min(1).max(5000).optional(),
+  });
+
+  /** The target a form would use: typed values first, then what is stored. */
+  async function draftTarget(tenantId: string, b: { mode: string; baseUrl?: string; apiKey?: string; model?: string }): Promise<AiTarget | null> {
+    if (b.mode === 'platform') {
+      const p = await platformAi(db, { forBusinesses: true });
+      return p ? { mode: 'platform', baseURL: p.baseURL, apiKey: p.apiKey, model: p.model, dailyCap: 1 } : null;
+    }
+    if (b.mode !== 'own') return null;
+    const cur = await loadAiSettings(db, tenantId);
+    const baseURL = checkBaseUrl(b.baseUrl || cur.base_url || ANTHROPIC_URL);
+    const sameUrl = cur.base_url === baseURL;
+    const apiKey = b.apiKey || (sameUrl && cur.api_key_enc ? decryptSecret(cur.api_key_enc) : '');
+    if (!apiKey) throw new ApiError(400, 'ai_key_required', 'Enter the API key.');
+    return { mode: 'own', baseURL, apiKey, model: b.model || cur.model || 'claude-opus-5-5', dailyCap: 1 };
+  }
+
+  app.get('/ai', async (c) => {
+    const t = await ctx(c);
+    const [{ n }] = await db.query<{ n: string }>(
+      `SELECT COUNT(*) AS n FROM ai_explanations WHERE tenant_id=$1 AND source='claude' AND created_at > NOW() - interval '1 day'`,
+      [t.tenant.id],
+    );
+    return c.json({ ai: await publicAiSettings(db, await loadAiSettings(db, t.tenant.id)), usedToday: Number(n) });
+  });
+
+  app.put('/ai', async (c) => {
+    const t = await ctx(c);
+    t.require('connectors.manage');
+    const body = parse(aiInput, await readJson(c));
+    if (body.mode === 'platform' && !(await platformAi(db, { forBusinesses: true }))) throw new ApiError(400, 'ai_platform_off', 'NoosGuard has no Claude access configured. Use your own key instead.');
+    // Prove the address, key and model work before anything is saved.
+    const target = await draftTarget(t.tenant.id, body);
+    let check: Awaited<ReturnType<typeof testAi>> | null = null;
+    if (target) {
+      try {
+        check = await testAi(target);
+      } catch (err) {
+        throw new ApiError(400, 'ai_rejected', `The AI provider did not accept this: ${safeError(err, target.apiKey)}`);
+      }
+    }
+    await saveAiSettings(db, t.tenant.id, t.actor.label, body);
+    if (check) await recordAiResult(db, t.tenant.id, null);
+    await audit(db, t.actor, 'settings.ai_saved', {
+      tenantId: t.tenant.id,
+      target: body.mode,
+      detail: { baseUrl: target?.mode === 'own' ? target.baseURL : undefined, model: target?.model, keyChanged: Boolean(body.apiKey), dailyCap: body.dailyCap },
+    });
+    return c.json({ ai: await publicAiSettings(db, await loadAiSettings(db, t.tenant.id)), check });
+  });
+
+  app.post('/ai/test', async (c) => {
+    const t = await ctx(c);
+    t.require('connectors.manage');
+    const target = await resolveAi(db, t.tenant.id);
+    if (!target) return c.json({ ok: false, error: 'NoosAI uses only its built-in model; nothing to test.' });
+    try {
+      const r = await testAi(target);
+      await recordAiResult(db, t.tenant.id, null);
+      return c.json(r);
+    } catch (err) {
+      const error = safeError(err, target.apiKey);
+      await recordAiResult(db, t.tenant.id, error);
+      return c.json({ ok: false, error });
+    }
+  });
+
+  /** The own key's quota, when the gateway publishes one. */
+  app.post('/ai/quota', async (c) => {
+    const t = await ctx(c);
+    t.require('connectors.manage');
+    const target = await resolveAi(db, t.tenant.id);
+    if (!target || target.mode !== 'own') return c.json({ quota: null });
+    return c.json({ quota: await checkQuota(target) });
+  });
+
+  /** Models the provider offers, for the picker. Uses typed values or the stored key. */
+  app.post('/ai/models', async (c) => {
+    const t = await ctx(c);
+    t.require('connectors.manage');
+    const body = parse(aiInput.pick({ mode: true, baseUrl: true, apiKey: true }), await readJson(c));
+    const target = await draftTarget(t.tenant.id, body);
+    if (!target) return c.json({ models: [] });
+    try {
+      return c.json({ models: await listAiModels(target) });
+    } catch (err) {
+      throw new ApiError(400, 'ai_rejected', `Could not list models: ${safeError(err, target.apiKey)}`);
+    }
+  });
+
+  app.delete('/ai', async (c) => {
+    const t = await ctx(c);
+    t.require('connectors.manage');
+    await clearAiSettings(db, t.tenant.id, t.actor.label);
+    await audit(db, t.actor, 'settings.ai_removed', { tenantId: t.tenant.id });
+    return c.json({ ai: await publicAiSettings(db, await loadAiSettings(db, t.tenant.id)) });
   });
 
   return app;

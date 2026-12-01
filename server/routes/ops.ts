@@ -1,3 +1,4 @@
+import { runtimeHealth } from '../services/runtime';
 import os from 'node:os';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -83,6 +84,7 @@ export function opsRoutes(db: Db) {
       lab: { runningRuns: Number(lab.running_runs), generatingDatasets: Number(lab.generating_datasets), maxConcurrent: Number(process.env.NG_LAB_MAX_CONCURRENT ?? 3) },
       throughput,
       counts: Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Number(v)])),
+      runtime: await runtimeHealth(db),
     });
   });
 

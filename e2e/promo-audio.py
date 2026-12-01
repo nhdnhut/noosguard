@@ -40,6 +40,7 @@ def env_adsr(n, a, d, s, r, length):
     e = np.ones(n) * s
     A, D, R, L = int(a * SR), int(d * SR), int(r * SR), int(length * SR)
     L = min(L, n)
+    A = min(A, n)
     if A:
         e[:A] = np.linspace(0, 1, A)
     if D:

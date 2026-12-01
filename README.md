@@ -1,150 +1,150 @@
-# NoosGuard — Trust Layer, Admin Console & Amazoo Integration
+# NoosGuard — Hạ tầng niềm tin cho mọi giao dịch số
 
-> **Noosforge** (`Organization`) → **NoosGuard** (`Platform`) → **NoosID · NoosAI · NoosGuard API · NoosShield · NoosPulse** (`Modules`)
-> Philosophy: **Human Centered. AI Powered.**
+> **Human Centered. AI Powered.** · Chủ đề: Trợ lý AI · An ninh mạng · Chống gian lận
+> Noosforge → **NoosGuard** (nền tảng) → **NoosID · NoosShield · NoosPulse · NoosAI · Trợ lý AI · API**
 
-NoosGuard is a complementary trust layer that runs **alongside** banks, PSPs and card networks — never in place of them. This repository contains:
+NoosGuard là lớp chống gian lận chạy **bên cạnh** cổng thanh toán (Stripe, PayPal…) của cửa hàng online.
+Mỗi đơn hàng được kiểm tra trước khi tiền đi: tốc độ và botnet (NoosPulse), chữ ký của đúng thiết bị
+hoặc duyệt bằng passkey (NoosID), script lạ trên trang thanh toán (NoosShield), mô hình học máy và
+mạng lưới gian lận (NoosAI). Kết quả: **cho qua / giữ lại để người duyệt / từ chối**, kèm giải thích.
+Trợ lý AI (Claude) đọc dữ liệu thật của doanh nghiệp, phân tích, hướng dẫn tích hợp — và **làm thay thao tác
+khi người dùng bấm “Đồng ý”**, bằng đúng quyền của họ, có nhật ký kiểm toán.
 
-1. **Corporate website** (`/`, `/platform`, `/products`, `/solutions`, `/architecture`, `/security`, …) — Vietnamese-first, bilingual, status-badged.
-2. **NoosGuard service** (`server/`) — a real backend: merchant API (`/v1`), console API (`/api`), browser SDKs (`/sdk/noosid.js`, `/sdk/shield.js`), PostgreSQL storage, NoosAI window scheduler and signed webhooks.
-3. **Admin Console** (`/admin`) — real sign-in, role-scoped (platform admin, FraudOps analyst, merchant approver, auditor), live data.
-4. **Amazoo integration** — the reference merchant [nhdnhut/amazoo](https://github.com/nhdnhut/amazoo) calls NoosGuard at card checkout.
+Hướng dẫn sử dụng 1 trang (link + tài khoản dùng thử), slide và **sơ đồ hệ thống** (kiến trúc, luồng giao dịch, trợ lý AI, bản đồ API, cấu trúc mã, hệ thống thiết kế — `docs/submission/NoosGuard-SoDo.pdf`) nằm trong `docs/submission/`.
 
-Everything runs in **sandbox**: no real money moves. Status per capability is in [`docs/PRODUCT_STATUS_MATRIX.md`](./docs/PRODUCT_STATUS_MATRIX.md).
+Tài liệu bàn giao đầy đủ cho người/agent tiếp quản (triển khai, tính năng, tài khoản, kiểm thử, vấn đề còn mở, bước tiếp): [`docs/HANDOFF.md`](docs/HANDOFF.md); quy tắc cho agent: [`AGENTS.md`](AGENTS.md).
 
 ---
 
-## 1. Run the demo
+## 1. Sản phẩm đang chạy
 
-### Option A — one command, no Docker (verified)
+| Thành phần | Địa chỉ |
+|---|---|
+| Website giới thiệu | https://site.noosguard.workers.dev |
+| Dashboard doanh nghiệp | https://dash.noosguard.workers.dev/admin |
+| Quản trị nền tảng (nhân viên) | https://admin.noosguard.workers.dev/ops |
+| NoosID (ứng dụng passkey, mở trên điện thoại) | https://id.noosguard.workers.dev |
+| Amazoo — sàn mẫu lớn (Stripe + PayPal sandbox) | https://amazoo.noosguard.workers.dev |
+| NoosForge Merch — shop nhỏ mẫu (Stripe + PayPal sandbox) | https://merch.noosguard.workers.dev |
+
+Tài khoản dùng thử cho giám khảo: xem hướng dẫn sử dụng (PDF). Tất cả thanh toán là **sandbox**
+(thẻ test 4242 4242 4242 4242 của Stripe, PayPal sandbox) — không có tiền thật.
+
+## 2. Cấu trúc mã nguồn
+
+```
+noosguard/                 nền tảng NoosGuard (repo này)
+  server/                  API Node.js (Hono): /v1 cho cửa hàng, /api cho dashboard & quản trị,
+                           NoosID (WebAuthn), NoosAI (mô hình, mạng lưới), trợ lý AI, webhook, email
+  server/migrations/       lược đồ PostgreSQL (SQL thuần, có khóa băm chống sửa)
+  src/                     giao diện React: website, dashboard, quản trị, NoosID
+  sdk/node/                SDK @noosguard/node (TypeScript, không phụ thuộc)
+  integrations/woocommerce plugin WordPress/WooCommerce
+  e2e/                     kiểm thử đầu-cuối Playwright trên địa chỉ thật + kịch bản quay phim
+  deploy/                  Docker Compose, Caddy, sao lưu, giám sát
+amazoo/                    sàn mẫu Next.js 15 (repo riêng, đi kèm trong file zip)
+noosforge-store/           shop mẫu Hono + React (repo riêng, đi kèm trong file zip)
+```
+
+## 3. Chạy
+
+### 3a. Như bản đang triển khai (Docker Compose, đã dùng thật)
+
+Yêu cầu: Docker Engine + Compose v2, 4 GB RAM. Đặt ba thư mục cạnh nhau như trên.
 
 ```bash
-git clone https://github.com/nhdnhut/amazoo.git ../amazoo   # integration branch: see §5
-npm install
-npm run demo
+cd noosguard/deploy
+cp .env.production.example .env      # điền mật khẩu, khóa; KHÔNG commit file này
+C="docker compose -p noosguard -f docker-compose.prod.yml --env-file .env"
+$C build postgres noosguard          # build từng dịch vụ một nếu máy ít RAM
+$C build amazoo && $C build merch
+$C up -d
 ```
 
-| | URL |
-| --- | --- |
-| NoosGuard Console | http://localhost:8787/admin |
-| Amazoo store | http://localhost:3000 |
+Biến tùy chọn trong `.env`: `STRIPE_SECRET_KEY`/`AMAZOO_STRIPE_SECRET_KEY` (khóa test Stripe),
+`PAYPAL_CLIENT_ID`/`PAYPAL_CLIENT_SECRET` và `AMAZOO_PAYPAL_*` (PayPal sandbox),
+`ANTHROPIC_API_KEY` + `ANTHROPIC_BASE_URL` (Claude cho trợ lý AI; cũng có thể thêm trong
+Quản trị → Cài đặt nền tảng → Nhà cung cấp AI), `SMTP_URL` (gửi mã OTP, email chào mừng).
+Thiếu khóa nào thì tính năng đó tắt rõ ràng, phần còn lại vẫn chạy.
+Chi tiết vận hành (HTTPS, sao lưu, rollback): `deploy/README.md`.
 
-### Option B — Docker Compose
-
-```bash
-docker compose up --build        # expects ../amazoo, or set AMAZOO_DIR
-```
-
-PostgreSQL 16 hosts both databases; NoosGuard seeds the Amazoo tenant and the console users. The compose file only carries **sandbox development** secrets — replace them before any non-local deployment.
-
-### Console accounts (seeded outside production only)
-
-Password for all: `NoosGuard!2026-demo`
-
-| Email | Role | Can |
-| --- | --- | --- |
-| `admin@noosguard.local` | Platform admin | Tenants, API keys, webhooks, users, Pulse thresholds |
-| `analyst@noosguard.local` | FraudOps analyst (maker) | Submit AI drafts / manual policy proposals |
-| `approver@amazoo.local` | Merchant approver (checker) | Activate policies, release / reject held orders, authorize scripts |
-| `auditor@noosguard.local` | Auditor | Read everything incl. the audit trail; no writes |
-
----
-
-## 2. Demo script (≈ 5 minutes)
-
-1. **Signed checkout (NoosID + API).** On Amazoo, buy anything and pay by card. The page runs a NoosPulse check, creates a non-extractable P-256 key in the browser, and asks *“Approve $X to Amazoo?”*. Approving signs the 10-field canonical payload; NoosGuard verifies it and returns **ALLOW** → the order is PAID. *“This wasn’t me”* signs a **deny** → no charge.
-2. **NoosAI → maker-checker → human review.**
-   - `npm run demo:traffic -- decline_cluster` sends a **synthetic** decline cluster (label it as synthetic on stage).
-   - Within ~20 s ng-window-v1 classifies the window as *review* and drafts *“Hold orders from newly enrolled devices”* (Console → **NoosAI & human review**).
-   - Sign in as the **analyst** → *Submit*. Sign in as the **approver** → *Approve & activate* (the analyst is refused: maker ≠ checker).
-   - Checkout again on Amazoo from a fresh browser profile → verdict **HOLD**; the customer sees *“Your payment is being reviewed”*.
-   - Approver → **Release** in the held-order queue → signed webhook → Amazoo marks the payment PAID.
-   - `npm run demo:traffic -- gateway_outage` shows the opposite: a *technical* window only drafts an **ops notice** — outages never lock customers.
-3. **NoosPulse.** On the card page, *Sandbox Testing Controls → Simulate card-testing bot*: the 4th distinct card from the same device is **BLOCK**ed (Console → Security → NoosPulse).
-4. **NoosShield.** Open the card page once, wait ~30 s, then reload it with `?demo_skimmer=1`: a foreign script is injected → **NEW_SCRIPT (high)**, **DOM injection** and **CSP violation** alerts (Console → Security → NoosShield). Authorize or block scripts with a written justification.
-5. **Audit.** Sign in as the auditor → Security → Audit trail: every login, key issue, policy decision and release is recorded in a separate store.
-
----
-
-## 3. Architecture
-
-```text
-Browser (Amazoo card page)                 Amazoo server (Next.js)                 NoosGuard (server/)
-──────────────────────────                 ──────────────────────                 ───────────────────
-/sdk/noosid.js  P-256, extractable=false ─▶ /api/noosguard/session ── API key ──▶ POST /v1/sessions   (Pulse check inline)
-/sdk/shield.js  script inventory ─────────────────────────────────── pk ─────────▶ POST /v1/shield/beacon
-CSP report-only ──────────────────────────────────────────────────── pk ─────────▶ POST /v1/shield/csp
-sign(canonical) ──────────────────────────▶ /api/noosguard/decide ──────────────▶ POST /v1/sessions/:id/decide
-                                            sandbox complete → GET /v1/sessions/:id (authoritative verdict)
-                                            payment outcome ────────────────────▶ POST /v1/events  → NoosAI windows
-                                            /api/webhooks/noosguard ◀── HMAC ──── session.held / released / rejected, policy.activated
-Console (/admin) ─── cookie session ────────────────────────────────────────────▶ /api/*   (RBAC, maker-checker, audit_event)
-```
-
-| Path | Contents |
-| --- | --- |
-| `server/` | Hono app, PGlite/PostgreSQL adapter, migrations, services (`trust`, `ai`, `pulse`, `shield`, `webhooks`, `tenants`, `audit`), SDKs, tests |
-| `src/console/` | Console API client, auth context, polling, UI primitives |
-| `src/app/routes/admin/` | Live console pages |
-| `src/modules/ai/windowModel.ts` | ng-window-v1 — shared by the server and the website simulator |
-| `scripts/` | `demo.sh` launcher, `demo-traffic.ts` synthetic traffic |
-
-### Merchant API (`/v1`, `Authorization: Bearer ngk_…`)
-
-| Op | Endpoint | Notes |
-| --- | --- | --- |
-| create | `POST /v1/sessions` | Server-authoritative amount; optional card BIN/last4 fingerprint → inline NoosPulse; `Idempotency-Key` |
-| enroll | `POST /v1/devices/enroll` | Public JWK only (private material rejected); one active key per customer, 409 otherwise |
-| decide | `POST /v1/sessions/:id/decide` | ECDSA P-256 (IEEE-P1363) over the canonical string → `ALLOW` / `HOLD` / `DENY` |
-| unlink | `POST /v1/devices/unlink` | Revokes the active key |
-| policy | `GET /v1/policy` | Active 15-minute snapshots + Pulse thresholds |
-| merchantDecision | `POST /v1/sessions/:id/merchant-decision` | Release / reject a held session |
-| events | `POST /v1/events` | `approved` / `declined` / `gateway_error` telemetry for NoosAI |
-| pulse | `POST /v1/pulse/check` | Stand-alone velocity check |
-
-Idempotency: a replay with the same body returns the stored response (`idempotent-replayed: true`); the same key with a different body returns **HTTP 409**.
-
-Webhooks: `X-NoosGuard-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`, retried with backoff up to 6 times.
-
----
-
-## 4. Development
-
-Requires Node.js `>= 20.18`.
+### 3b. Phát triển trên máy (không cần Docker)
 
 ```bash
 npm install
-npm run dev:server     # NoosGuard API on :8787 (embedded PGlite in ./.data)
-npm run dev            # website + console on :5173 (proxies /api /v1 /sdk to :8787)
-npm run typecheck      # SPA + server
-npm test               # website tests (jsdom)
-npm run test:server    # API tests: signing, idempotency, Pulse, AI maker-checker, Shield, RBAC
-npm run build          # production SPA bundle (served by the server with NG_SERVE_SPA=true)
+npm run dev:server        # API trên :8787 (PostgreSQL nhúng PGlite trong .data/ nếu không đặt NG_DATABASE_URL)
+npm run dev               # giao diện Vite, proxy /api về :8787
 ```
 
-See [`.env.example`](./.env.example) for server configuration (`NG_*`). In `NG_MODE=production` the server refuses to boot with the development secrets key or without explicit seed credentials.
+### 3c. Kiểm thử
+
+```bash
+npm run typecheck
+npm test                  # giao diện
+npm run test:server       # 32 bộ, 200+ ca: API, phân quyền, NoosID, AI, webhook, migration…
+```
+
+Kiểm thử đầu-cuối (`e2e/`, Playwright) chạy 9 hành trình trên địa chỉ thật, từ trang Quản trị →
+Kiểm thử, rồi tự dọn dữ liệu.
+
+## 4. Công nghệ
+
+- **Backend:** Node.js 22, TypeScript, Hono, PostgreSQL 16 (PGlite khi phát triển), Zod, WebAuthn
+  (SimpleWebAuthn), Web Push, Nodemailer.
+- **Frontend:** React 19, React Router 7, Vite, Tailwind CSS 4, MapLibre GL (bản đồ), d3-force/d3-geo
+  (mạng lưới), Framer Motion.
+- **AI:**
+  - NoosAI (tự xây, chạy trong hệ thống, không gửi dữ liệu ra ngoài): hồi quy logistic + cây tăng cường
+    (GBDT) huấn luyện trên nhãn do người duyệt gán; mô hình mới chạy shadow và cần người thứ hai phê duyệt;
+    phát hiện bất thường theo cửa sổ thời gian; phân tích mạng lưới (union-find, lan truyền rủi ro).
+  - Trợ lý AI: Claude (Anthropic Messages API, gọi qua `@anthropic-ai/sdk`) với công cụ chỉ-đọc trên dữ liệu
+    của doanh nghiệp (không gửi email, tên, số thẻ, IP) và công cụ **đề xuất thao tác** chỉ chạy sau khi
+    người dùng bấm Đồng ý. Giới hạn 20 câu hỏi/người/ngày; chỉ trả lời trong phạm vi NoosGuard.
+- **Thanh toán:** Stripe Checkout (test mode), PayPal Orders v2 (sandbox); tranh chấp từ Stripe/PayPal về
+  NoosGuard qua webhook có kiểm chữ ký.
+- **Hạ tầng:** Docker Compose, Caddy, Cloudflare (workers.dev) phía trước; sao lưu `pg_dump` hằng đêm có
+  kiểm tra khôi phục.
+
+## 5. Tài sản & thư viện có sẵn đã dùng
+
+**Thư viện mã nguồn mở** (đều theo giấy phép MIT/ISC/BSD/Apache-2.0, xem `package.json` từng repo):
+hono, @hono/node-server, pg, @electric-sql/pglite, zod, @simplewebauthn/server & browser, web-push,
+nodemailer, qrcode, @anthropic-ai/sdk, react, react-dom, react-router-dom, vite, tailwindcss,
+maplibre-gl, d3-force, d3-geo, topojson-client, world-atlas, framer-motion, @phosphor-icons/react, tsx,
+vitest, Testing Library, Playwright; Amazoo: next, drizzle-orm, stripe, recharts, lucide-react,
+class-variance-authority, clsx, tailwind-merge; shop mẫu: stripe, hono, react.
+
+**Tài sản khác:**
+- Phông chữ Be Vietnam Pro, Chakra Petch, JetBrains Mono (SIL Open Font License, Google Fonts) — tự host.
+- Ranh giới quốc gia: Natural Earth qua gói `world-atlas` (public domain). Bản đồ vẽ bằng MapLibre,
+  không dùng dịch vụ tile bên ngoài.
+- Biểu tượng: Phosphor Icons (MIT), Lucide (ISC).
+- Logo NoosGuard/Noosforge: do nhóm tự thiết kế.
+- Ảnh sản phẩm trong hai shop mẫu chỉ để minh họa.
+- Dịch vụ bên thứ ba ở chế độ thử: Stripe test mode, PayPal sandbox, Anthropic Claude (qua cổng API của
+  nhóm), Cloudflare.
+
+## 6. Công cụ AI đã dùng khi phát triển
+
+- **Claude Code** (Anthropic, model Claude Opus): hỗ trợ viết mã, kiểm thử, rà soát bảo mật, viết tài liệu
+  và dựng phim demo — các commit có dòng `Co-Authored-By: Claude`. Mọi thay đổi do nhóm xem xét và chạy
+  kiểm thử trước khi triển khai.
+- **Claude (Anthropic API)** là một phần của sản phẩm: trợ lý AI trong dashboard và trang quản trị.
+
+## 7. Bảo mật & quyền riêng tư (tóm tắt)
+
+Khóa API chỉ lưu bản băm; bí mật lưu mã hóa (AES-256-GCM); webhook ký HMAC; WebAuthn/passkey; 2FA (TOTP)
+tùy chọn; phân quyền chi tiết theo vai trò + vai trò tùy chỉnh; maker-checker cho chính sách và mô hình;
+CSP, chống CSRF, giới hạn tốc độ; nhật ký kiểm toán cho mọi thao tác (kể cả thao tác do trợ lý AI đề xuất).
+Trợ lý AI không bao giờ nhận email, tên, số thẻ hay IP của khách hàng.
 
 ---
 
-## 5. Amazoo changes
+### English summary
 
-The integration lives in the Amazoo working copy (not pushed upstream yet):
-
-- `src/lib/noosguard/server.ts` — server client, webhook verification, card fingerprint, customer ref
-- `src/lib/noosguard/browser.ts`, `src/components/store/noosguard-checkout.tsx` — SDK loading, device approval dialog, protection panel, card-testing simulator, skimmer demo switch
-- `src/app/api/noosguard/{session,enroll,decide}`, `src/app/api/webhooks/noosguard` — routes
-- `src/app/api/payments/sandbox/[paymentId]/complete` — requires an **ALLOW** verdict bound to the same payment, order and amount when NoosGuard is configured; **HOLD** leaves the payment pending
-- `src/middleware.ts` — CSP report-only on the card page; `Dockerfile` — build args for the public SDK origin / key
-
-Amazoo keeps working unchanged when `NOOSGUARD_URL` is not set.
-
----
-
-## 6. Honest boundaries
-
-- Sandbox only: no live PSP adapter, no settlement, no raw-body PSP callbacks.
-- NoosID keys are browser-level (`extractable=false` in IndexedDB); this does not alone prove unique hardware. StrongBox / App Attest / FIDO2-SPC remain roadmap.
-- NoosAI benchmark figures (87.17 % accuracy etc.) come from 600 synthetic windows; live demo traffic from `demo:traffic` is synthetic and labelled so.
-- NoosShield is telemetry mapped to the intent of PCI DSS v4.0.1 Req. 6.4.3 / 11.6.1 — not a certification.
-- NoosPulse sliding windows run on PostgreSQL; Redis scale-out and bot scoring are roadmap.
-- Console sign-in is password-based; OIDC + hardware MFA is roadmap.
+NoosGuard is an anti-fraud trust layer that runs next to a shop's payment provider. Every order is checked
+before money moves (velocity/botnets, device signature or passkey approval, checkout-page script monitoring,
+ML models and fraud-ring graphs) and is allowed, held for a human, or denied — with an explanation. A Claude
+assistant analyses the business's real data and **performs actions only after the user clicks Agree**, with
+that user's permissions, audited. Run it with Docker Compose (§3a) or locally (§3b); tests in §3c.
+Live links in §1; trial accounts are in the one-page user guide.

@@ -1,6 +1,6 @@
 import type { Db } from '../db';
 import { deliverMail } from './mail';
-import { LOGO_CID, LOGO_PATH, MAIL_KINDS, renderMail, type MailData, type MailKind, type MailLocale } from './mailTemplates';
+import { MAIL_KINDS, renderMail, type MailData, type MailKind, type MailLocale } from './mailTemplates';
 
 /* Template sends with a log. Each send is one row in mail_log (kind, address,
    subject, status, error) — never the body, which can hold one-time links.
@@ -32,7 +32,7 @@ export async function sendTemplate<K extends MailKind>(
   if (undeliverable(to)) {
     error = 'reserved_domain';
   } else if (opts.force || (await kindEnabled(db, kind))) {
-    const r = await deliverMail({ to, subject: m.subject, text: m.text, html: m.html, replyTo: opts.replyTo, attachments: [{ filename: 'noosguard.png', path: LOGO_PATH, cid: LOGO_CID }] });
+    const r = await deliverMail({ to, subject: m.subject, text: m.text, html: m.html, replyTo: opts.replyTo });
     status = r.ok ? 'SENT' : r.error === 'not_configured' ? 'NOT_CONFIGURED' : 'FAILED';
     error = r.ok || r.error === 'not_configured' ? null : (r.error ?? 'unknown');
     messageId = r.messageId ?? null;

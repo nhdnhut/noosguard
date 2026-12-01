@@ -54,6 +54,14 @@ export const noosidVi: NoosidMessages = {
     addPasskey: 'Thêm passkey trên thiết bị này',
     addHint: 'Khôi phục chỉ hoàn tất khi bạn thêm passkey mới.',
   },
+  judge: {
+    open: 'Đăng nhập dành cho giám khảo',
+    title: 'Giám khảo',
+    body: 'Tài khoản NoosID dùng chung cho ban giám khảo. Sau khi vào, thêm passkey trên thiết bị của bạn ở mục Passkey để duyệt thanh toán — mọi lần duyệt đều cần passkey.',
+    user: 'Tên đăng nhập',
+    password: 'Mật khẩu',
+    submit: 'Đăng nhập',
+  },
   tabs: { approvals: 'Duyệt', devices: 'Passkey', cards: 'Thẻ', shops: 'Cửa hàng', account: 'Tài khoản' },
   push: {
     title: 'Thông báo khi cần duyệt',

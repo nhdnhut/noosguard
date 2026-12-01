@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { AppearanceTab, PasswordPanel, ProfileTab } from './AccountTabs';
 import { DeviceMobile, ShieldCheck, SignOut } from '@phosphor-icons/react';
 import { api } from '../../../console/api';
 import { usePoll } from '../../../console/usePoll';
@@ -33,11 +35,41 @@ export default function AdminAccountPage() {
   const [codes, setCodes] = useState<string[] | null>(null);
   const [off, setOff] = useState({ password: '', code: '' });
   useDocumentMeta({ title: `${a.title} | NoosGuard`, description: a.subtitle, canonicalPath: '/admin/account' });
+  const [params, setParams] = useSearchParams();
+  const TABS = ['profile', 'security', 'appearance'] as const;
+  const tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as (typeof TABS)[number]) : 'profile';
+  const tabBar = (
+    <div role="tablist" aria-label={a.title} className="flex flex-wrap border-b border-[var(--ng-admin-text)]">
+      {TABS.map((k) => (
+        <button
+          key={k}
+          type="button"
+          role="tab"
+          aria-selected={tab === k}
+          onClick={() => setParams(k === 'profile' ? {} : { tab: k }, { replace: true })}
+          className={`-mb-px border-b-2 px-3.5 py-2 text-xs font-semibold ${tab === k ? 'border-[var(--ng-accent)] text-[var(--ng-admin-text)]' : 'border-transparent text-[var(--ng-admin-text-muted)] hover:text-[var(--ng-admin-text)]'}`}
+        >
+          {a.tabs[k]}
+        </button>
+      ))}
+    </div>
+  );
+  if (tab !== 'security') {
+    return (
+      <div className="space-y-5">
+        <PageHeader title={a.title} subtitle={a.subtitle} />
+        {tabBar}
+        {tab === 'profile' ? <ProfileTab /> : <AppearanceTab />}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
       <PageHeader title={a.title} subtitle={a.subtitle} />
+      {tabBar}
       <ErrorNote error={act.error} />
+      <PasswordPanel />
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel title={a.twoFactor} aside={status.data && <Pill tone={status.data.enabled ? 'ok' : 'warn'}>{status.data.enabled ? a.on : a.off}</Pill>}>
           {!status.data ? (

@@ -145,6 +145,8 @@ export const noosid = {
   },
 
   recover: (email: string, code: string) => call('/recover', { email, code }),
+  judgeEnabled: async () => (await call<{ enabled: boolean }>('/judge-login')).enabled,
+  judgeLogin: (username: string, password: string) => call('/judge-login', { username, password }),
 
   async addPasskey(label?: string) {
     const { challengeId, options } = await call<{ challengeId: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkeys/options', {});

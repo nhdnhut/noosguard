@@ -18,6 +18,9 @@ import { createManualProposal, decideProposal, loadProposal, submitProposal, win
 import { audit } from '../services/audit';
 import { dashUrl, mailConfigured, opsUrl } from '../services/mail';
 import { fmtWhen, requestLocale, sendTemplate } from '../services/mailer';
+import { CODE_MINUTES, issueCode, loadMedia, mediaUrl, saveMedia, useCode } from '../services/profile';
+import { platformSettings } from '../services/platformSettings';
+import { isJudge, loginKey } from '../services/judges';
 import { deviceLabel } from '../services/mailTemplates';
 import { issueReset } from '../services/passwords';
 import { runIntegrationCheck } from '../services/integration';
@@ -32,7 +35,9 @@ import { labRoutes } from './lab';
 import { mlRoutes } from './ml';
 import { opsRoutes } from './ops';
 import { platformRoutes } from './platform';
+import { opsPlatformRoutes } from './opsPlatform';
 import { settingsRoutes } from './settings';
+import { assistantRoutes } from './assistant';
 import { caseRoutes } from './cases';
 import { maskDeep, maskText, PII_KEYS_RE } from '../lib/pii';
 import { type BuiltinMemberRole, MEMBER_PERMISSIONS, OWNER_ONLY, STAFF_PERMISSIONS, type StaffRole } from '../lib/permissions';
@@ -55,6 +60,12 @@ const loginByAccountIp = limiter(5, 5 * 60_000);
 const loginByIp = limiter(30, 15 * 60_000);
 const createBusinessByUser = limiter(10, 24 * 3600_000);
 const signupsByIp = new Map<string, { n: number; until: number }>();
+/** Email changes: 3 an hour per person. */
+const emailChangeByUser = (() => {
+  const m = new Map<string, number[]>();
+  const live = (id: string) => (m.get(id) ?? []).filter((t) => t > Date.now() - 3_600_000);
+  return { blocked: (id: string) => live(id).length >= 3, hit: (id: string) => m.set(id, [...live(id), Date.now()]) };
+})();
 const forgotByIp = new Map<string, { n: number; until: number }>();
 const checkRuns = new Map<string, number>();
 
@@ -76,6 +87,8 @@ const MEMBER_ROLES = ['OWNER', 'ADMIN', 'ANALYST', 'APPROVER', 'VIEWER'] as cons
 /** Console paths a shared demo account may not mutate (demo mode only). */
 const DEMO_LOCKED = [
   /\/auth\/password$/,
+  /\/auth\/email(\/verify)?$/,
+  /\/auth\/profile$/,
   /\/tenants\/[^/]+\/members/,
   /\/tenants\/[^/]+\/keys/,
   /\/tenants\/[^/]+\/webhook-secret$/,
@@ -133,9 +146,25 @@ async function mePayload(db: Db, u: ConsoleUser) {
      WHERE m.user_id = $1 ORDER BY m.created_at`,
     [u.id],
   );
+  const [extra] = await db.query<{ avatar_id: string | null; locale: string | null; email_verified_at: string | null; created_at: string; totp: boolean }>(
+    `SELECT avatar_id, locale, email_verified_at, created_at, (totp_enabled_at IS NOT NULL) AS totp FROM users WHERE id=$1`,
+    [u.id],
+  );
   return {
-    user: { id: u.id, email: u.email, name: u.name, role: u.role, platform: isPlatform(u) },
+    user: {
+      id: u.id,
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      platform: isPlatform(u),
+      avatarUrl: mediaUrl(extra?.avatar_id),
+      locale: extra?.locale ?? null,
+      emailVerified: Boolean(extra?.email_verified_at),
+      createdAt: extra?.created_at ?? null,
+      twoFactor: Boolean(extra?.totp),
+    },
     memberships: memberships.map((m) => ({ tenantId: m.tenant_id, role: m.role, name: m.name, slug: m.slug })),
+    notice: (await platformSettings(db)).dashboardNotice,
   };
 }
 
@@ -186,6 +215,20 @@ async function newSigninAlert(db: Db, u: ConsoleUser, ip: string, ua: string, co
   );
 }
 
+const devQuickstartData = (name: string, company: string) => ({
+  name,
+  company,
+  sdkUrl: `${(process.env.NG_SITE_URL || process.env.NG_PUBLIC_URL || dashUrl('')).replace(/\/$/, '')}/sdk/noosguard-node-${SDK_VERSION}.tgz`,
+  docsUrl: dashUrl('/admin/developers?tab=api'),
+  explorerUrl: dashUrl('/admin/developers?tab=explorer'),
+  integrateUrl: dashUrl('/admin/integrate'),
+  keysUrl: dashUrl('/admin/integrations'),
+  sandboxUrl: dashUrl('/admin/developers?tab=sandbox'),
+  webhooksUrl: dashUrl('/admin/developers?tab=webhooks'),
+});
+
+const SDK_VERSION = '1.3.0';
+
 /** Security notice to the account holder (password / two-step changes). */
 async function securityMail(db: Db, userId: string, kind: 'password_changed' | 'twofa_on' | 'twofa_off', extra: { ip?: string; how?: 'settings' | 'reset_link' }, header: (n: string) => string | undefined) {
   const [u] = await db.query<{ email: string; name: string; role: string; locale: string | null }>(`SELECT email, name, role, locale FROM users WHERE id=$1`, [userId]);
@@ -205,20 +248,20 @@ export function consoleRoutes(db: Db) {
   /** Demo accounts to try: always outside production; in production only when
       NG_DEMO_MODE=true (a judged demo). */
   app.get('/public/demo', (c) => {
-    if (!env.demoMode && env.mode === 'production') return c.json({ enabled: false });
-    // Production demo: only the demo business accounts — never platform staff.
-    const listed = env.mode === 'production' ? SEED_USERS.filter((u) => DEMO_ACCOUNTS.includes(u.email)) : SEED_USERS;
+    // Accounts and passwords are never published on a production deployment.
+    if (env.mode === 'production') return c.json({ enabled: false });
     return c.json({
       enabled: true,
       judged: env.demoMode,
       password: env.seedPassword || 'NoosGuard!2026-demo',
-      accounts: listed.map((u) => ({ email: u.email, name: u.name, role: 'membership' in u ? u.membership : u.role })),
+      accounts: SEED_USERS.map((u) => ({ email: u.email, name: u.name, role: 'membership' in u ? u.membership : u.role })),
     });
   });
 
   app.post('/auth/login', async (c) => {
-    const body = parse(z.object({ email: z.string().email(), password: z.string().min(1).max(200) }), await readJson(c));
-    const key = body.email.toLowerCase();
+    // An email, or a judge's user name (no @).
+    const body = parse(z.object({ email: z.string().trim().min(3).max(200), password: z.string().min(1).max(200) }), await readJson(c));
+    const key = loginKey(body.email);
     // Per account+IP (no targeted lockout of the real user from elsewhere) and
     // per IP across accounts (password spraying).
     const ip = clientIp(c);
@@ -302,27 +345,73 @@ export function consoleRoutes(db: Db) {
   });
 
 
-  /** Self-serve signup: a business owner creates an account and a business. */
+  /** Self-serve signup: a business owner creates an account and a business.
+      Where email works (and staff keep it on), the account is created only
+      after the 6-digit code sent to the address is entered. */
+  const signupInput = z.object({
+    // Individual sellers need no company name: their shop is named after them.
+    accountType: z.enum(['BUSINESS', 'INDIVIDUAL']).default('BUSINESS'),
+    company: z.string().trim().max(120).optional(),
+    name: z.string().trim().min(2).max(120),
+    email: z.string().trim().email().max(200),
+    password: z.string().min(10).max(200),
+    website: z.string().trim().max(200).optional(),
+    industry: z.string().trim().max(80).optional(),
+  });
+  type PendingSignup = { accountType: 'BUSINESS' | 'INDIVIDUAL'; company: string; name: string; email: string; passwordHash: string; website: string | null; industry: string | null; locale: 'vi' | 'en' };
+
+  async function createAccount(c: Parameters<typeof setCookie>[0], p: PendingSignup, verified: boolean) {
+    const [exists] = await db.query(`SELECT 1 FROM users WHERE email=$1`, [p.email]);
+    if (exists) throw new ApiError(409, 'email_taken', 'An account with this email already exists. Sign in instead.');
+    const userId = uuid();
+    const tenantId = await db.tx(async (q) => {
+      await q.query(`INSERT INTO users (id, email, name, password_hash, role, locale, email_verified_at) VALUES ($1,$2,$3,$4,'MERCHANT',$5,$6)`, [
+        userId,
+        p.email,
+        p.name,
+        p.passwordHash,
+        p.locale,
+        verified ? new Date().toISOString() : null,
+      ]);
+      let slug = slugify(p.company);
+      const [taken] = await q.query(`SELECT 1 FROM tenants WHERE slug=$1`, [slug]);
+      if (taken) slug = `${slug}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`;
+      const id = await createTenant(q, { id: userId, label: p.email }, { slug, name: p.company, allowedOrigins: [] });
+      await q.query(
+        `UPDATE tenants SET status='ONBOARDING', website=$2, industry=$3, publishable_key_live=$4, account_type=$5,
+           onboarding='{"profile": true}'::jsonb WHERE id=$1`,
+        [id, p.website, p.industry, `ngp_live_${randomToken(16)}`, p.accountType],
+      );
+      await q.query(`INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1,$2,'OWNER')`, [id, userId]);
+      await audit(q, { id: userId, label: p.email }, 'account.signup', { tenantId: id, target: p.company, detail: { accountType: p.accountType, emailVerified: verified } });
+      return id;
+    });
+    void sendTemplate(
+      db,
+      'welcome',
+      p.email,
+      { name: p.name, company: p.company, loginUrl: dashUrl('/admin'), accountType: p.accountType, integrateUrl: dashUrl('/admin/integrate'), docsUrl: dashUrl('/admin/developers'), settingsUrl: dashUrl('/admin/integrations') },
+      { locale: p.locale, userId },
+    );
+    await startSession(db, c, userId);
+    return { ...(await mePayload(db, { id: userId, email: p.email, name: p.name, role: 'MERCHANT' })), tenantId };
+  }
+
+  const sendSignupCode = async (p: PendingSignup) => {
+    const { id, code } = await issueCode(db, 'signup', p.email, { payload: p });
+    await sendTemplate(db, 'signup_code', p.email, { name: p.name, code, minutes: CODE_MINUTES }, { locale: p.locale, force: true });
+    return id;
+  };
+
   app.post('/auth/signup', async (c) => {
     const ip = clientIp(c);
     const lim = signupsByIp.get(ip);
     if (lim && lim.n >= 5 && lim.until > Date.now()) {
       return c.json({ error: { code: 'rate_limited', message: 'Too many sign-ups from this network. Try again later.' } }, 429);
     }
-    const raw = (await readJson(c)) as Record<string, unknown>;
-    const body = parse(
-      z.object({
-        // Individual sellers need no company name: their shop is named after them.
-        accountType: z.enum(['BUSINESS', 'INDIVIDUAL']).default('BUSINESS'),
-        company: z.string().trim().max(120).optional(),
-        name: z.string().trim().min(2).max(120),
-        email: z.string().trim().email().max(200),
-        password: z.string().min(10).max(200),
-        website: z.string().trim().max(200).optional(),
-        industry: z.string().trim().max(80).optional(),
-      }),
-      raw,
-    );
+    const settings = await platformSettings(db);
+    if (!settings.signupsOpen) throw new ApiError(403, 'signups_closed', 'New sign-ups are paused. Contact NoosGuard to open an account.');
+    const body = parse(signupInput, (await readJson(c)) as Record<string, unknown>);
     const company = body.company && body.company.length >= 2 ? body.company : body.accountType === 'INDIVIDUAL' ? `${body.name} (shop)` : '';
     if (!company) throw new ApiError(400, 'company_required', 'Enter your business name.');
     const website = body.website ? normalizeWebsite(body.website) : null;
@@ -330,34 +419,41 @@ export function consoleRoutes(db: Db) {
     const email = body.email.toLowerCase();
     const [exists] = await db.query(`SELECT 1 FROM users WHERE email=$1`, [email]);
     if (exists) throw new ApiError(409, 'email_taken', 'An account with this email already exists. Sign in instead.');
-
-    const userId = uuid();
-    const tenantId = await db.tx(async (q) => {
-      await q.query(`INSERT INTO users (id, email, name, password_hash, role) VALUES ($1,$2,$3,$4,'MERCHANT')`, [
-        userId,
-        email,
-        body.name,
-        hashPassword(body.password),
-      ]);
-      let slug = slugify(company);
-      const [taken] = await q.query(`SELECT 1 FROM tenants WHERE slug=$1`, [slug]);
-      if (taken) slug = `${slug}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`;
-      const id = await createTenant(q, { id: userId, label: email }, { slug, name: company, allowedOrigins: [] });
-      await q.query(
-        `UPDATE tenants SET status='ONBOARDING', website=$2, industry=$3, publishable_key_live=$4, account_type=$5,
-           onboarding='{"profile": true}'::jsonb WHERE id=$1`,
-        [id, website, body.industry ?? null, `ngp_live_${randomToken(16)}`, body.accountType],
-      );
-      await q.query(`INSERT INTO tenant_members (tenant_id, user_id, role) VALUES ($1,$2,'OWNER')`, [id, userId]);
-      await audit(q, { id: userId, label: email }, 'account.signup', { tenantId: id, target: company, detail: { accountType: body.accountType } });
-      return id;
-    });
     signupsByIp.set(ip, { n: (lim && lim.until > Date.now() ? lim.n : 0) + 1, until: Date.now() + 60 * 60_000 });
-    const locale = requestLocale((n) => c.req.header(n));
-    await db.query(`UPDATE users SET locale=$2 WHERE id=$1`, [userId, locale]);
-    void sendTemplate(db, 'welcome', email, { name: body.name, company, loginUrl: dashUrl('/admin'), accountType: body.accountType }, { locale, userId });
-    await startSession(db, c, userId);
-    return c.json({ ...(await mePayload(db, { id: userId, email, name: body.name, role: 'MERCHANT' })), tenantId }, 201);
+    const pending: PendingSignup = {
+      accountType: body.accountType,
+      company,
+      name: body.name,
+      email,
+      passwordHash: hashPassword(body.password),
+      website,
+      industry: body.industry ?? null,
+      locale: requestLocale((n) => c.req.header(n)) === 'en' ? 'en' : 'vi',
+    };
+    if (mailConfigured() && settings.signupEmailCode) {
+      const verificationId = await sendSignupCode(pending);
+      return c.json({ verify: true, verificationId, email, minutes: CODE_MINUTES }, 202);
+    }
+    return c.json(await createAccount(c, pending, false), 201);
+  });
+
+  app.post('/auth/signup/verify', async (c) => {
+    const body = parse(z.object({ verificationId: z.string().uuid(), code: z.string().trim().max(12) }), await readJson(c));
+    const r = await useCode<PendingSignup>(db, 'signup', body.verificationId, body.code.replace(/\s+/g, ''));
+    return c.json(await createAccount(c, r.payload, true), 201);
+  });
+
+  /** A new code for a sign-up waiting for one (at most one a minute). */
+  app.post('/auth/signup/resend', async (c) => {
+    const body = parse(z.object({ verificationId: z.string().uuid() }), await readJson(c));
+    const [row] = await db.query<{ payload_enc: string | null; recent: boolean }>(
+      `SELECT payload_enc, (created_at > NOW() - interval '60 seconds') AS recent FROM email_codes WHERE id=$1 AND purpose='signup' AND used_at IS NULL AND expires_at > NOW() - interval '1 day'`,
+      [body.verificationId],
+    );
+    if (!row?.payload_enc) throw new ApiError(400, 'code_invalid', 'Start the sign-up again.');
+    if (row.recent) throw new ApiError(429, 'rate_limited', 'Wait a minute before asking for another code.');
+    const verificationId = await sendSignupCode(JSON.parse(decryptSecret(row.payload_enc)) as PendingSignup);
+    return c.json({ verificationId, minutes: CODE_MINUTES });
   });
 
   /** Completes a one-time password link issued by NoosGuard staff. */
@@ -434,7 +530,9 @@ export function consoleRoutes(db: Db) {
     const token = getCookie(c, COOKIE);
     if (token) await db.query(`DELETE FROM console_sessions WHERE token_hash=$1`, [sha256Hex(token)]);
     deleteCookie(c, COOKIE, { path: '/' });
-    c.header('clear-site-data', '"cache"');
+    // No Clear-Site-Data: in a browser with a large cache it can hold this
+    // response for a long time and sign-out looks broken. API answers are
+    // never cached (no-store), so there is nothing to clear.
     return c.json({ ok: true });
   });
 
@@ -508,6 +606,8 @@ export function consoleRoutes(db: Db) {
   /** Step 1: a new secret for the authenticator app (not active until a code confirms it). */
   app.post('/auth/2fa/setup', async (c) => {
     const u = c.get('user');
+    // Shared jury accounts: one person must not lock the others out.
+    if (isJudge(u.email)) throw new ApiError(403, 'shared_account', 'This is a shared jury account: its email, password and two-step sign-in cannot be changed.');
     const [cur] = await db.query<{ totp_enabled_at: string | null }>(`SELECT totp_enabled_at FROM users WHERE id=$1`, [u.id]);
     if (cur.totp_enabled_at) throw conflict('Two-step sign-in is already on. Turn it off first to change the app.');
     const secret = newTotpSecret();
@@ -520,6 +620,8 @@ export function consoleRoutes(db: Db) {
   /** Step 2: the first code turns it on and returns ten one-time recovery codes (shown once). */
   app.post('/auth/2fa/enable', async (c) => {
     const u = c.get('user');
+    // Shared jury accounts: one person must not lock the others out.
+    if (isJudge(u.email)) throw new ApiError(403, 'shared_account', 'This is a shared jury account: its email, password and two-step sign-in cannot be changed.');
     const body = parse(z.object({ code: z.string().trim().regex(/^\d{6}$/) }), await readJson(c));
     const [row] = await db.query<{ totp_secret_enc: string | null; totp_enabled_at: string | null }>(`SELECT totp_secret_enc, totp_enabled_at FROM users WHERE id=$1`, [u.id]);
     if (row.totp_enabled_at) throw conflict('Two-step sign-in is already on.');
@@ -575,6 +677,8 @@ export function consoleRoutes(db: Db) {
 
   app.post('/auth/password', async (c) => {
     const u = c.get('user');
+    // Shared jury accounts: one person must not lock the others out.
+    if (isJudge(u.email)) throw new ApiError(403, 'shared_account', 'This is a shared jury account: its email, password and two-step sign-in cannot be changed.');
     const body = parse(z.object({ current: z.string(), next: z.string().min(12).max(200) }), await readJson(c));
     const [row] = await db.query<{ password_hash: string }>(`SELECT password_hash FROM users WHERE id=$1`, [u.id]);
     if (!verifyPassword(body.current, row.password_hash)) throw badRequest('Current password is incorrect.');
@@ -586,6 +690,89 @@ export function consoleRoutes(db: Db) {
     return c.json({ ok: true });
   });
 
+  /* --------------------------------------------------------- profile */
+
+  app.patch('/auth/profile', async (c) => {
+    const u = c.get('user');
+    const body = parse(z.object({ name: z.string().trim().min(2).max(120).optional(), locale: z.enum(['vi', 'en']).optional() }), await readJson(c));
+    if (body.name !== undefined) await db.query(`UPDATE users SET name=$2 WHERE id=$1`, [u.id, body.name]);
+    if (body.locale !== undefined) await db.query(`UPDATE users SET locale=$2 WHERE id=$1`, [u.id, body.locale]);
+    await audit(db, { id: u.id, label: u.email }, 'account.profile_updated', { detail: { name: body.name !== undefined, locale: body.locale } });
+    const [fresh] = await db.query<ConsoleUser>(`SELECT id, email, name, role FROM users WHERE id=$1`, [u.id]);
+    return c.json(await mePayload(db, fresh));
+  });
+
+  app.put('/auth/avatar', async (c) => {
+    const u = c.get('user');
+    const body = parse(z.object({ image: z.string().min(20).max(1_500_000) }), await readJson(c));
+    const id = await saveMedia(db, 'avatar', body.image, u.id);
+    const [old] = await db.query<{ avatar_id: string | null }>(`SELECT avatar_id FROM users WHERE id=$1`, [u.id]);
+    await db.query(`UPDATE users SET avatar_id=$2 WHERE id=$1`, [u.id, id]);
+    if (old?.avatar_id) await db.query(`DELETE FROM media WHERE id=$1`, [old.avatar_id]);
+    await audit(db, { id: u.id, label: u.email }, 'account.avatar_updated');
+    return c.json({ avatarUrl: mediaUrl(id) });
+  });
+
+  app.delete('/auth/avatar', async (c) => {
+    const u = c.get('user');
+    const [old] = await db.query<{ avatar_id: string | null }>(`SELECT avatar_id FROM users WHERE id=$1`, [u.id]);
+    await db.query(`UPDATE users SET avatar_id=NULL WHERE id=$1`, [u.id]);
+    if (old?.avatar_id) await db.query(`DELETE FROM media WHERE id=$1`, [old.avatar_id]);
+    return c.json({ avatarUrl: null });
+  });
+
+  /** Images for signed-in people (avatars, logos), by unguessable id. */
+  app.get('/media/:id', async (c) => {
+    const m = await loadMedia(db, c.req.param('id'));
+    if (!m) throw notFound('Image not found.');
+    return new Response(new Uint8Array(m.bytes), {
+      headers: {
+        'content-type': m.mime,
+        'cache-control': 'private, max-age=86400, immutable',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'none'; sandbox",
+      },
+    });
+  });
+
+  /** Step 1 of an email change: password, then a code to the new address. */
+  app.post('/auth/email', async (c) => {
+    const u = c.get('user');
+    // Shared jury accounts: one person must not lock the others out.
+    if (isJudge(u.email)) throw new ApiError(403, 'shared_account', 'This is a shared jury account: its email, password and two-step sign-in cannot be changed.');
+    const body = parse(z.object({ newEmail: z.string().trim().email().max(200), password: z.string().min(1).max(200) }), await readJson(c));
+    const newEmail = body.newEmail.toLowerCase();
+    if (emailChangeByUser.blocked(u.id)) throw new ApiError(429, 'rate_limited', 'Too many email changes. Try again in an hour.');
+    const [row] = await db.query<{ password_hash: string; locale: string | null }>(`SELECT password_hash, locale FROM users WHERE id=$1`, [u.id]);
+    if (!verifyPassword(body.password, row.password_hash)) throw badRequest('Current password is incorrect.');
+    if (newEmail === u.email.toLowerCase()) throw badRequest('This is already your email.');
+    const [taken] = await db.query(`SELECT 1 FROM users WHERE email=$1`, [newEmail]);
+    if (taken) throw new ApiError(409, 'email_taken', 'Another account uses this email.');
+    if (!mailConfigured()) throw new ApiError(503, 'mail_off', 'Email is not configured here, so a new address cannot be confirmed. Ask NoosGuard support.');
+    emailChangeByUser.hit(u.id);
+    const { id, code } = await issueCode(db, 'email_change', newEmail, { userId: u.id, payload: { newEmail } });
+    await sendTemplate(db, 'email_change_code', newEmail, { name: u.name, code, minutes: CODE_MINUTES, newEmail }, { locale: row.locale, userId: u.id, force: true });
+    await audit(db, { id: u.id, label: u.email }, 'account.email_change_requested', { detail: { to: newEmail } });
+    return c.json({ verificationId: id, email: newEmail, minutes: CODE_MINUTES });
+  });
+
+  /** Step 2: the code from the new address switches the sign-in email. */
+  app.post('/auth/email/verify', async (c) => {
+    const u = c.get('user');
+    const body = parse(z.object({ verificationId: z.string().uuid(), code: z.string().trim().max(12) }), await readJson(c));
+    const r = await useCode<{ newEmail: string }>(db, 'email_change', body.verificationId, body.code.replace(/\s+/g, ''), u.id);
+    const newEmail = r.payload.newEmail;
+    const [taken] = await db.query(`SELECT 1 FROM users WHERE email=$1`, [newEmail]);
+    if (taken) throw new ApiError(409, 'email_taken', 'Another account uses this email.');
+    const [row] = await db.query<{ email: string; name: string; locale: string | null }>(`SELECT email, name, locale FROM users WHERE id=$1`, [u.id]);
+    await db.query(`UPDATE users SET email=$2, email_verified_at=NOW() WHERE id=$1`, [u.id, newEmail]);
+    await audit(db, { id: u.id, label: newEmail }, 'account.email_changed', { detail: { from: row.email, to: newEmail } });
+    const data = { name: row.name, oldEmail: row.email, newEmail, when: fmtWhen(), accountUrl: accountUrlFor(u) };
+    void sendTemplate(db, 'email_changed', row.email, data, { locale: row.locale, userId: u.id });
+    void sendTemplate(db, 'email_changed', newEmail, data, { locale: row.locale, userId: u.id });
+    return c.json(await mePayload(db, { ...u, email: newEmail }));
+  });
+
   /* ------------------------------------------------------- businesses */
 
   app.get('/tenants', async (c) => {
@@ -593,7 +780,7 @@ export function consoleRoutes(db: Db) {
     const rows = await db.query(
       `SELECT t.id, t.slug, t.name, t.kind, t.account_type, t.suspended_at, t.suspended_reason, t.status, t.plan, t.industry, t.website, t.country, t.monthly_volume,
          t.onboarding, t.modules, t.publishable_key, t.publishable_key_live, t.webhook_url, t.allowed_origins,
-         t.pulse_config, t.created_at, t.require_2fa, m.role AS member_role, r.name AS custom_role, r.permissions AS custom_permissions,
+         t.pulse_config, t.created_at, t.require_2fa, t.logo_id, t.legal_name, t.tax_id, t.address, t.phone, t.support_email, m.role AS member_role, r.name AS custom_role, r.permissions AS custom_permissions,
          (t.webhook_secret_enc IS NOT NULL) AS has_webhook_secret,
          (SELECT COUNT(*) FROM api_keys k WHERE k.tenant_id=t.id AND k.revoked_at IS NULL) AS active_keys,
          (SELECT COUNT(*) FROM sites s WHERE s.tenant_id=t.id) AS sites,
@@ -611,7 +798,7 @@ export function consoleRoutes(db: Db) {
       const staff = isPlatform(u) ? STAFF_PERMISSIONS[u.role as StaffRole] : [];
       let permissions = [...new Set([...own, ...staff])];
       if (row.suspended_at && !isPlatform(u)) permissions = permissions.filter((p) => p === 'sessions.read' || p === 'audit.read' || p === 'customers.pii');
-      return { ...r, permissions };
+      return { ...r, logo_url: mediaUrl((r as { logo_id: string | null }).logo_id), permissions };
     });
     return c.json({ tenants: withPerms, pulseDefaults: DEFAULT_PULSE });
   });
@@ -621,8 +808,9 @@ export function consoleRoutes(db: Db) {
     // Each business can run heavy Lab jobs; cap how many one person creates (E-07).
     if (!isPlatform(u)) {
       const [{ n }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM tenant_members WHERE user_id=$1 AND role='OWNER'`, [u.id]);
-      if (Number(n) >= 5 || createBusinessByUser.blocked(u.id)) {
-        throw badRequest('Business limit reached for this account (5). Contact NoosGuard to raise it.');
+      const cap = (await platformSettings(db)).maxBusinessesPerOwner;
+      if (Number(n) >= cap || createBusinessByUser.blocked(u.id)) {
+        throw badRequest(`Business limit reached for this account (${cap}). Contact NoosGuard to raise it.`);
       }
       createBusinessByUser.hit(u.id);
     }
@@ -660,6 +848,12 @@ export function consoleRoutes(db: Db) {
     const body = parse(
       z.object({
         name: z.string().min(2).max(120).optional(),
+        legalName: z.string().trim().max(200).nullable().optional(),
+        taxId: z.string().trim().max(40).nullable().optional(),
+        address: z.string().trim().max(300).nullable().optional(),
+        phone: z.string().trim().max(40).regex(/^[0-9+().\s-]*$/, 'Use digits, spaces and + ( ) - only.').nullable().optional(),
+        supportEmail: z.string().trim().email().max(200).nullable().optional().or(z.literal('').transform(() => null)),
+        accountType: z.enum(['BUSINESS', 'INDIVIDUAL']).optional(),
         industry: z.string().max(80).nullable().optional(),
         website: z.string().max(200).nullable().optional(),
         country: z.string().length(2).optional(),
@@ -686,6 +880,12 @@ export function consoleRoutes(db: Db) {
     const set = async (col: string, val: unknown, cast = '') =>
       db.query(`UPDATE tenants SET ${col}=$2${cast} WHERE id=$1`, [id, val]);
     if (body.name !== undefined) await set('name', body.name);
+    if (body.legalName !== undefined) await set('legal_name', body.legalName || null);
+    if (body.taxId !== undefined) await set('tax_id', body.taxId || null);
+    if (body.address !== undefined) await set('address', body.address || null);
+    if (body.phone !== undefined) await set('phone', body.phone || null);
+    if (body.supportEmail !== undefined) await set('support_email', body.supportEmail || null);
+    if (body.accountType !== undefined) await set('account_type', body.accountType);
     if (body.industry !== undefined) await set('industry', body.industry);
     if (body.website !== undefined) await set('website', body.website);
     if (body.country !== undefined) await set('country', body.country.toUpperCase());
@@ -784,12 +984,50 @@ export function consoleRoutes(db: Db) {
     return c.json({ keys: rows, publishable: { test: pk.publishable_key, live: pk.publishable_key_live } });
   });
 
+  app.put('/tenants/:id/logo', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const body = parse(z.object({ image: z.string().min(20).max(1_500_000) }), await readJson(c));
+    const id = await saveMedia(db, 'logo', body.image, t.actor.id);
+    const [old] = await db.query<{ logo_id: string | null }>(`SELECT logo_id FROM tenants WHERE id=$1`, [t.tenant.id]);
+    await db.query(`UPDATE tenants SET logo_id=$2 WHERE id=$1`, [t.tenant.id, id]);
+    if (old?.logo_id) await db.query(`DELETE FROM media WHERE id=$1`, [old.logo_id]);
+    await audit(db, t.actor, 'business.logo_updated', { tenantId: t.tenant.id });
+    return c.json({ logoUrl: mediaUrl(id) });
+  });
+
+  app.delete('/tenants/:id/logo', async (c) => {
+    const t = await ctx(c);
+    t.require('manage');
+    const [old] = await db.query<{ logo_id: string | null }>(`SELECT logo_id FROM tenants WHERE id=$1`, [t.tenant.id]);
+    await db.query(`UPDATE tenants SET logo_id=NULL WHERE id=$1`, [t.tenant.id]);
+    if (old?.logo_id) await db.query(`DELETE FROM media WHERE id=$1`, [old.logo_id]);
+    return c.json({ logoUrl: null });
+  });
+
+  /** Emails the developer quickstart (API docs, steps, sample) to the person asking. */
+  app.post('/tenants/:id/dev-docs', async (c) => {
+    const t = await ctx(c);
+    if (!mailConfigured()) throw new ApiError(503, 'mail_off', 'Email is not configured here.');
+    const u = c.get('user');
+    const [row] = await db.query<{ locale: string | null }>(`SELECT locale FROM users WHERE id=$1`, [u.id]);
+    const ok = await sendTemplate(db, 'dev_quickstart', u.email, devQuickstartData(u.name, t.tenant.name), { locale: row?.locale, userId: u.id, force: true });
+    return c.json({ ok, to: u.email });
+  });
+
   app.post('/tenants/:id/keys', async (c) => {
     const t = await ctx(c);
     t.require('keys.manage');
     const body = parse(z.object({ label: z.string().min(2).max(80), livemode: z.boolean().default(false) }), await readJson(c));
+    const [{ n: before }] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM api_keys WHERE tenant_id=$1 AND label <> 'API explorer (10 min)'`, [t.tenant.id]);
     const out = await db.tx((q) => issueApiKey(q, t.actor, t.tenant.id, body.label, undefined, body.livemode));
     await db.query(`UPDATE tenants SET onboarding = onboarding || '{"keys": true}'::jsonb WHERE id=$1`, [t.tenant.id]);
+    // The business's first own key: send the developer quickstart once.
+    if (Number(before) === 0 && (await platformSettings(db)).devQuickstartMail) {
+      const u = c.get('user');
+      const [row] = await db.query<{ locale: string | null }>(`SELECT locale FROM users WHERE id=$1`, [u.id]);
+      void sendTemplate(db, 'dev_quickstart', u.email, devQuickstartData(u.name, t.tenant.name), { locale: row?.locale, userId: u.id });
+    }
     return c.json({ ...out, notice: 'This secret is shown once. Store it in your server-side secret manager.' }, 201);
   });
 
@@ -1024,8 +1262,11 @@ export function consoleRoutes(db: Db) {
     const locale = c.req.query('locale') === 'en' ? 'en' : 'vi';
     const detail = await sessionDetail(db, { id: t.tenant.id, livemode: t.livemode }, c.req.param('id'));
     if (!detail) throw notFound('Session not found.');
-    const explanation = await explain(db, detail, t.tenant.id, locale);
-    return c.json({ detail, explanation, copilot: { llm: llmEnabled() }, can: { review: t.can('review'), cases: t.can('cases') } });
+    // Never keep the page waiting on the LLM: after 6 s show the model's own
+    // explanation; Claude's finishes in the background and is cached for next time.
+    const llm = explain(db, detail, t.tenant.id, locale).catch(() => null);
+    const explanation = (await Promise.race([llm, new Promise<null>((r) => setTimeout(() => r(null), 6000))])) ?? (await explain(db, detail, t.tenant.id, locale, false));
+    return c.json({ detail, explanation, copilot: { llm: await llmEnabled(db, t.tenant.id) }, can: { review: t.can('review'), cases: t.can('cases') } });
   });
 
   app.get('/devices', async (c) => {
@@ -1245,11 +1486,13 @@ export function consoleRoutes(db: Db) {
   app.route('/', mlRoutes(db));
   app.route('/', opsRoutes(db));
   app.route('/settings', settingsRoutes(db));
+  app.route('/assistant', assistantRoutes(db));
   app.route('/cases', caseRoutes(db));
   app.route('/dev', developerRoutes(db));
   app.route('/team', teamRoutes(db));
   app.route('/transactions', transactionRoutes(db));
   app.route('/ops', platformRoutes(db));
+  app.route('/ops', opsPlatformRoutes(db));
 
   return app;
 }

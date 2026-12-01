@@ -4,6 +4,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Db } from '../db';
 import { safeEqualHex, sha256Hex, uuid } from '../lib/crypto';
+import { undeliverable } from '../services/mailer';
+import { renewCode } from '../services/profile';
 import { forbidden, notFound, parse, readJson } from '../lib/http';
 
 /* The e2e-runner container talks to NoosGuard over the internal network with
@@ -21,6 +23,20 @@ export function internalRoutes(db: Db) {
     const given = c.req.header('x-ng-runner-token') ?? '';
     if (!token || !safeEqualHex(sha256Hex(given), sha256Hex(token))) throw forbidden('Runner token required.');
     await next();
+  });
+
+  /** End-to-end runs sign up with reserved test addresses (no mailbox): a
+      fresh code for such a pending sign-up. Real addresses are refused. */
+  app.post('/signup-code', async (c) => {
+    const { verificationId } = (await c.req.json().catch(() => ({}))) as { verificationId?: string };
+    const [row] = await db.query<{ email: string; payload_enc: string | null }>(
+      `SELECT email, payload_enc FROM email_codes WHERE id=$1 AND purpose='signup' AND used_at IS NULL AND expires_at > NOW()`,
+      [String(verificationId ?? '')],
+    );
+    if (!row?.payload_enc || !undeliverable(row.email)) throw forbidden('Only pending sign-ups with reserved test addresses.');
+    const code = await renewCode(db, String(verificationId));
+    if (!code) throw forbidden('This sign-up is no longer pending.');
+    return c.json({ verificationId, code });
   });
 
   /** Claim the oldest queued run (null when there is none). */

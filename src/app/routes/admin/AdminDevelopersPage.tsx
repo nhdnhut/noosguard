@@ -397,6 +397,37 @@ function SandboxTab({ spec }: { spec: Spec }) {
   );
 }
 
+/** Emails the developer quickstart (steps, links, sample) to the signed-in person. */
+function SendDocs() {
+  const { t } = useI18n();
+  const d = t.console.developers;
+  const { tenantId, user } = useConsole();
+  const act = useAction();
+  const [sent, setSent] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Btn
+        busy={act.busy === 'docs'}
+        title={d.mailDocsHint}
+        onClick={() =>
+          void act.run('docs', async () => {
+            const r = await api.post<{ ok: boolean; to: string }>(`/tenants/${tenantId}/dev-docs`);
+            setSent(r.ok ? fill(d.mailDocsSent, { email: r.to }) : d.mailDocsFailed);
+          })
+        }
+      >
+        <PaperPlaneTilt size={14} aria-hidden="true" /> {d.mailDocs}
+      </Btn>
+      {(sent || act.error) && (
+        <p role="status" className="max-w-xs text-right text-[11.5px] text-[var(--ng-admin-text-muted)]">
+          {sent ?? (act.error ? `${act.error}` : '')}
+        </p>
+      )}
+      {!sent && !act.error && <p className="text-[11px] text-[var(--ng-admin-text-muted)]">{fill(d.mailDocsTo, { email: user?.email ?? '' })}</p>}
+    </div>
+  );
+}
+
 export default function AdminDevelopersPage() {
   const { t } = useI18n();
   const d = t.console.developers;
@@ -412,7 +443,7 @@ export default function AdminDevelopersPage() {
   });
   return (
     <div className="space-y-5">
-      <PageHeader title={d.title} subtitle={d.subtitle} />
+      <PageHeader title={d.title} subtitle={d.subtitle} aside={<SendDocs />} />
       <div role="tablist" aria-label={d.title} className="flex flex-wrap border border-[var(--ng-admin-border)]">
         {TABS.map((x) => (
           <button

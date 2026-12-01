@@ -5,6 +5,10 @@
 
 export type MailLocale = 'vi' | 'en';
 export type MailKind =
+  | 'signup_code'
+  | 'email_change_code'
+  | 'email_changed'
+  | 'dev_quickstart'
   | 'welcome'
   | 'password_reset'
   | 'password_changed'
@@ -32,12 +36,24 @@ interface Block {
   quote?: string;
   /** Shown in a tinted box under the button: what to do if this was not you. */
   callout?: string;
+  /** A one-time code, shown large in separate cells. */
+  code?: string;
+  /** Numbered steps, each optionally linked. */
+  steps?: Array<{ title: string; body: string; url?: string; link?: string }>;
+  /** A short code sample (monospace box). */
+  snippet?: string;
+  /** Outline buttons next to the main one. */
+  secondary?: Array<{ label: string; url: string }>;
   /** Why this person got the message (footer). */
   reason: string;
 }
 
 /** What each message is for, who gets it, and whether staff may switch it off. */
 export const MAIL_KINDS: Record<MailKind, { audience: 'account' | 'staff' | 'requester' | 'channel'; required: boolean }> = {
+  signup_code: { audience: 'requester', required: true },
+  email_change_code: { audience: 'account', required: true },
+  email_changed: { audience: 'account', required: true },
+  dev_quickstart: { audience: 'account', required: false },
   welcome: { audience: 'account', required: false },
   password_reset: { audience: 'account', required: true },
   password_changed: { audience: 'account', required: true },
@@ -56,94 +72,200 @@ export const MAIL_KINDS: Record<MailKind, { audience: 'account' | 'staff' | 'req
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const safeUrl = (u: string) => (/^https?:\/\//.test(u) ? u : '#');
 
+/* The product's own look ("Gridded Specimen"): white paper on a light grid,
+   1px ink borders, square corners, one Crouwel blue, Chakra Petch display type
+   in capitals for labels and buttons, Be Vietnam Pro for text. Web fonts load
+   where the mail app allows; the fallbacks keep the same shapes. */
 const TONE: Record<Tone, { bar: string; soft: string; ink: string }> = {
-  info: { bar: '#0a5cff', soft: '#eef3ff', ink: '#0a3fb0' },
-  ok: { bar: '#0f9d58', soft: '#e9f7ef', ink: '#0b6b3c' },
-  warn: { bar: '#c77700', soft: '#fff5e5', ink: '#7a4a00' },
-  danger: { bar: '#d93025', soft: '#fdecea', ink: '#9b1c14' },
+  info: { bar: '#0a5cff', soft: '#ecf2ff', ink: '#0047d6' },
+  ok: { bar: '#0f8a45', soft: '#e8f6ee', ink: '#0b6b36' },
+  warn: { bar: '#b26e00', soft: '#fdf3e0', ink: '#7a4a00' },
+  danger: { bar: '#d4343a', soft: '#fdecec', ink: '#b0262c' },
+};
+const INK = '#111111';
+const LINE = '#dfe5ee';
+const MUTED = '#5b6474';
+const BLUE = '#0a5cff';
+const DISPLAY = `'Chakra Petch','Arial Narrow',Arial,Helvetica,sans-serif`;
+const SANS = `'Be Vietnam Pro',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif`;
+const MONO = `'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`;
+
+export interface MailLinks {
+  site: string;
+  dash: string;
+  docs: string;
+  support: string;
+}
+
+const FOOT: Record<MailLocale, { tagline: string; sent: string; help: string; site: string; dash: string; docs: string; support: string; open: string; paste: string; by: string }> = {
+  vi: {
+    tagline: 'Human centered. AI powered.',
+    sent: 'Thư tự động từ NoosGuard. Không chia sẻ link hay mã trong thư.',
+    help: 'Cần hỗ trợ? Trả lời thư này.',
+    site: 'Website',
+    dash: 'Dashboard',
+    docs: 'Tài liệu API',
+    support: 'Liên hệ',
+    open: 'Mở dashboard',
+    paste: 'Nút không mở được? Dán link này vào trình duyệt:',
+    by: 'NoosGuard · bởi NoosForge Lab',
+  },
+  en: {
+    tagline: 'Human centered. AI powered.',
+    sent: 'Automated message from NoosGuard. Do not share the links or codes in it.',
+    help: 'Need help? Reply to this email.',
+    site: 'Website',
+    dash: 'Dashboard',
+    docs: 'API docs',
+    support: 'Contact',
+    open: 'Open dashboard',
+    paste: 'Button not working? Paste this link into your browser:',
+    by: 'NoosGuard · by NoosForge Lab',
+  },
 };
 
-const FOOT: Record<MailLocale, { tagline: string; sent: string; help: string }> = {
-  vi: { tagline: 'Human centered. AI powered.', sent: 'Thư tự động từ NoosGuard — vui lòng không chia sẻ link trong thư.', help: 'Cần hỗ trợ? Trả lời thư này.' },
-  en: { tagline: 'Human centered. AI powered.', sent: 'Automated message from NoosGuard — do not share the links in it.', help: 'Need help? Reply to this email.' },
-};
+const btn = (label: string, url: string, kind: 'primary' | 'outline', color = BLUE) =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;margin:0 8px 8px 0;"><tr><td style="background:${kind === 'primary' ? color : '#ffffff'};border:1px solid ${color};">
+<a href="${esc(safeUrl(url))}" style="display:inline-block;padding:12px 20px;font:600 13px/1 ${DISPLAY};letter-spacing:.06em;text-transform:uppercase;color:${kind === 'primary' ? '#ffffff' : color};text-decoration:none;">${esc(label)}</a>
+</td></tr></table>`;
 
-function layout(b: Block, locale: MailLocale, logoSrc: string): string {
+function layout(b: Block, locale: MailLocale, logoSrc: string, links: MailLinks): string {
   const t = TONE[b.tone];
   const f = FOOT[locale];
-  const font = `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif`;
-  const p = (s: string) => `<p style="margin:0 0 14px;font:15px/1.6 ${font};color:#2b3340;">${esc(s)}</p>`;
+  const p = (s: string) => `<p style="margin:0 0 14px;font:15px/1.65 ${SANS};color:#2a313c;">${esc(s)}</p>`;
+  const label = (_s: string, color = MUTED) => `font:600 11px/1.3 ${DISPLAY};letter-spacing:.1em;text-transform:uppercase;color:${color};`;
+  const code = b.code
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 18px;"><tr>
+${b.code
+  .split('')
+  .map((ch) => `<td style="width:44px;height:54px;border:1px solid ${INK};text-align:center;vertical-align:middle;font:700 28px/1 ${MONO};color:${INK};">${esc(ch)}</td><td style="width:6px;font-size:0;">&nbsp;</td>`)
+  .join('')}
+</tr></table>`
+    : '';
   const facts = b.facts?.length
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;border:1px solid #e3e8ef;border-radius:8px;border-collapse:separate;">
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 20px;border:1px solid ${LINE};border-collapse:collapse;">
 ${b.facts
   .map(
-    ([k, v], i) => `<tr><td style="padding:10px 14px;${i ? 'border-top:1px solid #e3e8ef;' : ''}font:600 12px/1.4 ${font};color:#5b6573;text-transform:uppercase;letter-spacing:.04em;width:38%;vertical-align:top;">${esc(k)}</td>
-<td style="padding:10px 14px;${i ? 'border-top:1px solid #e3e8ef;' : ''}font:14px/1.5 ${font};color:#111827;word-break:break-word;">${esc(v)}</td></tr>`,
+    ([k, v]) => `<tr><td style="padding:10px 14px;border-top:1px solid ${LINE};${label(k)}width:36%;vertical-align:top;background:#f5f7fa;">${esc(k)}</td>
+<td style="padding:10px 14px;border-top:1px solid ${LINE};font:14px/1.5 ${SANS};color:${INK};word-break:break-word;">${esc(v)}</td></tr>`,
   )
   .join('\n')}
 </table>`
     : '';
-  const quote = b.quote
-    ? `<div style="margin:4px 0 18px;padding:12px 16px;border-left:3px solid #c9d2de;background:#f7f9fc;font:14px/1.6 ${font};color:#2b3340;white-space:pre-wrap;">${esc(b.quote)}</div>`
+  const steps = b.steps?.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px;border-collapse:collapse;">
+${b.steps
+  .map(
+    (st, i) => `<tr><td style="width:44px;padding:12px 0;border-top:1px solid ${LINE};vertical-align:top;">
+<div style="width:30px;height:30px;background:${BLUE};color:#ffffff;text-align:center;font:700 13px/30px ${DISPLAY};">${String(i + 1).padStart(2, '0')}</div></td>
+<td style="padding:12px 0;border-top:1px solid ${LINE};vertical-align:top;">
+<div style="font:600 14px/1.4 ${SANS};color:${INK};">${esc(st.title)}</div>
+<div style="margin-top:3px;font:13.5px/1.55 ${SANS};color:${MUTED};">${esc(st.body)}</div>
+${st.url ? `<a href="${esc(safeUrl(st.url))}" style="display:inline-block;margin-top:6px;font:600 12px/1 ${DISPLAY};letter-spacing:.06em;text-transform:uppercase;color:${BLUE};text-decoration:none;">${esc(st.link ?? f.open)} &rarr;</a>` : ''}
+</td></tr>`,
+  )
+  .join('\n')}
+</table>`
     : '';
-  const cta = b.cta
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px;"><tr><td style="border-radius:8px;background:${t.bar};">
-<a href="${esc(safeUrl(b.cta.url))}" style="display:inline-block;padding:13px 26px;font:600 15px/1 ${font};color:#ffffff;text-decoration:none;border-radius:8px;">${esc(b.cta.label)}</a>
-</td></tr></table>
-<p style="margin:0 0 18px;font:12px/1.5 ${font};color:#6b7480;">${locale === 'vi' ? 'Nút không mở được? Dán link này vào trình duyệt:' : 'Button not working? Paste this link into your browser:'}<br><a href="${esc(safeUrl(b.cta.url))}" style="color:${t.ink};word-break:break-all;">${esc(safeUrl(b.cta.url))}</a></p>`
+  const snippet = b.snippet
+    ? `<div style="margin:4px 0 20px;padding:14px 16px;background:#0b1020;border-left:3px solid ${BLUE};font:12.5px/1.6 ${MONO};color:#e6edf7;white-space:pre-wrap;word-break:break-word;">${esc(b.snippet)}</div>`
+    : '';
+  const quote = b.quote
+    ? `<div style="margin:4px 0 18px;padding:12px 16px;border-left:3px solid ${INK};background:#f5f7fa;font:14px/1.6 ${SANS};color:#2a313c;white-space:pre-wrap;">${esc(b.quote)}</div>`
+    : '';
+  const buttons =
+    b.cta || b.secondary?.length
+      ? `<div style="margin:10px 0 14px;">${b.cta ? btn(b.cta.label, b.cta.url, 'primary', t.bar === BLUE ? BLUE : t.bar) : ''}${(b.secondary ?? []).map((x) => btn(x.label, x.url, 'outline')).join('')}</div>`
+      : '';
+  const paste = b.cta
+    ? `<p style="margin:0 0 18px;font:12px/1.5 ${SANS};color:${MUTED};">${esc(f.paste)}<br><a href="${esc(safeUrl(b.cta.url))}" style="color:${BLUE};word-break:break-all;">${esc(safeUrl(b.cta.url))}</a></p>`
     : '';
   const callout = b.callout
-    ? `<div style="margin:0 0 18px;padding:12px 16px;border-radius:8px;background:${t.soft};font:14px/1.55 ${font};color:${t.ink};">${esc(b.callout)}</div>`
+    ? `<div style="margin:0 0 18px;padding:12px 16px;border:1px solid ${t.bar};background:${t.soft};font:14px/1.55 ${SANS};color:${t.ink};">${esc(b.callout)}</div>`
     : '';
+  const footLink = (lbl: string, url: string) => `<a href="${esc(safeUrl(url))}" style="${label(lbl, BLUE)}text-decoration:none;">${esc(lbl)}</a>`;
   return `<!doctype html>
-<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(b.title)}</title></head>
-<body style="margin:0;padding:0;background:#f2f4f8;">
+<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(b.title)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body style="margin:0;padding:0;background:#eef2f7;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${esc(b.preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f4f8;"><tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;">
-<tr><td style="padding:0 4px 14px;">
-  <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td style="vertical-align:middle;"><img src="${esc(logoSrc)}" width="38" height="32" alt="NoosGuard" style="display:block;width:38px;height:32px;border:0;outline:none;"></td>
-    <td style="padding-left:10px;vertical-align:middle;">
-      <div style="font:800 16px/1 ${font};letter-spacing:.08em;color:#0b1220;">NOOSGUARD</div>
-      <div style="margin-top:4px;font:600 9.5px/1 ${font};letter-spacing:.16em;color:#5b6573;">BY NOOSFORGE</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7;background-image:linear-gradient(#e3e9f1 1px,transparent 1px),linear-gradient(90deg,#e3e9f1 1px,transparent 1px);background-size:24px 24px;"><tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
+<tr><td style="padding:0 0 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+    <td style="vertical-align:middle;">
+      <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+        <td style="vertical-align:middle;"><a href="${esc(safeUrl(links.site))}"><img src="${esc(logoSrc)}" width="39" height="32" alt="NoosGuard" style="display:block;width:39px;height:32px;border:0;outline:none;"></a></td>
+        <td style="padding-left:10px;vertical-align:middle;">
+          <div style="font:700 17px/1 ${DISPLAY};letter-spacing:.1em;color:${INK};">NOOSGUARD</div>
+          <div style="margin-top:4px;font:600 9px/1 ${DISPLAY};letter-spacing:.2em;color:${MUTED};">BY NOOSFORGE LAB</div>
+        </td>
+      </tr></table>
     </td>
+    <td align="right" style="vertical-align:middle;"><a href="${esc(safeUrl(links.dash))}" style="display:inline-block;padding:7px 10px;border:1px solid ${INK};background:#ffffff;font:600 10.5px/1 ${DISPLAY};letter-spacing:.08em;text-transform:uppercase;color:${INK};text-decoration:none;">${esc(f.dash)}</a></td>
   </tr></table>
 </td></tr>
-<tr><td style="background:#ffffff;border-radius:12px;border:1px solid #e3e8ef;overflow:hidden;">
+<tr><td style="background:#ffffff;border:1px solid ${INK};">
   <div style="height:4px;background:${t.bar};font-size:0;line-height:0;">&nbsp;</div>
-  <div style="padding:30px 30px 14px;">
-    <p style="margin:0 0 8px;font:700 11px/1.4 ${font};letter-spacing:.12em;text-transform:uppercase;color:${t.ink};">${esc(b.eyebrow)}</p>
-    <h1 style="margin:0 0 18px;font:700 23px/1.3 ${font};color:#0b1220;">${esc(b.title)}</h1>
+  <div style="padding:28px 30px 12px;">
+    <p style="margin:0 0 10px;${label(b.eyebrow, t.ink)}"><span style="display:inline-block;width:8px;height:8px;background:${t.bar};margin-right:8px;vertical-align:1px;"></span>${esc(b.eyebrow)}</p>
+    <h1 style="margin:0 0 18px;font:700 24px/1.25 ${DISPLAY};color:${INK};">${esc(b.title)}</h1>
     ${b.paragraphs.map(p).join('\n    ')}
+    ${code}
     ${quote}
     ${facts}
-    ${cta}
+    ${steps}
+    ${snippet}
+    ${buttons}
+    ${paste}
     ${callout}
   </div>
 </td></tr>
-<tr><td style="padding:18px 6px 0;font:12px/1.6 ${font};color:#7a8391;">
-  <p style="margin:0 0 6px;">${esc(b.reason)}</p>
-  <p style="margin:0 0 6px;">${esc(f.sent)} ${esc(f.help)}</p>
-  <p style="margin:0;font-weight:700;letter-spacing:.04em;color:#0a5cff;">${esc(f.tagline)}</p>
+<tr><td style="padding:16px 2px 0;">
+  <p style="margin:0 0 12px;">${footLink(f.site, links.site)}<span style="color:#9aa4b2;"> &nbsp;/&nbsp; </span>${footLink(f.dash, links.dash)}<span style="color:#9aa4b2;"> &nbsp;/&nbsp; </span>${footLink(f.docs, links.docs)}<span style="color:#9aa4b2;"> &nbsp;/&nbsp; </span>${footLink(f.support, links.support)}</p>
+  <p style="margin:0 0 6px;font:12px/1.6 ${SANS};color:${MUTED};">${esc(b.reason)}</p>
+  <p style="margin:0 0 10px;font:12px/1.6 ${SANS};color:${MUTED};">${esc(f.sent)} ${esc(f.help)}</p>
+  <p style="margin:0;${label(f.tagline, BLUE)}">${esc(f.tagline)} <span style="color:#9aa4b2;">&middot; ${esc(f.by)}</span></p>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-function plain(b: Block, locale: MailLocale): string {
+function plain(b: Block, locale: MailLocale, links: MailLinks): string {
+  const f = FOOT[locale];
   const lines = [b.title.toUpperCase(), '', ...b.paragraphs.flatMap((x) => [x, ''])];
+  if (b.code) lines.push(`    ${b.code}`, '');
   if (b.quote) lines.push(b.quote.split('\n').map((l) => `> ${l}`).join('\n'), '');
   if (b.facts?.length) lines.push(...b.facts.map(([k, v]) => `${k}: ${v}`), '');
+  if (b.steps?.length) lines.push(...b.steps.flatMap((st, i) => [`${i + 1}. ${st.title} — ${st.body}${st.url ? `\n   ${safeUrl(st.url)}` : ''}`]), '');
+  if (b.snippet) lines.push(b.snippet, '');
   if (b.cta) lines.push(`${b.cta.label}: ${safeUrl(b.cta.url)}`, '');
+  for (const x of b.secondary ?? []) lines.push(`${x.label}: ${safeUrl(x.url)}`);
+  if (b.secondary?.length) lines.push('');
   if (b.callout) lines.push(b.callout, '');
-  lines.push('—', b.reason, FOOT[locale].sent, FOOT[locale].tagline);
+  lines.push('—', b.reason, f.sent, `${f.site}: ${links.site} · ${f.dash}: ${links.dash} · ${f.docs}: ${links.docs}`, f.tagline);
   return lines.join('\n');
 }
+
+/** Matches the integration guide: the SDK installs from this NoosGuard's own address. */
+const devSnippet = (sdkUrl: string) => `npm i ${sdkUrl}
+
+import { NoosGuard } from '@noosguard/node';
+const ng = new NoosGuard({ apiKey: process.env.NOOSGUARD_API_KEY, baseUrl: process.env.NOOSGUARD_URL });
+
+const s = await ng.checkout.start({
+  orderRef: 'ORDER-1001', amountCents: 250000,
+  currency: 'VND', customerRef: 'user:42',
+});`;
 
 /* --------------------------------------------------------------- data */
 
 export interface MailData {
-  welcome: { name: string; company: string; loginUrl: string; accountType?: 'BUSINESS' | 'INDIVIDUAL' };
+  signup_code: { name: string; code: string; minutes: number };
+  email_change_code: { name: string; code: string; minutes: number; newEmail: string };
+  email_changed: { name: string; oldEmail: string; newEmail: string; when: string; accountUrl: string };
+  dev_quickstart: { name: string; company: string; sdkUrl: string; docsUrl: string; explorerUrl: string; integrateUrl: string; keysUrl: string; sandboxUrl: string; webhooksUrl: string };
+  welcome: { name: string; company: string; loginUrl: string; accountType?: 'BUSINESS' | 'INDIVIDUAL'; integrateUrl?: string; docsUrl?: string; settingsUrl?: string };
   password_reset: { name: string; resetUrl: string; ip?: string; requestedAt: string };
   password_changed: { name: string; when: string; ip?: string; how: 'settings' | 'reset_link'; accountUrl: string; forgotUrl: string };
   new_signin: { name: string; when: string; ip: string; device: string; country?: string; accountUrl: string; forgotUrl: string };
@@ -162,6 +284,54 @@ type Rendered = { subject: string; html: string; text: string };
 
 const T = {
   vi: {
+    signup_code: (d: MailData['signup_code']): Block => ({
+      tone: 'info',
+      preheader: `Mã xác nhận NoosGuard của bạn: ${d.code}. Hết hạn sau ${d.minutes} phút.`,
+      eyebrow: 'Xác nhận email',
+      title: 'Mã xác nhận đăng ký',
+      paragraphs: [`Chào ${d.name}, nhập mã dưới đây vào trang đăng ký để tạo tài khoản NoosGuard. Mã dùng một lần và hết hạn sau ${d.minutes} phút.`],
+      code: d.code,
+      callout: 'Không phải bạn đăng ký? Bỏ qua thư này: không có tài khoản nào được tạo nếu không nhập mã.',
+      reason: 'Bạn nhận thư này vì email của bạn vừa được dùng để đăng ký NoosGuard.',
+    }),
+    email_change_code: (d: MailData['email_change_code']): Block => ({
+      tone: 'info',
+      preheader: `Mã xác nhận đổi email NoosGuard: ${d.code}.`,
+      eyebrow: 'Đổi email đăng nhập',
+      title: 'Xác nhận email mới',
+      paragraphs: [`Chào ${d.name}, nhập mã dưới đây trong trang Tài khoản để dùng ${d.newEmail} làm email đăng nhập NoosGuard. Mã hết hạn sau ${d.minutes} phút.`],
+      code: d.code,
+      callout: 'Không phải bạn yêu cầu? Bỏ qua thư này: email sẽ không đổi nếu không nhập mã.',
+      reason: 'Bạn nhận thư này vì địa chỉ này vừa được nhập làm email mới cho một tài khoản NoosGuard.',
+    }),
+    email_changed: (d: MailData['email_changed']): Block => ({
+      tone: 'warn',
+      preheader: `Email đăng nhập NoosGuard đã đổi sang ${d.newEmail}.`,
+      eyebrow: 'Cảnh báo bảo mật',
+      title: 'Email đăng nhập đã được đổi',
+      paragraphs: [`Chào ${d.name}, email đăng nhập NoosGuard của bạn vừa được đổi. Từ giờ hãy đăng nhập bằng địa chỉ mới; thư bảo mật cũng sẽ gửi tới đó.`],
+      facts: [['Email cũ', d.oldEmail], ['Email mới', d.newEmail], ['Thời gian', d.when]],
+      cta: { label: 'Xem tài khoản', url: d.accountUrl },
+      callout: 'Không phải bạn đổi? Trả lời thư này ngay để chúng tôi khóa tài khoản và khôi phục email.',
+      reason: 'Thư bảo mật bắt buộc: gửi tới email cũ mỗi khi email đăng nhập thay đổi.',
+    }),
+    dev_quickstart: (d: MailData['dev_quickstart']): Block => ({
+      tone: 'info',
+      preheader: `Tài liệu API và các bước tích hợp NoosGuard cho ${d.company}.`,
+      eyebrow: 'Dành cho nhà phát triển',
+      title: 'Tích hợp NoosGuard trong 4 bước',
+      paragraphs: [`Chào ${d.name}, đây là đường đi ngắn nhất để ${d.company} bảo vệ trang thanh toán bằng NoosGuard. Mọi bước đều chạy được ở chế độ test, không ảnh hưởng tới tiền thật.`],
+      steps: [
+        { title: 'Lấy khóa API test', body: 'Khóa bí mật ngk_test_… chỉ hiện một lần; giữ nó trên server của bạn.', url: d.keysUrl, link: 'API & webhook' },
+        { title: 'Gọi checkout.start từ server', body: 'Tạo phiên trước khi thu tiền; NoosGuard trả về ALLOW, HOLD hoặc DENY.', url: d.docsUrl, link: 'Tài liệu API' },
+        { title: 'Nhận webhook', body: 'Xác minh chữ ký X-NoosGuard-Signature bằng ng.webhooks.verify, rồi trả 2xx thật nhanh.', url: d.webhooksUrl, link: 'Gửi sự kiện thử' },
+        { title: 'Thử với dữ liệu sandbox', body: 'customerRef test_hold_* / test_deny_*, hoặc số tiền 1337 để thấy mọi kết quả.', url: d.sandboxUrl, link: 'Giá trị sandbox' },
+      ],
+      snippet: devSnippet(d.sdkUrl),
+      cta: { label: 'Mở trung tâm tích hợp', url: d.integrateUrl },
+      secondary: [{ label: 'Gọi thử API', url: d.explorerUrl }],
+      reason: 'Bạn nhận thư này vì doanh nghiệp của bạn vừa tạo khóa API đầu tiên hoặc bạn yêu cầu tài liệu API.',
+    }),
     welcome: (d: MailData['welcome']): Block => ({
       tone: 'info',
       preheader: `Tài khoản NoosGuard cho ${d.company} đã sẵn sàng ở chế độ test.`,
@@ -169,11 +339,16 @@ const T = {
       title: `Chào ${d.name}, NoosGuard đã sẵn sàng`,
       paragraphs: [
         `Tài khoản cho ${d.company} đã được tạo và đang ở chế độ test: bạn có thể thử mọi tính năng mà không ảnh hưởng tới giao dịch thật.`,
-        'Ba bước đầu tiên: lấy khóa API test, gắn noosguard.js vào trang thanh toán, rồi chạy kiểm tra tích hợp. Trang hướng dẫn trong dashboard sẽ đánh dấu từng bước khi bạn làm xong.',
+        'Ba bước đầu tiên ở dưới; dashboard đánh dấu từng bước khi bạn làm xong.',
       ],
       facts: [
         ['Doanh nghiệp', d.company],
         ['Chế độ', 'Test — không có giao dịch thật'],
+      ],
+      steps: [
+        { title: 'Lấy khóa API test', body: 'Trong API & webhook; khóa bí mật chỉ hiện một lần.', url: d.settingsUrl, link: 'API & webhook' },
+        { title: 'Tích hợp theo nền tảng của bạn', body: 'Node, Next.js, PHP, Python, WooCommerce hoặc trang thanh toán host.', url: d.integrateUrl, link: 'Trung tâm tích hợp' },
+        { title: 'Chạy kiểm tra tích hợp', body: 'NoosGuard kiểm tra thật từng phần và đánh dấu khi xong.', url: d.docsUrl, link: 'Tài liệu API' },
       ],
       cta: { label: 'Mở dashboard', url: d.loginUrl },
       callout: 'Không phải bạn tạo tài khoản này? Trả lời thư này, chúng tôi sẽ khóa tài khoản ngay.',
@@ -306,6 +481,54 @@ const T = {
     }),
   },
   en: {
+    signup_code: (d: MailData['signup_code']): Block => ({
+      tone: 'info',
+      preheader: `Your NoosGuard confirmation code: ${d.code}. Expires in ${d.minutes} minutes.`,
+      eyebrow: 'Confirm your email',
+      title: 'Your sign-up code',
+      paragraphs: [`Hi ${d.name}, enter this code on the sign-up page to create your NoosGuard account. It works once and expires in ${d.minutes} minutes.`],
+      code: d.code,
+      callout: 'Did not sign up? Ignore this email: no account is created without the code.',
+      reason: 'You got this email because this address was just used to sign up for NoosGuard.',
+    }),
+    email_change_code: (d: MailData['email_change_code']): Block => ({
+      tone: 'info',
+      preheader: `NoosGuard email change code: ${d.code}.`,
+      eyebrow: 'Change sign-in email',
+      title: 'Confirm your new email',
+      paragraphs: [`Hi ${d.name}, enter this code on the Account page to use ${d.newEmail} as your NoosGuard sign-in email. It expires in ${d.minutes} minutes.`],
+      code: d.code,
+      callout: 'Did not ask for this? Ignore this email: nothing changes without the code.',
+      reason: 'You got this email because this address was entered as the new email of a NoosGuard account.',
+    }),
+    email_changed: (d: MailData['email_changed']): Block => ({
+      tone: 'warn',
+      preheader: `Your NoosGuard sign-in email is now ${d.newEmail}.`,
+      eyebrow: 'Security alert',
+      title: 'Your sign-in email was changed',
+      paragraphs: [`Hi ${d.name}, the sign-in email of your NoosGuard account was just changed. Sign in with the new address from now on; security emails go there too.`],
+      facts: [['Old email', d.oldEmail], ['New email', d.newEmail], ['When', d.when]],
+      cta: { label: 'View account', url: d.accountUrl },
+      callout: 'Not you? Reply to this email now so we can lock the account and restore your email.',
+      reason: 'Required security email: sent to the old address whenever the sign-in email changes.',
+    }),
+    dev_quickstart: (d: MailData['dev_quickstart']): Block => ({
+      tone: 'info',
+      preheader: `API docs and integration steps for ${d.company}.`,
+      eyebrow: 'For developers',
+      title: 'Integrate NoosGuard in 4 steps',
+      paragraphs: [`Hi ${d.name}, here is the shortest path for ${d.company} to protect its checkout with NoosGuard. Every step runs in test mode, with no real money.`],
+      steps: [
+        { title: 'Get a test API key', body: 'The secret key ngk_test_… is shown once; keep it on your server.', url: d.keysUrl, link: 'API & webhook' },
+        { title: 'Call checkout.start from your server', body: 'Create a session before charging; NoosGuard answers ALLOW, HOLD or DENY.', url: d.docsUrl, link: 'API docs' },
+        { title: 'Receive webhooks', body: 'Verify X-NoosGuard-Signature with ng.webhooks.verify, then answer 2xx quickly.', url: d.webhooksUrl, link: 'Send a test event' },
+        { title: 'Try sandbox values', body: 'customerRef test_hold_* / test_deny_*, or amount 1337, to see every outcome.', url: d.sandboxUrl, link: 'Sandbox values' },
+      ],
+      snippet: devSnippet(d.sdkUrl),
+      cta: { label: 'Open the integration hub', url: d.integrateUrl },
+      secondary: [{ label: 'Try the API', url: d.explorerUrl }],
+      reason: 'You got this email because your business created its first API key or you asked for the API docs.',
+    }),
     welcome: (d: MailData['welcome']): Block => ({
       tone: 'info',
       preheader: `Your NoosGuard account for ${d.company} is ready in test mode.`,
@@ -313,11 +536,16 @@ const T = {
       title: `Hi ${d.name}, NoosGuard is ready`,
       paragraphs: [
         `The account for ${d.company} is set up in test mode: try every feature without touching real payments.`,
-        'Three first steps: copy a test API key, add noosguard.js to your checkout page, then run the integration check. The setup page in the dashboard ticks each one off as you go.',
+        'Three first steps below; the dashboard ticks each one off as you go.',
       ],
       facts: [
         ['Business', d.company],
         ['Mode', 'Test — no real payments'],
+      ],
+      steps: [
+        { title: 'Get a test API key', body: 'In API & webhook; the secret key is shown once.', url: d.settingsUrl, link: 'API & webhook' },
+        { title: 'Integrate on your stack', body: 'Node, Next.js, PHP, Python, WooCommerce or the hosted checkout page.', url: d.integrateUrl, link: 'Integration hub' },
+        { title: 'Run the integration check', body: 'NoosGuard checks each part for real and ticks it off.', url: d.docsUrl, link: 'API docs' },
       ],
       cta: { label: 'Open the dashboard', url: d.loginUrl },
       callout: 'Didn’t create this account? Reply to this email and we will lock it right away.',
@@ -453,6 +681,10 @@ const T = {
 
 const SUBJECT: Record<MailLocale, { [K in MailKind]: (d: MailData[K]) => string }> = {
   vi: {
+    signup_code: (d) => `${d.code} là mã xác nhận NoosGuard của bạn`,
+    email_change_code: (d) => `${d.code} là mã xác nhận email mới`,
+    email_changed: () => 'Cảnh báo: email đăng nhập NoosGuard đã đổi',
+    dev_quickstart: (d) => `Tài liệu API NoosGuard cho ${d.company}`,
     welcome: (d) => `Chào mừng tới NoosGuard, ${d.name}`,
     password_reset: () => 'Đặt lại mật khẩu NoosGuard',
     password_changed: () => 'Cảnh báo: mật khẩu NoosGuard vừa được đổi',
@@ -468,6 +700,10 @@ const SUBJECT: Record<MailLocale, { [K in MailKind]: (d: MailData[K]) => string 
     test: () => 'Thư thử từ NoosGuard',
   },
   en: {
+    signup_code: (d) => `${d.code} is your NoosGuard confirmation code`,
+    email_change_code: (d) => `${d.code} is your new-email confirmation code`,
+    email_changed: () => 'Security alert: your NoosGuard sign-in email changed',
+    dev_quickstart: (d) => `NoosGuard API docs for ${d.company}`,
     welcome: (d) => `Welcome to NoosGuard, ${d.name}`,
     password_reset: () => 'Reset your NoosGuard password',
     password_changed: () => 'Security alert: your NoosGuard password was changed',
@@ -484,22 +720,38 @@ const SUBJECT: Record<MailLocale, { [K in MailKind]: (d: MailData[K]) => string 
   },
 };
 
-/** The logo travels inside each email as an inline attachment (cid), so it
-    shows even when the mail app blocks remote images. Previews pass a data URI. */
-export const LOGO_CID = 'ng-logo@noosguard';
+/** The same logo file, for previews in the admin site (as a data URI). */
 export const LOGO_PATH = new URL('../assets/email-logo.png', import.meta.url).pathname;
 
-export function renderMail<K extends MailKind>(kind: K, data: MailData[K], locale: MailLocale = 'vi', logoSrc = `cid:${LOGO_CID}`): Rendered {
+/** Footer and header links, on the deployment's own addresses. */
+export function mailLinks(): MailLinks {
+  const trim = (u: string | undefined) => (u ?? '').replace(/\/$/, '');
+  const dash = trim(process.env.NG_DASH_URL || process.env.NG_PUBLIC_URL) || 'http://localhost:8787';
+  const site = trim(process.env.NG_SITE_URL || process.env.NG_PUBLIC_URL) || dash;
+  return { site, dash: `${dash}/admin`, docs: `${dash}/admin/developers`, support: `${site}/contact` };
+}
+
+/** The logo is a normal https image on the site: every mail app shows it the
+    same way (inline cid attachments render differently across Gmail, Outlook
+    and Apple Mail). Previews pass a data URI instead. */
+export const logoUrl = (links: MailLinks) => `${links.site}/email/noosguard-mark.png`;
+
+export function renderMail<K extends MailKind>(kind: K, data: MailData[K], locale: MailLocale = 'vi', logoSrc?: string, links: MailLinks = mailLinks()): Rendered {
+  logoSrc ??= logoUrl(links);
   const block = (T[locale][kind] as (d: MailData[K]) => Block)(data);
   const subject = (SUBJECT[locale][kind] as (d: MailData[K]) => string)(data).replace(/[\r\n]+/g, ' ').slice(0, 200);
-  return { subject, html: layout(block, locale, logoSrc), text: plain(block, locale) };
+  return { subject, html: layout(block, locale, logoSrc, links), text: plain(block, locale, links) };
 }
 
 /** Example data for previews and test sends (clearly fictional). */
 export function sampleData(kind: MailKind, base: string): MailData[MailKind] {
   const now = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
   const S: { [K in MailKind]: MailData[K] } = {
-    welcome: { name: 'Lan', company: 'Lan Shop', loginUrl: `${base}/admin/login` },
+    signup_code: { name: 'Lan', code: '482913', minutes: 15 },
+    email_change_code: { name: 'Lan', code: '482913', minutes: 15, newEmail: 'lan.new@example.com' },
+    email_changed: { name: 'Lan', oldEmail: 'lan@example.com', newEmail: 'lan.new@example.com', when: now, accountUrl: `${base}/admin/account` },
+    dev_quickstart: { name: 'Lan', company: 'Lan Shop', sdkUrl: `${base}/sdk/noosguard-node-1.3.0.tgz`, docsUrl: `${base}/admin/developers?tab=api`, explorerUrl: `${base}/admin/developers?tab=explorer`, integrateUrl: `${base}/admin/integrate`, keysUrl: `${base}/admin/integrations`, sandboxUrl: `${base}/admin/developers?tab=sandbox`, webhooksUrl: `${base}/admin/developers?tab=webhooks` },
+    welcome: { name: 'Lan', company: 'Lan Shop', loginUrl: `${base}/admin/login`, integrateUrl: `${base}/admin/integrate`, docsUrl: `${base}/admin/developers`, settingsUrl: `${base}/admin/integrations` },
     password_reset: { name: 'Lan', resetUrl: `${base}/reset-password?token=example-only`, ip: '203.0.113.7', requestedAt: now },
     password_changed: { name: 'Lan', when: now, ip: '203.0.113.7', how: 'settings', accountUrl: `${base}/admin/account`, forgotUrl: `${base}/admin/forgot-password` },
     new_signin: { name: 'Lan', when: now, ip: '203.0.113.7', device: 'Chrome · Windows', country: 'VN', accountUrl: `${base}/admin/account`, forgotUrl: `${base}/admin/forgot-password` },

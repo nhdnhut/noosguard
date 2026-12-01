@@ -62,6 +62,11 @@ export interface ConsoleUser {
   name: string;
   role: Role;
   platform: boolean;
+  avatarUrl?: string | null;
+  locale?: 'vi' | 'en' | null;
+  emailVerified?: boolean;
+  createdAt?: string | null;
+  twoFactor?: boolean;
 }
 
 export interface Membership {
@@ -74,6 +79,15 @@ export interface Membership {
 export interface MePayload {
   user: ConsoleUser;
   memberships: Membership[];
+  /** Banner staff set for every dashboard (empty = none). */
+  notice?: string;
+}
+
+export interface SignupPending {
+  verify: true;
+  verificationId: string;
+  email: string;
+  minutes: number;
 }
 
 export type Permission =
@@ -113,6 +127,12 @@ export interface TenantRow {
   monthly_volume: string | null;
   onboarding: Partial<Record<'shop' | 'connect' | 'try' | 'profile' | 'site' | 'keys' | 'install' | 'verify' | 'protect', boolean>>;
   account_type?: 'BUSINESS' | 'INDIVIDUAL';
+  logo_url?: string | null;
+  legal_name?: string | null;
+  tax_id?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  support_email?: string | null;
   suspended_at?: string | null;
   suspended_reason?: string | null;
   modules: { noosid: boolean; pulse: boolean; shield: boolean; ai: boolean };

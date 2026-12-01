@@ -58,6 +58,10 @@ const ForgotPasswordPage = lazy(() => import('./app/routes/admin/ForgotPasswordP
 const ResetPasswordPage = lazy(() => import('./app/routes/admin/ResetPasswordPage'));
 const OpsLayout = lazy(() => import('./app/layouts/OpsLayout').then((m) => ({ default: m.OpsLayout })));
 const OpsOverviewPage = lazy(() => import('./app/routes/ops/OpsOverviewPage'));
+const OpsSettingsPage = lazy(() => import('./app/routes/ops/OpsSettingsPage'));
+const OpsAnalyticsPage = lazy(() => import('./app/routes/ops/OpsAnalyticsPage'));
+const OpsNetworkPage = lazy(() => import('./app/routes/ops/OpsNetworkPage'));
+const OpsDevelopersPage = lazy(() => import('./app/routes/ops/OpsDevelopersPage'));
 const OpsAccountsPage = lazy(() => import('./app/routes/ops/OpsAccountsPage'));
 const OpsAccountPage = lazy(() => import('./app/routes/ops/OpsAccountPage'));
 const OpsUsersPage = lazy(() => import('./app/routes/ops/OpsUsersPage'));
@@ -113,6 +117,21 @@ function ScrollManager() {
   return null;
 }
 
+/** Cookie-less page-view count for the admin analytics (skipped with Do Not Track). */
+function PageBeacon() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    try {
+      if (navigator.doNotTrack === '1' || !navigator.sendBeacon) return;
+      const area = pathname.startsWith('/ops') ? 'ops' : pathname.startsWith('/admin') ? 'dash' : pathname.startsWith('/id') ? 'id' : 'site';
+      navigator.sendBeacon('/api/public/pv', new Blob([JSON.stringify({ area, path: pathname })], { type: 'application/json' }));
+    } catch {
+      /* counting is best effort */
+    }
+  }, [pathname]);
+  return null;
+}
+
 export function AppRoutes() {
   const { t } = useI18n();
 
@@ -124,6 +143,7 @@ export function AppRoutes() {
     >
       <HostRouter />
       <ScrollManager />
+      <PageBeacon />
       <Suspense fallback={<RouteLoader />}>
         <Routes>
           {/* Corporate & Public Product Routes */}
@@ -298,6 +318,10 @@ export function AppRoutes() {
             <Route path="map" element={<OpsLayout><OpsMapPage /></OpsLayout>} />
             <Route path="tests/:id" element={<OpsLayout><OpsTestRunPage /></OpsLayout>} />
             <Route path="status" element={<OpsLayout><OpsStatusPage /></OpsLayout>} />
+            <Route path="settings" element={<OpsLayout><OpsSettingsPage /></OpsLayout>} />
+            <Route path="analytics" element={<OpsLayout><OpsAnalyticsPage /></OpsLayout>} />
+            <Route path="network" element={<OpsLayout><OpsNetworkPage /></OpsLayout>} />
+            <Route path="developers" element={<OpsLayout><OpsDevelopersPage /></OpsLayout>} />
             <Route path="account" element={<OpsLayout><AdminAccountPage /></OpsLayout>} />
             <Route path="*" element={<Navigate to={ROUTES.ops} replace />} />
           </Route>

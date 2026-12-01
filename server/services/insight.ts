@@ -43,6 +43,8 @@ export interface SessionDetail {
     threshold: number | null;
     contributions: Contribution[];
     shadow: Array<{ modelId: string; version: string; p: number }>;
+    /** The platform's advisory baseline (no approved model of this business): it never holds or rejects. */
+    baseline?: boolean;
   };
   features: Record<string, number> | null;
   labels: Array<{ source: string; label: string }>;
@@ -137,7 +139,7 @@ export async function sessionDetail(
   let model: SessionDetail['model'] = null;
   if (fx?.scores?.champion) {
     const c = fx.scores.champion;
-    const [m] = await q.query<{ params: ModelParams }>(`SELECT params FROM ai_models WHERE id=$1`, [c.modelId]);
+    const [m] = await q.query<{ params: ModelParams }>(`SELECT params FROM ai_models WHERE id=$1 UNION ALL SELECT params FROM ai_baseline_models WHERE id=$1`, [c.modelId]);
     const [pb] = await q.query<{ params: { threshold?: number } }>(
       `SELECT params FROM ai_playbooks WHERE tenant_id=$1 AND livemode=$2 AND key='hold_high_risk'`,
       [tenant, live],
@@ -151,6 +153,7 @@ export async function sessionDetail(
       threshold: pb?.params?.threshold ?? 0.8,
       contributions: contrib,
       shadow: Object.entries(fx.scores.shadow ?? {}).map(([modelId, v]) => ({ modelId, version: v.version, p: v.p })),
+      baseline: Boolean((c as { baseline?: boolean }).baseline),
     };
   }
 

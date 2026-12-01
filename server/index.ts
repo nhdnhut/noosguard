@@ -15,10 +15,14 @@ import { evaluateUptime } from './services/opsAlerts';
 import { expireStaleRuns, queueRun } from './routes/testruns';
 import { purgeExpired } from './services/retention';
 import { track } from './lib/heartbeat';
+import { ensureJudges } from './services/judges';
+import { ensureBaseline } from './services/ml/baseline';
 
 const db = await openDb();
 await migrate(db);
 await seed(db);
+await ensureBaseline(db).catch((err) => console.error('[noosai] baseline', err instanceof Error ? err.message : err));
+await ensureJudges(db).catch((err) => console.error('[noosguard] judge accounts', err instanceof Error ? err.message : err));
 // NG_ROLE: all (default, single node) · web (serve HTTP only) · worker (loops).
 const role = (process.env.NG_ROLE ?? 'all') as 'all' | 'web' | 'worker';
 if (role !== 'web') await recoverInterruptedRuns(db);

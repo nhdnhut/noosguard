@@ -25,6 +25,96 @@ interface Health {
   lab: { runningRuns: number; generatingDatasets: number; maxConcurrent: number };
   throughput: Array<{ minute: string; sessions: number }>;
   counts: { businesses: number; console_users: number; noosid_users: number; active_sessions: number };
+  runtime?: Runtime;
+}
+type Level = 'ok' | 'warn' | 'bad';
+interface Runtime {
+  overall: Level;
+  cpu: { cores: number; processPct: number; hostLoadPct: number; loadAverage: number[] };
+  memory: { scope: 'container' | 'host'; usedMb: number; totalMb: number; usedPct: number; processRssMb: number; heapUsedMb: number };
+  disk: { totalGb: number; freeGb: number; usedPct: number } | null;
+  eventLoopMs: { p50: number; p99: number; max: number };
+  db: { driver: string; pingMs: number };
+  sql: null | {
+    sizeMb: number; connections: number; active: number; maxConnections: number; connectionsPct: number; cacheHitPct: number; longestQuerySeconds: number; deadlocks: number; rollbackPct: number; tempMb: number;
+    tables: Array<{ name: string; mb: number; rows: number }>;
+    status: { connections: Level; cacheHit: Level; longestQuery: Level };
+  };
+  status: { cpu: Level; memory: Level; disk: Level; loop: Level; db: Level };
+}
+const levelTone: Record<Level, Tone> = { ok: 'ok', warn: 'warn', bad: 'bad' };
+
+function Meter({ label, pct, level, detail }: { label: string; pct: number; level: Level; detail: string }) {
+  const color = level === 'bad' ? 'var(--ng-deny)' : level === 'warn' ? 'var(--ng-review)' : 'var(--ng-allow)';
+  return (
+    <div className="border border-[var(--ng-admin-border)] p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[11px] uppercase tracking-[0.06em] text-[var(--ng-admin-text-muted)]">{label}</p>
+        <Pill tone={levelTone[level]}>{level.toUpperCase()}</Pill>
+      </div>
+      <p className="mt-1 font-mono-tabular text-2xl font-bold">{pct}%</p>
+      <div className="mt-1.5 h-1.5 w-full bg-[var(--ng-admin-hover)]" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)}>
+        <div className="h-1.5" style={{ width: `${Math.min(100, pct)}%`, background: color }} />
+      </div>
+      <p className="mt-1.5 font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">{detail}</p>
+    </div>
+  );
+}
+
+function RuntimePanels({ r }: { r: Runtime }) {
+  const { t } = useI18n();
+  const x = t.console.ops.runtime;
+  return (
+    <>
+      <Panel title={x.title} aside={<Pill tone={levelTone[r.overall]}>{x.overall[r.overall]}</Pill>}>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <Meter label={x.cpu} pct={r.cpu.hostLoadPct} level={r.status.cpu} detail={`${r.cpu.cores} core · load ${r.cpu.loadAverage.join(' / ')} · app ${r.cpu.processPct}%`} />
+          <Meter label={r.memory.scope === 'container' ? x.memContainer : x.memHost} pct={r.memory.usedPct} level={r.status.memory} detail={`${r.memory.usedMb} / ${r.memory.totalMb} MB · app ${r.memory.processRssMb} MB`} />
+          {r.disk ? <Meter label={x.disk} pct={r.disk.usedPct} level={r.status.disk} detail={`${r.disk.freeGb} GB ${x.free} / ${r.disk.totalGb} GB`} /> : <div />}
+          <Meter label={x.loop} pct={Math.min(100, Math.round(r.eventLoopMs.p99 / 5))} level={r.status.loop} detail={`p50 ${r.eventLoopMs.p50} ms · p99 ${r.eventLoopMs.p99} ms · max ${r.eventLoopMs.max} ms`} />
+          <Meter label={x.db} pct={Math.min(100, Math.round(r.db.pingMs * 2))} level={r.status.db} detail={`${r.db.driver} · ping ${r.db.pingMs} ms`} />
+        </div>
+        <p className="mt-3 text-[11.5px] text-[var(--ng-admin-text-muted)]">{x.note}</p>
+      </Panel>
+      {r.sql && (
+        <Panel title={x.sql}>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Meter label={x.connections} pct={r.sql.connectionsPct} level={r.sql.status.connections} detail={`${r.sql.connections} / ${r.sql.maxConnections} · ${r.sql.active} ${x.active}`} />
+            <Meter label={x.cacheHit} pct={r.sql.cacheHitPct} level={r.sql.status.cacheHit} detail={x.cacheHint} />
+            <div className="border border-[var(--ng-admin-border)] p-3 text-[12px]">
+              <p className="text-[11px] uppercase tracking-[0.06em] text-[var(--ng-admin-text-muted)]">{x.longest}</p>
+              <p className="mt-1 font-mono-tabular text-2xl font-bold">{r.sql.longestQuerySeconds} s</p>
+              <Pill tone={levelTone[r.sql.status.longestQuery]}>{r.sql.status.longestQuery.toUpperCase()}</Pill>
+            </div>
+            <dl className="space-y-1 border border-[var(--ng-admin-border)] p-3 text-[12px]">
+              {[
+                [x.size, `${r.sql.sizeMb} MB`],
+                [x.deadlocks, r.sql.deadlocks],
+                [x.rollbacks, `${r.sql.rollbackPct}%`],
+                [x.temp, `${r.sql.tempMb} MB`],
+              ].map(([k, v]) => (
+                <div key={String(k)} className="flex justify-between gap-2">
+                  <dt className="text-[var(--ng-admin-text-muted)]">{k}</dt>
+                  <dd className="font-mono-tabular">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="mt-4">
+            <Table head={[x.table, 'MB', x.rows]} empty={false}>
+              {r.sql.tables.map((tb) => (
+                <tr key={tb.name}>
+                  <Td mono>{tb.name}</Td>
+                  <Td mono>{tb.mb}</Td>
+                  <Td mono>{tb.rows.toLocaleString()}</Td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </Panel>
+      )}
+    </>
+  );
 }
 
 const uptime = (s: number) => {
@@ -64,6 +154,7 @@ export default function AdminSystemPage() {
         <Stat label={f.rss} value={`${data.process.rssMb} MB`} />
         <Stat label={f.pending} value={w.pending + w.retrying} tone={w.retrying ? 'warn' : 'neutral'} />
       </div>
+      {data.runtime && <RuntimePanels r={data.runtime} />}
 
       <Panel title={o.loops}>
         <Table head={[o.loop.name, o.loop.every, o.loop.last, o.loop.duration, o.loop.runs, '', o.loop.error]}>

@@ -72,6 +72,15 @@ services:
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       NG_STAFF_EMAIL: ${NG_STAFF_EMAIL:-}
+      # Claude access NoosGuard offers businesses for explanations (optional; they opt in under Settings → AI).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      NG_AI_MODEL: ${NG_AI_MODEL:-}
+      # Jury accounts (user name sign-in); empty = none.
+      NG_JUDGE_SITE_USER: ${NG_JUDGE_SITE_USER:-}
+      NG_JUDGE_DASH_USER: ${NG_JUDGE_DASH_USER:-}
+      NG_JUDGE_NOOSID_USER: ${NG_JUDGE_NOOSID_USER:-}
+      NG_JUDGE_PASSWORD: ${NG_JUDGE_PASSWORD:-}
       NG_DASH_URL: https://${NG_HOST_DASH:-${NG_DOMAIN}}
       NG_ADMIN_URL: https://${NG_HOST_ADMIN:-${NG_HOST_DASH:-${NG_DOMAIN}}}
       # Phase 5: end-to-end runner (shared token) and uptime monitoring.
@@ -103,13 +112,19 @@ services:
       SESSION_SECRET: ${AMAZOO_SESSION_SECRET:?set AMAZOO_SESSION_SECRET}
       SECRETS_ENCRYPTION_KEY: ${AMAZOO_SECRETS_KEY:?set AMAZOO_SECRETS_KEY}
       AMAZOO_SEED_SUPERADMIN_PASSWORD: ${AMAZOO_SUPERADMIN_PASSWORD:?set AMAZOO_SUPERADMIN_PASSWORD}
+      AMAZOO_JUDGE_USER: ${AMAZOO_JUDGE_USER:-}
+      AMAZOO_PAYPAL_ENV: ${PAYPAL_ENV:-sandbox}
+      AMAZOO_PAYPAL_CLIENT_ID: ${AMAZOO_PAYPAL_CLIENT_ID:-}
+      AMAZOO_PAYPAL_CLIENT_SECRET: ${AMAZOO_PAYPAL_CLIENT_SECRET:-}
+      AMAZOO_JUDGE_SHOPPER_USER: ${AMAZOO_JUDGE_SHOPPER_USER:-}
+      AMAZOO_JUDGE_PASSWORD: ${AMAZOO_JUDGE_PASSWORD:-}
       AMAZOO_SEED_STAFF_PASSWORD: ${AMAZOO_STAFF_PASSWORD:?set AMAZOO_STAFF_PASSWORD}
       NOOSGUARD_URL: http://noosguard:8787
       NOOSGUARD_API_KEY: ${NG_AMAZOO_LIVE_KEY}
       NOOSGUARD_TEST_API_KEY: ${NG_AMAZOO_TEST_KEY}
       NOOSGUARD_WEBHOOK_SECRET: ${NG_AMAZOO_WEBHOOK_SECRET}
     # Migrate, seed (idempotent), serve.
-    command: ['sh', '-c', 'npx tsx src/db/migrate.ts && npx tsx src/db/seed.ts && npm run start -- -p 3000']
+    command: ['sh', '-c', 'npx tsx src/db/migrate.ts && npx tsx src/db/seed.ts && npx tsx src/db/judges.ts && npm run start -- -p 3000']
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
@@ -130,6 +145,8 @@ services:
       STORE_PUBLIC_URL: https://${MERCH_DOMAIN:-merch.localhost}
       STORE_SECRET: ${STORE_SECRET:-}
       STORE_ADMIN_PASSWORD: ${STORE_ADMIN_PASSWORD:-}
+      STORE_JUDGE_USER: ${STORE_JUDGE_USER:-}
+      STORE_JUDGE_PASSWORD: ${STORE_JUDGE_PASSWORD:-}
       NOOSGUARD_URL: https://${NG_HOST_SITE:-${NG_DOMAIN}}
       NOOSGUARD_API_KEY: ${MERCH_NG_API_KEY:-}
       NOOSGUARD_PK: ${MERCH_NG_PK:-}
