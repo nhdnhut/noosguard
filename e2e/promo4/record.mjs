@@ -48,12 +48,41 @@ async function clip(name, { width = 1920, height = 1080, scale = 1, mobile = fal
   const cdp = await ctx.newCDPSession(page);
   const log = { name, viewport: { width, height, scale, mobile }, frames: [], moves: [], clicks: [], keys: [], marks: {}, focus: [] };
   let n = 0;
+  let lastFrame = now();
   cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
     const f = `${String(n++).padStart(6, '0')}.jpg`;
     fs.writeFileSync(path.join(dir, f), Buffer.from(data, 'base64'));
     log.frames.push({ t: metadata.timestamp, f });
+    lastFrame = Math.max(lastFrame, metadata.timestamp);
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   });
+  // The screencast sometimes stops sending frames for seconds (it did while typing the
+  // webhook URL, so the film showed an empty field). A watchdog fills any gap with a
+  // real screenshot, and typing snaps after each key.
+  let snapping = false;
+  async function snap() {
+    if (snapping) return;
+    snapping = true;
+    try {
+      const t = now();
+      const shot = cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 92 });
+      const { data } = await Promise.race([shot, new Promise((_, rej) => setTimeout(() => rej(new Error('snap timeout')), 1200))]);
+      const f = `${String(n++).padStart(6, '0')}.jpg`;
+      fs.writeFileSync(path.join(dir, f), Buffer.from(data, 'base64'));
+      log.frames.push({ t, f, snap: 1 });
+      lastFrame = Math.max(lastFrame, t);
+    } catch {
+      /* page navigating */
+    } finally {
+      snapping = false;
+    }
+  }
+  // Only while this clip is being worked (a key, click or move in the last 1.5 s).
+  const lastAct = () => Math.max(log.keys.at(-1)?.t ?? 0, log.clicks.at(-1)?.t ?? 0, log.moves.at(-1)?.t1 ?? 0, actAt);
+  let actAt = 0;
+  const watchdog = setInterval(() => {
+    if (now() - lastFrame > 0.2 && now() - lastAct() < 1.5) snap();
+  }, 100);
   const start = () => cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, everyNthFrame: 1, maxWidth: Math.round(width * scale), maxHeight: Math.round(height * scale) }).catch(() => {});
   await start();
   page.on('framenavigated', (f) => f === page.mainFrame() && start());
@@ -131,8 +160,17 @@ async function clip(name, { width = 1920, height = 1080, scale = 1, mobile = fal
       return { x, y };
     },
     async click(locator, opts = {}) {
-      const p = await h.point(locator, opts);
+      actAt = now();
+      let p = await h.point(locator, opts);
       if (!p) return locator.click();
+      // The page may still shift (late data above the target): re-aim until the pointer is on it.
+      for (let k = 0; k < 4; k++) {
+        await page.waitForTimeout(160);
+        const bb = await locator.boundingBox().catch(() => null);
+        if (!bb || (p.x >= bb.x + 2 && p.x <= bb.x + bb.width - 2 && p.y >= bb.y + 2 && p.y <= bb.y + bb.height - 2)) break;
+        p = await h.point(locator, opts);
+        if (!p) return locator.click();
+      }
       await page.waitForTimeout(rnd(90, 170));
       log.clicks.push({ t: now(), x: p.x, y: p.y });
       await page.mouse.down();
@@ -142,20 +180,41 @@ async function clip(name, { width = 1920, height = 1080, scale = 1, mobile = fal
     async type(locator, text, speed = 1) {
       await h.click(locator);
       await page.waitForTimeout(120);
+      // A pre-filled field (saved address…) is cleared first, visibly, so text is never appended.
+      if (((await locator.inputValue({ timeout: 1000 }).catch(() => '')) || '').length) {
+        await page.keyboard.press('ControlOrMeta+A');
+        await page.waitForTimeout(140);
+        await page.keyboard.press('Backspace');
+        await page.waitForTimeout(220);
+      }
+      const isFocused = await locator.evaluate((el) => el === document.activeElement || el.contains(document.activeElement)).catch(() => true);
+      if (!isFocused) throw new Error(`click did not focus the field for "${text.slice(0, 30)}"`);
       for (const ch of text) {
         log.keys.push({ t: now(), kind: 'key' });
         await page.keyboard.type(ch);
         await page.waitForTimeout((ch === ' ' ? rnd(120, 220) : rnd(55, 125)) / speed);
+        if (now() - lastFrame > 0.07) await snap();
       }
+      await page.waitForTimeout(150);
+      await snap();
+      // Never film a wrong or missing entry: the field must hold what was typed.
+      const norm = (v) => String(v).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+      const v = await locator.inputValue({ timeout: 1500 }).catch(() => null);
+      if (v !== null && norm(v) !== norm(text)) throw new Error(`typed "${text}" but the field shows "${v}"`);
     },
     async paste(locator, text) {
       await h.click(locator);
       await page.waitForTimeout(220);
       log.keys.push({ t: now(), kind: 'paste' });
       await page.keyboard.insertText(text);
-      await page.waitForTimeout(260);
+      await page.waitForTimeout(200);
+      await snap();
+      const v = await locator.inputValue({ timeout: 1500 }).catch(() => null);
+      if (v !== null && v.trim() !== text.trim()) throw new Error(`pasted text missing in field (shows "${v.slice(0, 20)}…")`);
+      await page.waitForTimeout(60);
     },
     async scroll(px, ms = 700) {
+      actAt = now() + ms / 1000;
       const steps = Math.round(ms / 16);
       let done = 0;
       for (let i = 1; i <= steps; i++) {
@@ -177,7 +236,10 @@ async function clip(name, { width = 1920, height = 1080, scale = 1, mobile = fal
       await h.ready();
     },
     async save() {
+      clearInterval(watchdog);
+      while (snapping) await new Promise((r) => setTimeout(r, 20));
       await cdp.send('Page.stopScreencast').catch(() => {});
+      log.frames.sort((a, b) => a.t - b.t);
       fs.writeFileSync(path.join(dir, 'log.json'), JSON.stringify(log));
       clips.push(name);
     },

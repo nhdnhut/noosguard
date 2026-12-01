@@ -279,11 +279,13 @@ function fitToTarget(S) {
 function layoutFor(s, c) {
   const vw = c.viewport.width, vh = c.viewport.height;
   if (s.layout === 'phone') {
-    const h = 840, w = Math.round((h * vw) / vh);
-    return { kind: 'phone', x: Math.round((1920 - w) / 2), y: 118, w, h, screenW: w, vw };
+    const h = 800, w = Math.round((h * vw) / vh);
+    return { kind: 'phone', x: Math.round((1920 - w) / 2), y: 126, w, h, screenW: w, vw };
   }
-  const w = 1440, sh = Math.round((w * vh) / vw);
-  return { kind: 'browser', x: 240, y: 110, w, h: sh + 40, screenW: w, vw, top: 40 };
+  // The content window sits between the top band (brand, tag, steps: ≤ 100px) and the
+  // subtitle band (≥ 965px), with the right margin kept for callouts: nothing overlaps.
+  const w = 1400, sh = Math.round((w * vh) / vw);
+  return { kind: 'browser', x: 228, y: 120, w, h: sh + 40, screenW: w, vw, top: 40 };
 }
 function subAt(lines, lt, dur) {
   if (!lines?.length) return null;
@@ -340,14 +342,14 @@ function sceneStates(s, start) {
       .filter((f) => lt >= f.lt0 - 0.15 && lt <= f.lt0 + f.hold).pop();
     const focusState = fz ? { x: fz.x, y: fz.y, w: fz.w, h: fz.h, o: Math.min(1, (lt - fz.lt0 + 0.15) / 0.3, (fz.lt0 + fz.hold - lt) / 0.3) } : null;
     if (fz && Lo.kind !== 'phone') {
-      tz = Math.max(1.15, Math.min(1.9, Math.min((Lo.vw * 0.55) / fz.w, (Lo.vw * 0.5625 * 0.55) / fz.h)));
+      tz = Math.max(1.12, Math.min(1.6, Math.min((Lo.vw * 0.55) / fz.w, (Lo.vw * 0.5625 * 0.55) / fz.h)));
       tx = fz.x + fz.w / 2;
       ty = fz.y + fz.h / 2;
     } else if (s.zoom) {
       const busy = events.some((e) => e.t >= T - 0.9 * Math.max(1, s.speed) && e.t <= T + 0.4 * Math.max(1, s.speed));
       const cl = lastClickBefore(T + 0.4 * Math.max(1, s.speed));
       if (busy && cl) {
-        tz = 1.8;
+        tz = 1.5;
         tx = cl.x;
         ty = cl.y;
       }
@@ -379,8 +381,8 @@ function sceneStates(s, start) {
     }).filter((c) => c.p > 0 && c.out < 1);
     out.push({
       ...common(lt),
-      dev: { kind: Lo.kind, x: Lo.x, y: Lo.y, w: Lo.w, h: Lo.h, screenW: Lo.screenW, vw: Lo.vw, url: s.url, src: `file://${path.join(c.dir, frameAt(c, T))}`, rx, ry, rz, tz: tzv, tx: txv, ty: tyv, o: Math.min(1, lt / 0.3) * (1 - eout * 0.6) },
-      cam: { s: zs, ox: Lo.x + zx * sx, oy: Lo.y + (Lo.top ?? 0) + zy * sx },
+      dev: { kind: Lo.kind, x: Lo.x, y: Lo.y, w: Lo.w, h: Lo.h, screenW: Lo.screenW, vw: Lo.vw, url: s.url, src: `file://${path.join(c.dir, frameAt(c, T))}`, rx, ry, rz, tz: tzv, tx: txv, ty: tyv, o: ein >= 1 && eout <= 0 ? 1 : 0.98 * Math.min(1, lt / 0.3) * (1 - eout * 0.6) },
+      cam: { s: zs, fx: zx, fy: zy },
       cursor: cur ? { x: cur.x, y: cur.y, show: true, down } : null,
       ripples,
       subtitle: subAt(s.subs, lt, dur),
@@ -442,6 +444,7 @@ if (process.env.PREVIEW) {
 }
 const parts = [];
 const timeline = [];
+const overlaps = [];
 for (let si = 0; si < S.length; si++) {
   const s = S[si];
   const mp4 = path.join(WORK, `${LANG}-scene-${s.id}.mp4`);
@@ -454,7 +457,8 @@ for (let si = 0; si < S.length; si++) {
     await Promise.all(
       pages.map(async (p, w) => {
         for (let i = w * per; i < Math.min(states.length, (w + 1) * per); i++) {
-          await p.evaluate((st) => window.render(st), states[i]);
+          const hits = await p.evaluate((st) => window.render(st), states[i]);
+          if (hits?.length) overlaps.push(`${s.id}@${(i / FPS).toFixed(2)}: ${hits.join(',')}`);
           await p.screenshot({ path: path.join(dir, `${String(i).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 92 });
         }
       }),
@@ -467,6 +471,10 @@ for (let si = 0; si < S.length; si++) {
   console.log(`scene ${s.id} ${(states.length / FPS).toFixed(2)}s`);
 }
 await b.close();
+if (overlaps.length) {
+  console.error(`OVERLAP: ${overlaps.length} frames, e.g.`, overlaps.slice(0, 12));
+  if (!process.env.ALLOW_OVERLAP) process.exit(3);
+}
 
 /* ── Join, score, mux ─────────────────────────────────────────────────── */
 const total = parts.reduce((a, p) => a + p.dur, 0) - (parts.length - 1) * XF;
