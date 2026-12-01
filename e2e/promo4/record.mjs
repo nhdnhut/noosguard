@@ -377,11 +377,11 @@ if (want('ind')) {
   if (await addr.count()) await shop.type(addr, '68 Nguyễn Huệ, Quận 1', 1.8);
   await shop.click(sp.getByRole('button', { name: /Continue to Delivery Method/i }));
   await shop.click(sp.getByRole('button', { name: /Continue to Payment Method/i }));
-  await shop.click(sp.locator('label', { has: sp.locator('input[name="paymentMethod"][value="PAYPAL"]') }).first());
+  await shop.click(sp.locator('label', { has: sp.locator('input[name="paymentMethod"][value="STRIPE"]') }).first());
   await shop.click(sp.getByRole('button', { name: /Review Your Order/i }));
   await shop.sleep(400);
   await shop.click(sp.getByRole('button', { name: /Place Order/i }));
-  await sp.waitForURL(/\/checkout\/paypal\//, { timeout: 30_000 });
+  await sp.waitForURL(/\/checkout\/stripe\//, { timeout: 30_000 });
   await shop.settle();
   shop.mark('pay');
   await shop.click(sp.getByRole('button', { name: /Confirm and pay/i }));
@@ -410,7 +410,7 @@ if (want('ind')) {
     await pp.getByText(/Đã duyệt/).first().waitFor({ timeout: 30_000 });
     phone.mark('approved');
     await phone.sleep(1800);
-    await payPal(shop);
+    await stripeCard(shop, 'Giam Khao');
     await sp.waitForURL(/\/checkout\/success/, { timeout: 90_000 });
     await shop.settle();
     await shop.sleep(600);
