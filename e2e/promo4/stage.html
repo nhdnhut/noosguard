@@ -46,7 +46,7 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); 
 #zoom { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
 #screen { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
 #screen2 { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: top left; opacity: 0; }
-#cursor { position: absolute; left: 0; top: 0; width: 26px; height: 34px; z-index: 5; will-change: transform; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+#cursor { position: absolute; left: 0; top: 0; width: 26px; height: 34px; transform-origin: 3px 2px; z-index: 5; will-change: transform; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
 #touch { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(10,92,255,.22); border: 2px solid rgba(255,255,255,.95); box-shadow: 0 4px 14px rgba(0,0,0,.3); z-index: 5; }
 .ripple { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2.5px solid var(--blue); background: rgba(10,92,255,.16); z-index: 4; }
 
@@ -223,7 +223,10 @@ window.render = async (s) => {
       const fx = s.cam.fx * (W / s.dev.vw), fy = s.cam.fy * (W / s.dev.vw);
       const tx = Math.min(0, Math.max(W - W * z, W / 2 - fx * z)), ty = Math.min(0, Math.max(H - H * z, H / 2 - fy * z));
       $('zoom').style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
-      $('cursor').style.scale = String(1 / Math.sqrt(z));
+      // The cursor keeps a readable size while zoomed: its own scale (about its tip) is
+      // folded into its transform below; a separate CSS `scale` would also scale its
+      // position toward the corner and the tip would miss the button.
+      s._curScale = 1 / Math.sqrt(z);
     }
     const img = $('screen');
     if (s.dev.src && s.dev.src !== lastSrc) {
@@ -242,7 +245,7 @@ window.render = async (s) => {
     } else {
       touch.style.display = 'none';
       cur.style.display = s.cursor && s.cursor.show ? 'block' : 'none';
-      if (s.cursor) cur.style.transform = `translate(${s.cursor.x * sx - 3}px, ${s.cursor.y * sx - 2}px) scale(${s.cursor.down ? 0.86 : 1})`;
+      if (s.cursor) cur.style.transform = `translate(${s.cursor.x * sx - 3}px, ${s.cursor.y * sx - 2}px) scale(${(s._curScale ?? 1) * (s.cursor.down ? 0.86 : 1)})`;
     }
     $('ripples').innerHTML = (s.ripples || []).map((r) => {
       const p = ease(r.age / 0.55);
