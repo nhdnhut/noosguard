@@ -53,6 +53,11 @@
 
 ![Fraud moves in milliseconds. NoosGuard checks every payment before the money moves.](docs/images/en-hero.jpg)
 
+### Demo video (3:00)
+
+<p align="center"><a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-en.mp4"><img src="docs/images/en-demo.gif" alt="Clips from the demo video: Amazoo checkout, NoosID passkey approval, NoosPulse stopping card testing, payment map, AI assistant, platform admin" width="100%"></a></p>
+<p align="center"><sub>A 15-second excerpt. <b><a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-en.mp4">Watch the full video (English, MP4 1080p, 135 MB)</a></b> · <a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-vi.mp4">Vietnamese version</a> · <a href="https://github.com/nhdnhut/noosguard/releases/tag/demo-video">Release page</a><br>Recorded on the live system with the jury accounts; payments are Stripe test mode and PayPal sandbox.</sub></p>
+
 NoosGuard is an anti-fraud layer that runs **next to** an online shop's payment provider (Stripe,
 PayPal…). Every order is checked **before money moves**, then **allowed**, **held for a person**, or
 **denied**, always with reasons. The **AI assistant (Claude)** reads the business's real data,
@@ -286,7 +291,7 @@ flowchart TB
 | [JUDGES.md](docs/JUDGES.md) | Notes for the jury |
 
 ### Contents
-- [NoosID and NoosShield](#noosid-and-noosshield-on-the-live-system) · [Architecture and logic diagrams](#logic-diagrams): hosting and sites, API groups, payment flow, source layout
+- [Demo video](#demo-video-300) · [NoosID and NoosShield](#noosid-and-noosshield-on-the-live-system) · [Architecture and logic diagrams](#logic-diagrams): hosting and sites, API groups, payment flow, source layout
 
 1. [Try it now](#1-try-it-now)
 2. [Who uses it and how](#2-who-uses-it-and-how)

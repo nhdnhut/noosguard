@@ -53,6 +53,11 @@
 
 ![NoosGuard: chặn gian lận trước khi tiền rời ví. Bên phải là một quyết định thật trong Sandbox Lab](docs/images/vi-slide-01.jpg)
 
+### Video demo (3:00)
+
+<p align="center"><a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-vi.mp4"><img src="docs/images/vi-demo.gif" alt="Trích đoạn video demo: thanh toán Amazoo, duyệt bằng passkey NoosID, NoosPulse chặn dò thẻ, mạng lưới NoosAI, trợ lý AI, quản trị nền tảng" width="100%"></a></p>
+<p align="center"><sub>Trích đoạn 15 giây. <b><a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-vi.mp4">Xem video đầy đủ (tiếng Việt, MP4 1080p, 158 MB)</a></b> · <a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-en.mp4">English version</a> · <a href="https://github.com/nhdnhut/noosguard/releases/tag/demo-video">Trang phát hành</a><br>Quay trên hệ thống thật đang chạy bằng tài khoản giám khảo; thanh toán là Stripe test mode và PayPal sandbox.</sub></p>
+
 NoosGuard là lớp chống gian lận chạy **cạnh** cổng thanh toán (Stripe, PayPal…) của cửa hàng online.
 Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi được **cho qua**, **giữ để người duyệt** hoặc
 **từ chối**, luôn kèm lý do. **Trợ lý AI (Claude)** đọc dữ liệu thật của doanh nghiệp, phân tích, và
@@ -279,7 +284,7 @@ flowchart TB
 | [JUDGES.md](docs/JUDGES.md) | Ghi chú cho giám khảo |
 
 ### Mục lục
-- [NoosID và NoosShield](#noosid-và-noosshield-trên-hệ-thống-thật) · [Kiến trúc và sơ đồ logic](#sơ-đồ-logic): hạ tầng và các site, nhóm API, luồng thanh toán, cấu trúc mã
+- [Video demo](#video-demo-300) · [NoosID và NoosShield](#noosid-và-noosshield-trên-hệ-thống-thật) · [Kiến trúc và sơ đồ logic](#sơ-đồ-logic): hạ tầng và các site, nhóm API, luồng thanh toán, cấu trúc mã
 
 1. [Dùng thử ngay](#1-dùng-thử-ngay)
 2. [Ai dùng và dùng thế nào](#2-ai-dùng-và-dùng-thế-nào)
