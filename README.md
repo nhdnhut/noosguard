@@ -78,6 +78,14 @@ Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi đượ
 </tr>
 </table>
 
+### NoosID và NoosShield trên hệ thống thật
+
+<p align="center"><img src="docs/images/vi-noosid.jpg" alt="Ứng dụng NoosID trên điện thoại: màn hình chào, yêu cầu duyệt thanh toán, lịch sử duyệt" width="100%"></p>
+<p align="center"><sub><b>NoosID</b> (<a href="https://id.noosguard.workers.dev">id.noosguard.workers.dev</a>): chính chủ thấy đúng số tiền, cửa hàng và mã đơn rồi mới <b>Duyệt bằng passkey</b> hoặc bấm <b>Không phải tôi</b>. Không mật khẩu, không mã SMS để bị lừa lấy.</sub></p>
+
+<p align="center"><img src="docs/images/vi-noosshield.jpg" alt="Trang Giám sát an ninh, tab NoosShield, danh sách cảnh báo trang thanh toán" width="100%"></p>
+<p align="center"><sub><b>NoosShield</b> (Dashboard → Shield &amp; Pulse): script lạ lắng nghe ô số thẻ (<code>DOM_INPUT_LISTENER</code>) hoặc chưa có trong danh sách script được phép (<code>NEW_SCRIPT</code>) trên trang thanh toán đều thành cảnh báo. Ảnh chụp từ dữ liệu Sandbox Lab ở chế độ Test.</sub></p>
+
 ### Kiến trúc và luồng một giao dịch
 
 <p align="center"><img src="docs/images/vi-architecture.jpg" alt="Sơ đồ kiến trúc NoosGuard" width="100%"></p>
@@ -271,7 +279,7 @@ flowchart TB
 | [JUDGES.md](docs/JUDGES.md) | Ghi chú cho giám khảo |
 
 ### Mục lục
-- [Kiến trúc và sơ đồ logic](#sơ-đồ-logic): hạ tầng và các site, nhóm API, luồng thanh toán, cấu trúc mã
+- [NoosID và NoosShield](#noosid-và-noosshield-trên-hệ-thống-thật) · [Kiến trúc và sơ đồ logic](#sơ-đồ-logic): hạ tầng và các site, nhóm API, luồng thanh toán, cấu trúc mã
 
 1. [Dùng thử ngay](#1-dùng-thử-ngay)
 2. [Ai dùng và dùng thế nào](#2-ai-dùng-và-dùng-thế-nào)

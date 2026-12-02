@@ -85,6 +85,14 @@ an audit trail.
 
 <sub>Frames from the 75-second English product video, recorded on the live product.</sub>
 
+### NoosID and NoosShield on the live system
+
+<p align="center"><img src="docs/images/en-noosid.jpg" alt="The NoosID app on a phone: welcome screen, payment approvals history, passkeys" width="100%"></p>
+<p align="center"><sub><b>NoosID</b> (<a href="https://id.noosguard.workers.dev">id.noosguard.workers.dev</a>): the cardholder sees the exact amount, shop and order, then approves with a <b>passkey</b> or refuses. No password and no SMS code to be tricked out of.</sub></p>
+
+<p align="center"><img src="docs/images/en-noosshield.jpg" alt="Security monitoring page, NoosShield tab, list of payment-page alerts" width="100%"></p>
+<p align="center"><sub><b>NoosShield</b> (Dashboard → Shield &amp; Pulse): a script that listens on the card-number field (<code>DOM_INPUT_LISTENER</code>) or is missing from the page's authorised script list (<code>NEW_SCRIPT</code>) becomes an alert. Captured from Sandbox Lab data in Test mode.</sub></p>
+
 ### Architecture and the life of one payment
 
 <p align="center"><img src="docs/images/vi-architecture.jpg" alt="NoosGuard architecture diagram" width="100%"></p>
@@ -278,7 +286,7 @@ flowchart TB
 | [JUDGES.md](docs/JUDGES.md) | Notes for the jury |
 
 ### Contents
-- [Architecture and logic diagrams](#logic-diagrams): hosting and sites, API groups, payment flow, source layout
+- [NoosID and NoosShield](#noosid-and-noosshield-on-the-live-system) · [Architecture and logic diagrams](#logic-diagrams): hosting and sites, API groups, payment flow, source layout
 
 1. [Try it now](#1-try-it-now)
 2. [Who uses it and how](#2-who-uses-it-and-how)
