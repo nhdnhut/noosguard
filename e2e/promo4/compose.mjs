@@ -218,6 +218,74 @@ function storyboard(n) {
   return S;
 }
 
+/* ── Promo cut (CUT=promo): a short product film for social posts ─────
+   No deployment chapter and no chapter cards: a hook, the six layers, one
+   feature per beat on the real recorded product, the real Lab numbers, a CTA.
+   Recorded with the English UI (RAW=…/raw-en, LANG_FILM=en, TARGET≈75). */
+function promoStoryboard(n) {
+  const S = [];
+  let chapter = null;
+  const card = (id, dur, html, o = {}) => S.push({ id, type: 'card', dur, html, chapter, ...o });
+  const scr = (o) => S.push({ type: 'screen', layout: 'wide', zoom: true, chapter, ...o, who: WHO[o.who], what: o.what });
+  const beat = (num, t) => (chapter = { n: num, t });
+
+  card('p_hook', 3.6, `<img class="logo" data-in="0" src="${LOGO}" style="height:96px"><h2 data-in="0.15" style="font-size:104px">Fraud moves in milliseconds.</h2><div class="rule" data-in="0.55"></div>
+    <div class="line" data-in="0.75" style="font-size:40px">NoosGuard checks every payment <em>before</em> the money moves.</div>`, { hideBrand: true });
+  card('p_how', 5.4, `<div class="k" data-in="0">The AI trust layer next to Stripe &amp; PayPal</div><h2 data-in="0.1">Six layers. Every verdict explained.</h2>
+    <div class="how" data-in="0.3"><div class="rail"></div><div class="pulse"></div>
+      <div class="s"><i>01</i><b>NoosPulse</b><span>botnets, card testing, block lists</span></div>
+      <div class="s"><i>02</i><b>Device signature</b><span>a P-256 key signs the exact order</span></div>
+      <div class="s"><i>03</i><b>NoosID</b><span>the owner approves with a passkey</span></div>
+      <div class="s"><i>04</i><b>NoosShield</b><span>foreign scripts on the checkout</span></div>
+      <div class="s ai"><i>05</i><b>NoosAI</b><span>models + networks, explained</span></div>
+      <div class="s ai"><i>06</i><b>People + AI</b><span>the assistant proposes, a person agrees</span></div>
+    </div>
+    <div class="verdicts" data-in="3.6"><span style="color:#0f8a45">ALLOW</span><span style="color:#b26e00">HOLD FOR A HUMAN</span><span style="color:#d4343a">DENY</span></div>`);
+
+  beat('01', 'Shoppers');
+  scr({ id: 'p_buy', clip: 'shop', a: at('shop', 'pay', -7), b: at('shop', 'waiting', 1.4), fit: 4.5, url: AMZ, who: 'ind', what: 'Checkout',
+    subs: [{ en: 'A $322.92 order on a real shop. NoosGuard asks the owner to confirm.' }] });
+  scr({ id: 'p_ok', clip: 'phone', layout: 'phone', zoom: false, a: at('phone', 'request', -0.3), b: at('phone', 'approved', 1.2), fit: 5, url: '', who: 'ind', what: 'NoosID passkey', chimes: ['approved'],
+    callouts: [{ at: 'approved', tag: 'NOOSID', kind: 'ok', text: { en: 'Signed: exactly $322.92 · Amazoo' } }],
+    subs: [{ en: 'One tap with a passkey. No passwords, no SMS codes to steal.' }] });
+
+  beat('02', 'Businesses');
+  scr({ id: 'p_dec', clip: 'biz', a: at('biz', 'tx', -0.5), b: at('biz', 'decision', 0.4), fit: 5, url: `${DSH}/transactions`, who: 'biz', what: 'Every payment scored',
+    subs: [{ en: 'Every payment gets a verdict and a risk score, live, before the money moves.' }] });
+  scr({ id: 'p_lab', clip: 'biz', a: at('biz', 'lab_start', -0.3), b: at('biz', 'lab_respond', 0.8), fit: 6, url: `${DSH}/lab`, who: 'biz', what: 'Sandbox Lab',
+    callouts: [{ at: 'lab_end', tag: 'NOOSPULSE', kind: 'deny', text: { en: `${n.cardTesting} card tests stopped` } }],
+    subs: [{ en: 'A botnet tests stolen cards. NoosPulse stops it before the bank and blocks the devices.' }] });
+
+  beat('03', 'NoosAI');
+  scr({ id: 'p_ring', clip: 'biz', a: at('biz', 'ring', -9), b: at('biz', 'ring', 3.2), fit: 5.5, url: `${DSH}/network`, who: 'biz', what: 'Fraud rings',
+    callouts: [{ at: 'ring', tag: 'NOOSAI', kind: 'ai', text: { en: 'A high-risk ring, and why' } }],
+    subs: [{ en: 'NoosAI links shared devices and cards to expose fraud rings, and explains each one.' }] });
+
+  beat('04', 'AI assistant');
+  scr({ id: 'p_ask', clip: 'assist', a: at('assist', 'g_ask', -0.6), b: at('assist', 'g_card', 0.4), fit: 3.5, url: `${DSH}/transactions`, who: 'ai', what: 'Just ask',
+    subs: [{ en: '“Open a fraud case for this order and assign it to me.”' }] });
+  scr({ id: 'p_agree', clip: 'assist', a: at('assist', 'g_card', -0.1), b: at('assist', 'g_end', 0), fit: 6, url: `${DSH}/cases`, who: 'ai', what: 'Then Agree', chimes: ['g_done'],
+    callouts: [{ at: 'g_done', tag: 'AGREE', kind: 'ai', text: { en: 'Done · in the audit log' } }],
+    subs: [{ en: 'The assistant prepares it. You click Agree. It runs with your permissions.' }] });
+
+  beat('05', 'Operations');
+  scr({ id: 'p_ops', clip: 'ops', a: at('ops', 'o_read', -1), b: at('ops', 'o_end', 0), fit: 5.5, url: ADM, who: 'ops', what: 'Ops assistant',
+    callouts: [{ at: 0.55, tag: 'OPS AI', kind: 'ops', text: { en: 'Reads the whole platform’s health' } }],
+    subs: [{ en: 'One console for the platform team, with an assistant that flags what needs attention.' }] });
+
+  chapter = null;
+  card('p_stats', 4.6, `<div class="k" data-in="0">Measured in our Sandbox Lab</div><h2 data-in="0.12">Stopped before money moves</h2><div class="stats" data-in="0.35">
+    <div class="stat"><b>${n.cardTesting}</b><span>card-testing attempts stopped</span><small>botnet, many devices</small></div>
+    <div class="stat"><b>${n.ato}</b><span>account takeovers stopped</span><small>right password, wrong device</small></div>
+    <div class="stat"><b>${n.shield}</b><span>NoosShield alerts</span><small>card-skimming script</small></div>
+    <div class="stat"><b>9/9</b><span>end-to-end journeys passed</span><small>on the live product</small></div></div>`);
+  card('p_cta', 5.2, `<img class="logo" data-in="0" src="${LOGO}" style="height:96px"><h1 data-in="0.15" style="font-size:132px">NoosGuard</h1><div class="rule" data-in="0.35"></div>
+    <div class="line" data-in="0.5" style="font-size:40px">Human centered. AI powered.</div>
+    <div class="line" data-in="0.75">Live now · site.noosguard.workers.dev</div>
+    <div class="pills" data-in="0.95"><span class="pill on">NoosID</span><span class="pill">NoosShield</span><span class="pill">NoosPulse</span><span class="pill">NoosAI</span><span class="pill">AI assistant</span><span class="pill">API</span></div>`, { hideBrand: true });
+  return S;
+}
+
 /* ── Loading frames are cut: a scene keeps its intended visible length ── */
 function segmentsOf(s) {
   const skips = (clips[s.clip]?.skips ?? []).filter(([x, y]) => y > s.a && x < s.b + 30).sort((p, q) => p[0] - q[0]);
@@ -405,7 +473,7 @@ function sceneStates(s, start) {
 const ff = (args) => execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: 'inherit' });
 const numbers = await liveNumbers();
 console.log('numbers', numbers);
-const S = storyboard(numbers);
+const S = process.env.CUT === 'promo' ? promoStoryboard(numbers) : storyboard(numbers);
 const k = fitToTarget(S);
 const starts = [];
 {
@@ -505,5 +573,5 @@ const silent = path.join(WORK, `${LANG}-video.mp4`);
 ff([...parts.flatMap((p) => ['-i', p.file]), '-filter_complex', chain, '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-r', String(FPS), '-movflags', '+faststart', silent]);
 const wav = path.join(WORK, `${LANG}-soundtrack.wav`);
 execFileSync(PYTHON, ['-I', path.join(HERE, 'audio2.py'), total.toFixed(3), path.join(WORK, `${LANG}-events.json`), wav], { stdio: 'inherit' });
-ff(['-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', total.toFixed(3), '-movflags', '+faststart', '-metadata', 'title=NoosGuard — Imagine the Future Workspace', OUT]);
+ff(['-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', total.toFixed(3), '-movflags', '+faststart', '-metadata', `title=${process.env.CUT === 'promo' ? 'NoosGuard — the AI trust layer for payments' : 'NoosGuard — Imagine the Future Workspace'}`, OUT]);
 console.log(`total ${total.toFixed(3)}s, ${sounds.filter((x) => x.type === 'click').length} clicks, ${sounds.filter((x) => x.type === 'chime').length} chimes → ${OUT}`);
