@@ -1,6 +1,51 @@
-# NoosGuard — Hạ tầng niềm tin cho mọi giao dịch số
+<a id="top"></a>
 
-**Tiếng Việt** · [English](README.en.md)
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/noos-mark-sky.png">
+  <img src="public/noos-mark-sky-deep.png" alt="NoosGuard" width="96">
+</picture>
+
+<h1>NoosGuard</h1>
+
+<p><b>Hạ tầng niềm tin cho mọi giao dịch số</b></p>
+
+<p>Chặn gian lận thanh toán <b>trước khi tiền rời ví</b>: sáu lớp kiểm tra có giải thích,<br>passkey của chính chủ, và trợ lý AI chỉ hành động khi bạn bấm <b>Đồng ý</b>.</p>
+
+<p>
+<a href="https://site.noosguard.workers.dev"><img src="https://img.shields.io/website?url=https%3A%2F%2Fsite.noosguard.workers.dev&style=for-the-badge&label=live%20demo&up_message=online&down_message=offline" alt="Live demo"></a>
+<a href="#7c-kiểm-thử"><img src="https://img.shields.io/badge/E2E-9%2F9%20passed-2EAD33?style=for-the-badge" alt="E2E 9/9 passed"></a>
+<a href="#7c-kiểm-thử"><img src="https://img.shields.io/badge/tests-227%20passed-2EAD33?style=for-the-badge&logo=vitest&logoColor=white" alt="227 unit and API tests passed"></a>
+<img src="https://img.shields.io/badge/payments-sandbox%20only-F5A623?style=for-the-badge" alt="Sandbox payments only">
+</p>
+
+<p>
+<img src="https://img.shields.io/badge/Node.js-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 22">
+<img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+<img src="https://img.shields.io/badge/Hono-4-E36002?style=flat-square&logo=hono&logoColor=white" alt="Hono">
+<img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19">
+<img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite">
+<img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
+<img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+<img src="https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 15 (Amazoo)">
+<br>
+<img src="https://img.shields.io/badge/Passkeys-WebAuthn-3423A6?style=flat-square&logo=webauthn&logoColor=white" alt="Passkeys / WebAuthn">
+<img src="https://img.shields.io/badge/Claude-AI_assistant-D97757?style=flat-square&logo=claude&logoColor=white" alt="Claude AI assistant">
+<img src="https://img.shields.io/badge/Stripe-test_mode-635BFF?style=flat-square&logo=stripe&logoColor=white" alt="Stripe test mode">
+<img src="https://img.shields.io/badge/PayPal-sandbox-003087?style=flat-square&logo=paypal&logoColor=white" alt="PayPal sandbox">
+<img src="https://img.shields.io/badge/Docker_Compose-deploy-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose">
+<img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers">
+<a href="https://www.conventionalcommits.org"><img src="https://img.shields.io/badge/Conventional_Commits-1.0-FE5196?style=flat-square&logo=conventionalcommits&logoColor=white" alt="Conventional Commits"></a>
+</p>
+
+<p>
+<a href="#1-dùng-thử-ngay"><b>Dùng thử</b></a> · <a href="#4-cách-ứng-dụng-api--ví-dụ-thật-từ-shop-merch"><b>Tích hợp API</b></a> · <a href="#5-tham-khảo-api-v1"><b>Tham khảo API</b></a> · <a href="#7-cách-chạy-và-deploy"><b>Chạy & deploy</b></a> · <a href="docs/HANDOFF.md"><b>Tài liệu kỹ thuật</b></a> · <a href="README.en.md"><b>English</b></a>
+</p>
+
+</div>
+
+---
 
 > **Imagine the Future Workspace · Human Centered. AI Powered.**
 > Chủ đề: **Trợ lý AI · An ninh mạng · Chống lừa đảo** (sản phẩm thuộc cả ba).
@@ -33,8 +78,24 @@ Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi đượ
 </tr>
 </table>
 
-**Tài liệu kèm theo:** hướng dẫn sử dụng 1 trang, slide, sơ đồ hệ thống (`docs/submission/`) ·
-bàn giao kỹ thuật: [`docs/HANDOFF.md`](docs/HANDOFF.md).
+### Kiến trúc và luồng một giao dịch
+
+<p align="center"><img src="docs/images/vi-architecture.jpg" alt="Sơ đồ kiến trúc NoosGuard" width="100%"></p>
+<p align="center"><sub><b>Kiến trúc:</b> NoosGuard chạy cạnh cổng thanh toán. Cửa hàng gọi API <code>/v1</code>, tiền vẫn đi qua Stripe/PayPal, và chỉ đi khi NoosGuard cho qua.</sub></p>
+
+<p align="center"><img src="docs/images/vi-transaction-flow.jpg" alt="Luồng một giao dịch qua năm lớp kiểm tra" width="100%"></p>
+<p align="center"><sub><b>Một giao dịch:</b> năm lớp lần lượt ghi lý do, kết quả là CHO QUA, GIỮ ĐỂ DUYỆT hoặc TỪ CHỐI; quyết định của người duyệt thành nhãn huấn luyện NoosAI.</sub></p>
+
+### Tài liệu kèm theo
+
+| Tài liệu | Dành cho |
+|---|---|
+| [Hướng dẫn sử dụng 1 trang](docs/submission/NoosGuard-HuongDan.pdf) ([.docx](docs/submission/NoosGuard-HuongDan.docx)) | Giám khảo: địa chỉ, tài khoản, kịch bản dùng thử |
+| [Slide thuyết trình](docs/submission/NoosGuard-Slides.pdf) ([.pptx](docs/submission/NoosGuard-Slides.pptx)) · [kịch bản](docs/submission/THUYET-TRINH.md) | Bài trình bày 10 slide và lời dẫn |
+| [Sơ đồ hệ thống](docs/submission/NoosGuard-SoDo.pdf) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kiến trúc, luồng giao dịch, dữ liệu, bảo mật |
+| [HANDOFF.md](docs/HANDOFF.md) | Bàn giao kỹ thuật: triển khai, tài khoản, bản đồ mã, việc tiếp theo |
+| [Vận hành khẩn cấp](docs/VAN-HANH-KHAN-CAP.md) | Khôi phục hệ thống sau khi khởi động lại hoặc gặp sự cố |
+| [JUDGES.md](docs/JUDGES.md) | Ghi chú cho giám khảo |
 
 ### Mục lục
 1. [Dùng thử ngay](#1-dùng-thử-ngay)
@@ -305,11 +366,11 @@ Chi tiết vận hành: `deploy/README.md` và `docs/HANDOFF.md`.
 ### 7c. Kiểm thử
 ```bash
 npm run typecheck
-npm test                                        # giao diện
-env -u ANTHROPIC_API_KEY npm run test:server    # 33 bộ, 208+ ca: API, phân quyền, NoosID, AI, webhook, migration…
+npm test                                        # giao diện: 5 bộ, 14 ca
+env -u ANTHROPIC_API_KEY npm run test:server    # 33 bộ, 213 ca: API, phân quyền, NoosID, AI, webhook, migration…
 ```
 Kiểm thử đầu-cuối gồm 9 hành trình (Playwright) chạy trên địa chỉ thật, khởi chạy từ Quản trị → Kiểm
-thử E2E, rồi tự dọn dữ liệu.
+thử E2E, rồi tự dọn dữ liệu. Lần chạy gần nhất (02/12/2026): **9/9 đạt**.
 
 ## 8. Cấu trúc mã nguồn
 
@@ -395,3 +456,7 @@ Mọi thay đổi do nhóm xem xét, chạy kiểm thử (unit + E2E trên đị
 - Nhật ký kiểm toán cho mọi thao tác, kể cả thao tác do AI đề xuất.
 - Tài khoản giám khảo dùng chung không đổi được email, mật khẩu hay 2FA.
 - Trợ lý AI không bao giờ nhận email, tên, số thẻ hay IP của khách hàng.
+
+---
+
+<p align="center"><sub>Xây dựng bởi <b>Noosforge</b> cho cuộc thi <i>Imagine the Future Workspace</i> · <a href="#top">Lên đầu trang ↑</a></sub></p>

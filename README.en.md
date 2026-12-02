@@ -1,6 +1,51 @@
-# NoosGuard — Trust infrastructure for every digital payment
+<a id="top"></a>
 
-[Tiếng Việt](README.md) · **English**
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/noos-mark-sky.png">
+  <img src="public/noos-mark-sky-deep.png" alt="NoosGuard" width="96">
+</picture>
+
+<h1>NoosGuard</h1>
+
+<p><b>Trust infrastructure for every digital payment</b></p>
+
+<p>Stops payment fraud <b>before the money moves</b>: six explainable checks,<br>the owner's own passkey, and an AI assistant that acts only when you click <b>Agree</b>.</p>
+
+<p>
+<a href="https://site.noosguard.workers.dev"><img src="https://img.shields.io/website?url=https%3A%2F%2Fsite.noosguard.workers.dev&style=for-the-badge&label=live%20demo&up_message=online&down_message=offline" alt="Live demo"></a>
+<a href="#7c-tests"><img src="https://img.shields.io/badge/E2E-9%2F9%20passed-2EAD33?style=for-the-badge" alt="E2E 9/9 passed"></a>
+<a href="#7c-tests"><img src="https://img.shields.io/badge/tests-227%20passed-2EAD33?style=for-the-badge&logo=vitest&logoColor=white" alt="227 unit and API tests passed"></a>
+<img src="https://img.shields.io/badge/payments-sandbox%20only-F5A623?style=for-the-badge" alt="Sandbox payments only">
+</p>
+
+<p>
+<img src="https://img.shields.io/badge/Node.js-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 22">
+<img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+<img src="https://img.shields.io/badge/Hono-4-E36002?style=flat-square&logo=hono&logoColor=white" alt="Hono">
+<img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19">
+<img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite">
+<img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
+<img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+<img src="https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 15 (Amazoo)">
+<br>
+<img src="https://img.shields.io/badge/Passkeys-WebAuthn-3423A6?style=flat-square&logo=webauthn&logoColor=white" alt="Passkeys / WebAuthn">
+<img src="https://img.shields.io/badge/Claude-AI_assistant-D97757?style=flat-square&logo=claude&logoColor=white" alt="Claude AI assistant">
+<img src="https://img.shields.io/badge/Stripe-test_mode-635BFF?style=flat-square&logo=stripe&logoColor=white" alt="Stripe test mode">
+<img src="https://img.shields.io/badge/PayPal-sandbox-003087?style=flat-square&logo=paypal&logoColor=white" alt="PayPal sandbox">
+<img src="https://img.shields.io/badge/Docker_Compose-deploy-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose">
+<img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers">
+<a href="https://www.conventionalcommits.org"><img src="https://img.shields.io/badge/Conventional_Commits-1.0-FE5196?style=flat-square&logo=conventionalcommits&logoColor=white" alt="Conventional Commits"></a>
+</p>
+
+<p>
+<a href="#1-try-it-now"><b>Try it</b></a> · <a href="#4-using-the-api--the-real-merch-shop-code"><b>API integration</b></a> · <a href="#5-v1-api-reference"><b>API reference</b></a> · <a href="#7-running-and-deploying"><b>Run & deploy</b></a> · <a href="docs/HANDOFF.md"><b>Technical handoff</b></a> · <a href="README.md"><b>Tiếng Việt</b></a>
+</p>
+
+</div>
+
+---
 
 > **Imagine the Future Workspace · Human Centered. AI Powered.**
 > Topics: **AI assistant · Cybersecurity · Anti-fraud** (the product covers all three).
@@ -40,8 +85,24 @@ an audit trail.
 
 <sub>Frames from the 75-second English product video, recorded on the live product.</sub>
 
-**Companion documents:** one-page user guide, slides, system diagrams (`docs/submission/`) ·
-technical handoff: [`docs/HANDOFF.md`](docs/HANDOFF.md).
+### Architecture and the life of one payment
+
+<p align="center"><img src="docs/images/vi-architecture.jpg" alt="NoosGuard architecture diagram" width="100%"></p>
+<p align="center"><sub><b>Architecture</b> (diagram labels in Vietnamese): NoosGuard runs next to the payment provider. The shop calls the <code>/v1</code> API; money still flows through Stripe/PayPal, and only once NoosGuard allows it.</sub></p>
+
+<p align="center"><img src="docs/images/vi-transaction-flow.jpg" alt="One payment through five checks" width="100%"></p>
+<p align="center"><sub><b>One payment:</b> five checks each record their reason; the result is ALLOW, HOLD for review, or DENY, and a reviewer's decision becomes a NoosAI training label.</sub></p>
+
+### Companion documents
+
+| Document | For |
+|---|---|
+| [One-page user guide](docs/submission/NoosGuard-HuongDan.pdf) ([.docx](docs/submission/NoosGuard-HuongDan.docx)) | The jury: URLs, accounts, a guided tour (Vietnamese) |
+| [Slides](docs/submission/NoosGuard-Slides.pdf) ([.pptx](docs/submission/NoosGuard-Slides.pptx)) · [script](docs/submission/THUYET-TRINH.md) | The 10-slide pitch and its talk track (Vietnamese) |
+| [System diagrams](docs/submission/NoosGuard-SoDo.pdf) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture, payment flow, data, security |
+| [HANDOFF.md](docs/HANDOFF.md) | Technical handoff: deployment, accounts, code map, next steps |
+| [Emergency runbook](docs/VAN-HANH-KHAN-CAP.md) | Bringing the system back after a reboot or crash (Vietnamese) |
+| [JUDGES.md](docs/JUDGES.md) | Notes for the jury |
 
 ### Contents
 1. [Try it now](#1-try-it-now)
@@ -317,11 +378,11 @@ Operations detail: `deploy/README.md` and `docs/HANDOFF.md`.
 ### 7c. Tests
 ```bash
 npm run typecheck
-npm test                                        # UI
-env -u ANTHROPIC_API_KEY npm run test:server    # 33 suites, 208+ tests: API, permissions, NoosID, AI, webhooks, migrations…
+npm test                                        # UI: 5 suites, 14 tests
+env -u ANTHROPIC_API_KEY npm run test:server    # 33 suites, 213 tests: API, permissions, NoosID, AI, webhooks, migrations…
 ```
 The 9 end-to-end journeys (Playwright) run against the live addresses from Admin → E2E tests and clean
-up after themselves.
+up after themselves. Latest run (2026-12-02): **9/9 passed**.
 
 ## 8. Source layout
 
@@ -408,3 +469,7 @@ admin site.
 - An audit log for every action, including actions proposed by the AI.
 - Shared jury accounts cannot change their email, password or 2FA.
 - The AI assistant never receives customer emails, names, card numbers or IPs.
+
+---
+
+<p align="center"><sub>Built by <b>Noosforge</b> for <i>Imagine the Future Workspace</i> · <a href="#top">Back to top ↑</a></sub></p>
