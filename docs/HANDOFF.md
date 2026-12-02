@@ -1,5 +1,7 @@
 # NoosGuard — Complete handoff (state as of 2026-12-01)
 
+**English** · [Tiếng Việt](TAI-LIEU-KY-THUAT.md) (a Vietnamese technical document for people, without internal notes)
+
 This file is the single source of truth for an agent (Codex or any other) taking over.
 Read `AGENTS.md` (hard rules) first, then this file top to bottom. Everything below was
 checked against the code and the running system on 2026-12-01; where something is not

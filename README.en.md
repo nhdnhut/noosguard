@@ -273,7 +273,7 @@ flowchart TB
 | [One-page user guide](docs/submission/NoosGuard-HuongDan.pdf) ([.docx](docs/submission/NoosGuard-HuongDan.docx)) | The jury: URLs, accounts, a guided tour (Vietnamese) |
 | [Slides](docs/submission/NoosGuard-Slides.pdf) ([.pptx](docs/submission/NoosGuard-Slides.pptx)) · [script](docs/submission/THUYET-TRINH.md) | The 10-slide pitch and its talk track (Vietnamese) |
 | [System diagrams](docs/submission/NoosGuard-SoDo.pdf) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture, payment flow, data, security |
-| [HANDOFF.md](docs/HANDOFF.md) | Technical handoff: deployment, accounts, code map, next steps |
+| [HANDOFF.md](docs/HANDOFF.md) ([Tiếng Việt](docs/TAI-LIEU-KY-THUAT.md)) | Technical handoff: deployment, accounts, code map, next steps |
 | [Emergency runbook](docs/VAN-HANH-KHAN-CAP.md) | Bringing the system back after a reboot or crash (Vietnamese) |
 | [JUDGES.md](docs/JUDGES.md) | Notes for the jury |
 
