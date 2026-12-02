@@ -682,7 +682,9 @@ export function platformRoutes(db: Db) {
     c.header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; sandbox");
     c.header('x-frame-options', 'SAMEORIGIN');
     c.header('cache-control', 'no-store');
-    return c.html(m.html);
+    // The sent email links Google Fonts; this frame loads nothing from elsewhere, so drop the
+    // link instead of letting the CSP reject it (a console error on every preview).
+    return c.html(m.html.replace(/<link\b[^>]*fonts\.googleapis\.com[^>]*>/gi, ''));
   });
 
   app.patch('/mail/kinds/:kind', async (c) => {

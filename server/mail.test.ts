@@ -228,7 +228,9 @@ describe('preview page', () => {
     expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'self'");
     expect(r.headers.get('content-security-policy')).toContain('sandbox');
     expect(r.headers.get('x-frame-options')).toBe('SAMEORIGIN');
-    expect(await r.text()).toContain('Welcome');
+    const html = await r.text();
+    expect(html).toContain('Welcome');
+    expect(html).not.toContain('fonts.googleapis.com');
     expect((await call('/api/ops/mail/preview/welcome/page')).status).toBe(401);
   });
 });

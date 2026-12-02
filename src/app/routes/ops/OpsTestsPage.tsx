@@ -127,7 +127,7 @@ export function OpsTestRunPage() {
         aside={s.report ? <a href={file(s.report)} target="_blank" rel="noreferrer" className="cf-admin-keycap inline-flex h-9 items-center px-3.5 text-xs">{x.report}</a> : undefined}
       />
       {r.error && <Callout tone="bad"><pre className="whitespace-pre-wrap font-mono-tabular text-[11px]">{r.error.slice(0, 2000)}</pre></Callout>}
-      {s.cleanup && <p className="font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)]">{x.cleanup}: {s.cleanup}</p>}
+      {s.cleanup && <p className="font-mono-tabular text-[11px] text-[var(--ng-admin-text-muted)] [overflow-wrap:anywhere]">{x.cleanup}: {s.cleanup}</p>}
       {(s.tests ?? []).map((test) => {
         const video = test.attachments.find((a) => a.type?.startsWith('video/'));
         const shots = test.attachments.filter((a) => a.type?.startsWith('image/'));

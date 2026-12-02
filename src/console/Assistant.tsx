@@ -109,8 +109,9 @@ const MAX_SEND = 24;
 
 /* --------------------------------------------------- minimal markdown */
 
-/** Inline: **bold**, `code`, [text](/admin/...) — only dashboard links become links. */
-function inline(text: string, close: () => void): ReactNode[] {
+/** Inline: **bold**, `code`, [text](/admin/...) — only dashboard links become links.
+ *  Bold text is parsed again, so a link the model puts inside **…** still becomes a link. */
+export function inline(text: string, close: () => void): ReactNode[] {
   const out: ReactNode[] = [];
   const re = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
   let last = 0;
@@ -119,7 +120,7 @@ function inline(text: string, close: () => void): ReactNode[] {
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index));
     const tok = m[0];
-    if (tok.startsWith('**')) out.push(<strong key={k++}>{tok.slice(2, -2)}</strong>);
+    if (tok.startsWith('**')) out.push(<strong key={k++}>{inline(tok.slice(2, -2), close)}</strong>);
     else if (tok.startsWith('`')) out.push(<code key={k++} className="bg-[var(--ng-admin-hover)] px-1 font-mono-tabular text-[12px]">{tok.slice(1, -1)}</code>);
     else {
       const [, label, href] = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(tok) ?? [];
