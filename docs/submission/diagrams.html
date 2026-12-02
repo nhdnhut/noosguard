@@ -184,13 +184,15 @@ function box(svg, b) {
 }
 const C = (b, side) => ({ l: [b.x, b.y + b.h / 2], r: [b.x + b.w, b.y + b.h / 2], t: [b.x + b.w / 2, b.y], b: [b.x + b.w / 2, b.y + b.h] })[side];
 function arrow(svg, a, sa, b, sb, o = {}) {
-  const [x1, y1] = o.fromY != null ? [C(a, sa)[0], o.fromY] : C(a, sa);
+  let [x1, y1] = o.fromY != null ? [C(a, sa)[0], o.fromY] : C(a, sa);
+  if (o.fromX != null) x1 = o.fromX;
   let [x2, y2] = o.toY != null ? [C(b, sb)[0], o.toY] : C(b, sb);
   if (o.toX != null) x2 = o.toX;
   const c = o.c || 'a';
   const col = { a: '--ink', b: '--blue', v: '--ai', g: '--allow', r: '--deny', y: '--amber', m: '--muted' }[c];
   let d;
-  if (o.via != null) d = `M${x1},${y1} V${o.via} H${x2} V${y2}`;
+  if (o.pts) d = 'M' + o.pts.map((q) => q.join(',')).join(' L');
+  else if (o.via != null) d = `M${x1},${y1} V${o.via} H${x2} V${y2}`;
   else if (o.elbow === 'h') d = `M${x1},${y1} H${(x1 + x2) / 2} V${y2} H${x2}`;
   else if (o.elbow === 'v') d = `M${x1},${y1} V${(y1 + y2) / 2} H${x2} V${y2}`;
   else if (o.elbow === 'hv') d = `M${x1},${y1} H${x2} V${y2}`;
@@ -199,7 +201,8 @@ function arrow(svg, a, sa, b, sb, o = {}) {
   el(svg, 'path', { d, fill: 'none', stroke: css(col), 'stroke-width': 1.8, 'marker-end': `url(#h${c})`, ...(o.dash ? { 'stroke-dasharray': '6 4' } : {}) });
   if (o.label) {
     const lx = o.lx ?? (x1 + x2) / 2, ly = o.ly ?? (y1 + y2) / 2 - 8;
-    const t = el(svg, 'text', { x: lx, y: ly, 'text-anchor': 'middle', 'font-size': 13, fill: css(col), 'font-weight': 600 }, o.label);
+    const t = el(svg, 'text', { x: lx, y: ly, 'text-anchor': o.anchor || 'middle', 'font-size': 13, fill: css(col), 'font-weight': 600 }, o.label.includes('\n') ? '' : o.label);
+    if (o.label.includes('\n')) o.label.split('\n').forEach((line, i) => el(t, 'tspan', { x: lx, dy: i ? 17 : 0 }, line));
     const bb = t.getBBox(); const r = el(svg, 'rect', { x: bb.x - 4, y: bb.y - 1, width: bb.width + 8, height: bb.height + 2, fill: '#fff' }); svg.insertBefore(r, t);
   }
 }
@@ -236,33 +239,37 @@ function arrow(svg, a, sa, b, sb, o = {}) {
   arrow(s, jobs, 'l', edge, 'r', { c: 'g', dash: true, label: 'webhook → shop', toY: 640, fromY: 640, lx: 920, ly: 628 });
 }
 
-/* 2 · transaction flow */
+/* 2 · transaction flow - every arrow has its own lane; no line crosses a label or another line */
 {
   const s = document.getElementById('d2'); defs(s);
   const W = 170, H = 92, y = 40;
   const start = box(s, { x: 0, y, w: 150, h: H, k: 'user', t: 'Shop gọi', s: ['POST /v1/sessions', 'đơn · số tiền · khách'] });
-  const pulse = box(s, { x: 200, y, w: W, h: H, t: '1 · NoosPulse', s: ['tốc độ, botnet', 'danh sách chặn'] });
-  const dev = box(s, { x: 420, y, w: W, h: H, t: '2 · Thiết bị', s: ['khóa P-256 ký', '10 trường của đơn'] });
-  const nid = box(s, { x: 640, y, w: W, h: H, t: '3 · NoosID', s: ['passkey khi cần', 'chính chủ'] });
-  const pol = box(s, { x: 860, y, w: W, h: H, t: '4 · Chính sách', s: ['ngưỡng · đơn lớn', 'thiết bị mới'] });
-  const ai = box(s, { x: 1080, y, w: W, h: H, k: 'ai', t: '5 · NoosAI', s: ['GBDT + mạng lưới', 'điểm rủi ro, lý do'] });
-  const dec = box(s, { x: 1150, y: 230, w: 220, h: 150, diamond: true, t: 'Quyết định', s: 'cộng mọi lớp' });
-  const allow = box(s, { x: 1240, y: 470, w: 216, h: 80, k: 'ok', t: 'CHO QUA', s: 'shop gọi Stripe/PayPal' });
-  const hold = box(s, { x: 880, y: 470, w: 216, h: 80, k: 'hold', t: 'GIỮ ĐỂ DUYỆT', s: 'chưa trừ tiền' });
-  const deny = box(s, { x: 200, y: 470, w: 170, h: 80, k: 'deny', t: 'TỪ CHỐI', s: 'không trừ tiền' });
-  const rev = box(s, { x: 880, y: 620, w: 216, h: 92, t: 'Người duyệt', s: ['dashboard · trợ lý AI', 'release / reject'] });
-  const wh = box(s, { x: 1240, y: 620, w: 216, h: 92, t: 'Webhook HMAC', s: ['session.held/released', '/rejected → shop'] });
-  const lbl = box(s, { x: 470, y: 620, w: 300, h: 92, k: 'ai', t: 'Nhãn → huấn luyện lại', s: ['shadow, người thứ hai duyệt', 'mới được ra quyết định'] });
-  const disp = box(s, { x: 0, y: 620, w: 330, h: 92, k: 'ext', t: 'Tranh chấp Stripe / PayPal', s: '→ nhãn gian lận + hồ sơ' });
+  const pulse = box(s, { x: 190, y, w: W, h: H, t: '1 · NoosPulse', s: ['tốc độ, botnet', 'danh sách chặn'] });
+  const dev = box(s, { x: 400, y, w: W, h: H, t: '2 · Thiết bị', s: ['khóa P-256 ký', '10 trường của đơn'] });
+  const nid = box(s, { x: 610, y, w: W, h: H, t: '3 · NoosID', s: ['passkey khi cần', 'chính chủ'] });
+  const pol = box(s, { x: 820, y, w: W, h: H, t: '4 · Chính sách', s: ['ngưỡng · đơn lớn', 'thiết bị mới'] });
+  const ai = box(s, { x: 1030, y, w: W, h: H, k: 'ai', t: '5 · NoosAI', s: ['GBDT + mạng lưới', 'điểm rủi ro, lý do'] });
+  const dec = box(s, { x: 1005, y: 200, w: 220, h: 140, diamond: true, t: 'Quyết định', s: 'cộng mọi lớp' });
+  const deny = box(s, { x: 190, y: 450, w: 170, h: 80, k: 'deny', t: 'TỪ CHỐI', s: 'không trừ tiền' });
+  const hold = box(s, { x: 1007, y: 450, w: 216, h: 80, k: 'hold', t: 'GIỮ ĐỂ DUYỆT', s: 'chưa trừ tiền' });
+  const allow = box(s, { x: 1260, y: 450, w: 196, h: 80, k: 'ok', t: 'CHO QUA', s: 'shop gọi Stripe/PayPal' });
+  const disp = box(s, { x: 0, y: 600, w: 330, h: 92, k: 'ext', t: 'Tranh chấp Stripe / PayPal', s: '→ nhãn gian lận + hồ sơ' });
+  const lbl = box(s, { x: 540, y: 600, w: 300, h: 92, k: 'ai', t: 'Nhãn → huấn luyện lại', s: ['shadow, người thứ hai duyệt', 'mới được ra quyết định'] });
+  const rev = box(s, { x: 1007, y: 600, w: 216, h: 92, t: 'Người duyệt', s: ['dashboard · trợ lý AI', 'release / reject'] });
+  const wh = box(s, { x: 1260, y: 600, w: 196, h: 92, t: 'Webhook HMAC', s: ['session.held/released', '/rejected → shop'] });
+  // the five layers, then the decision straight below NoosAI
   arrow(s, start, 'r', pulse, 'l'); arrow(s, pulse, 'r', dev, 'l'); arrow(s, dev, 'r', nid, 'l'); arrow(s, nid, 'r', pol, 'l'); arrow(s, pol, 'r', ai, 'l');
   arrow(s, ai, 'b', dec, 't');
-  arrow(s, pulse, 'b', deny, 't', { c: 'r', dash: true, label: 'botnet / thẻ bị chặn', lx: 285, ly: 330 });
-  arrow(s, dec, 'b', allow, 't', { c: 'g', elbow: 'vh', label: 'rủi ro thấp + chữ ký đúng', lx: 1340, ly: 440 });
-  arrow(s, dec, 'b', hold, 't', { c: 'y', elbow: 'vh', label: 'vượt ngưỡng', lx: 1010, ly: 440 });
-  arrow(s, dec, 'l', deny, 't', { c: 'r', via: 305, label: 'sai chữ ký / chặn', lx: 760, ly: 296, fromY: 305, toX: 340 });
-  arrow(s, hold, 'b', rev, 't', { c: 'y' }); arrow(s, rev, 'r', wh, 'l'); arrow(s, allow, 'b', wh, 't', { c: 'g' });
-  arrow(s, rev, 'l', lbl, 'r', { c: 'v', label: 'nhãn' }); arrow(s, disp, 'r', lbl, 'l', { c: 'm', dash: true });
-  arrow(s, lbl, 't', ai, 'b', { c: 'v', dash: true, via: 190, label: 'mô hình mới (người thứ hai duyệt)', lx: 820, ly: 182 });
+  // three outcomes leave from three corners of the decision
+  arrow(s, pulse, 'b', deny, 't', { c: 'r', dash: true, pts: [[230, 132], [230, 450]], label: 'botnet / thẻ bị chặn', anchor: 'end', lx: 220, ly: 300 });
+  arrow(s, dec, 'l', deny, 't', { c: 'r', pts: [[1005, 270], [320, 270], [320, 450]], label: 'sai chữ ký / chặn', lx: 660, ly: 258 });
+  arrow(s, dec, 'b', hold, 't', { c: 'y', label: 'vượt ngưỡng', anchor: 'start', lx: 1127, ly: 400 });
+  arrow(s, dec, 'r', allow, 't', { c: 'g', pts: [[1225, 270], [1358, 270], [1358, 450]], label: 'rủi ro thấp +\nchữ ký đúng', lx: 1291, ly: 234 });
+  // after the decision
+  arrow(s, hold, 'b', rev, 't', { c: 'y' }); arrow(s, allow, 'b', wh, 't', { c: 'g' }); arrow(s, rev, 'r', wh, 'l');
+  arrow(s, rev, 'l', lbl, 'r', { c: 'v', label: 'nhãn', ly: 636 }); arrow(s, disp, 'r', lbl, 'l', { c: 'm', dash: true });
+  // the learning loop runs around the outside, so it crosses nothing
+  arrow(s, lbl, 'b', ai, 'r', { c: 'v', dash: true, pts: [[690, 692], [690, 735], [1478, 735], [1478, 86], [1200, 86]], label: 'mô hình mới (người thứ hai duyệt)', lx: 1084, ly: 726 });
 }
 
 /* 3 · agentic assistant */
