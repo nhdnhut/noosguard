@@ -103,6 +103,9 @@ export default function OpsInquiriesPage() {
                   )}
                   {isAdmin && (
                     <div className="mt-3 flex flex-wrap gap-2">
+                      <Link to={`${ROUTES.opsMailCustom}?to=${encodeURIComponent(r.email)}`} className="cf-admin-keycap inline-flex min-h-[34px] items-center px-3.5 text-[12px]">
+                        {t.platform.customMail.writeTo}
+                      </Link>
                       {r.requirement === 'password_reset' && (
                         <Link to={`${ROUTES.opsUsers}?q=${encodeURIComponent(r.email)}`} className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-[var(--ng-admin-accent-text)] hover:underline">
                           {x.openUser}

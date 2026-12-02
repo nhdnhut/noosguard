@@ -4,12 +4,12 @@ import type { Db } from '../db';
 import { type ConsoleUser, isPlatform } from '../lib/access';
 import { STAFF_PERMISSIONS, type StaffRole } from '../lib/permissions';
 import { dashUrl, mailStatus, opsUrl } from '../services/mail';
-import { LOGO_PATH, MAIL_KINDS, renderMail, sampleData, type MailKind } from '../services/mailTemplates';
+import { CUSTOM_PLACEHOLDERS, CUSTOM_TONES, LOGO_PATH, MAIL_KINDS, mailLinks, renderCustom, renderMail, sampleData, unknownPlaceholders, type CustomTemplate, type CustomVars, type MailKind } from '../services/mailTemplates';
 import fs from 'node:fs';
 
 let logoData: string | null = null;
 const previewLogo = () => (logoData ??= `data:image/png;base64,${fs.readFileSync(LOGO_PATH).toString('base64')}`);
-import { fmtWhen, sendTemplate } from '../services/mailer';
+import { deliverAndLog, fmtWhen, sendTemplate, undeliverable } from '../services/mailer';
 import { hashPassword, randomToken, uuid } from '../lib/crypto';
 import { ApiError, badRequest, conflict, forbidden, notFound, parse, readJson } from '../lib/http';
 import { audit } from '../services/audit';
@@ -716,6 +716,164 @@ export function platformRoutes(db: Db) {
     await audit(db, actor, 'platform.mail_test_sent', { target: kind });
     if (!ok) throw new ApiError(502, 'mail_failed', 'The SMTP server did not accept the message. See the log below.');
     return c.json({ ok: true, to: me.email });
+  });
+
+  /* ----------------------------------------------------- custom email */
+  /* Templates the team writes and sends to one customer at a time. Anyone on
+     the platform team can read and preview them; admins write and send. Every
+     send is in the mail log (no body) and the audit log. */
+
+  const customBody = z.object({
+    name: z.string().trim().min(1).max(80),
+    locale: z.enum(['vi', 'en']),
+    tone: z.enum(CUSTOM_TONES).default('info'),
+    subject: z.string().trim().min(1).max(160),
+    heading: z.string().trim().min(1).max(160),
+    body: z.string().trim().min(1).max(6000),
+    ctaLabel: z.string().trim().max(40).nullish(),
+    ctaUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine((u) => /^(https:\/\/|\{\{\s*dashboard\s*\}\})/i.test(u), 'The button link must start with https:// or {{dashboard}}.')
+      .nullish(),
+  });
+  type CustomRow = { id: string; name: string; locale: 'vi' | 'en'; tone: CustomTemplate['tone']; subject: string; heading: string; body: string; cta_label: string | null; cta_url: string | null };
+  const asTemplate = (r: Pick<CustomRow, 'locale' | 'tone' | 'subject' | 'heading' | 'body' | 'cta_label' | 'cta_url'>): CustomTemplate => ({
+    locale: r.locale, tone: r.tone, subject: r.subject, heading: r.heading, body: r.body, ctaLabel: r.cta_label, ctaUrl: r.cta_url,
+  });
+
+  /** Name and company for an address: a console account and its business, else a contact-form request. */
+  const recipientFor = async (email: string): Promise<{ name: string; company: string; userId: string | null; source: 'account' | 'inquiry' | 'manual' }> => {
+    const [u] = await db.query<{ id: string; name: string; company: string | null }>(
+      `SELECT u.id, u.name, (SELECT t.name FROM tenant_members m JOIN tenants t ON t.id=m.tenant_id WHERE m.user_id=u.id ORDER BY m.created_at LIMIT 1) AS company
+       FROM users u WHERE lower(u.email)=lower($1)`,
+      [email],
+    );
+    if (u) return { name: u.name, company: u.company ?? '', userId: u.id, source: 'account' };
+    const [i] = await db.query<{ company: string }>(`SELECT company FROM inquiries WHERE lower(email)=lower($1) ORDER BY created_at DESC LIMIT 1`, [email]);
+    if (i) return { name: '', company: i.company, userId: null, source: 'inquiry' };
+    return { name: '', company: '', userId: null, source: 'manual' };
+  };
+  const varsFor = (b: { to?: string | null; name?: string | null; company?: string | null }, found: { name: string; company: string }, sender: string | null): CustomVars => ({
+    email: b.to ?? 'lan@example.com',
+    name: b.name?.trim() || found.name || (b.to ? b.to.split('@')[0] : 'Lan'),
+    company: b.company?.trim() || found.company || (b.to ? '' : 'Lan Shop'),
+    sender,
+  });
+
+  app.get('/mail/custom', async (c) => {
+    const templates = await db.query(
+      `SELECT t.id, t.name, t.locale, t.tone, t.subject, t.heading, t.body, t.cta_label, t.cta_url, t.created_at, t.updated_at,
+              u.email AS updated_by_email,
+              (SELECT COUNT(*)::int FROM mail_log l WHERE l.template_id=t.id AND l.status='SENT') AS sent,
+              (SELECT MAX(created_at) FROM mail_log l WHERE l.template_id=t.id AND l.status='SENT') AS last_sent_at
+       FROM mail_templates t LEFT JOIN users u ON u.id=COALESCE(t.updated_by, t.created_by)
+       ORDER BY t.locale DESC, t.name`,
+    );
+    const log = await db.query(
+      `SELECT l.id, l.to_email, l.subject, l.status, l.error, l.created_at, t.name AS template, u.email AS triggered_by_email
+       FROM mail_log l LEFT JOIN mail_templates t ON t.id=l.template_id LEFT JOIN users u ON u.id=l.triggered_by
+       WHERE l.kind='custom' ORDER BY l.created_at DESC LIMIT 50`,
+    );
+    return c.json({ templates, log, placeholders: CUSTOM_PLACEHOLDERS, status: mailStatus() });
+  });
+
+  /** People the team can write to: console accounts (with their business) and contact-form requests. */
+  app.get('/mail/custom/recipients', async (c) => {
+    const q = like(c.req.query('q'));
+    if (!q) return c.json({ recipients: [] });
+    const accounts = await db.query<{ email: string; name: string; company: string | null }>(
+      `SELECT u.email, u.name, t.name AS company FROM users u
+       LEFT JOIN LATERAL (SELECT t.name FROM tenant_members m JOIN tenants t ON t.id=m.tenant_id WHERE m.user_id=u.id ORDER BY m.created_at LIMIT 1) t ON true
+       WHERE u.role='MERCHANT' AND NOT u.disabled AND (u.email ILIKE $1 OR u.name ILIKE $1 OR t.name ILIKE $1)
+       ORDER BY u.last_login_at DESC NULLS LAST LIMIT 8`,
+      [q],
+    );
+    const leads = await db.query<{ email: string; company: string }>(
+      `SELECT DISTINCT ON (lower(email)) email, company FROM inquiries WHERE email ILIKE $1 OR company ILIKE $1 ORDER BY lower(email), created_at DESC LIMIT 6`,
+      [q],
+    );
+    const seen = new Set(accounts.map((a) => a.email.toLowerCase()));
+    return c.json({
+      recipients: [
+        ...accounts.map((a) => ({ email: a.email, name: a.name, company: a.company ?? '', source: 'account' })),
+        ...leads.filter((l) => !seen.has(l.email.toLowerCase())).map((l) => ({ email: l.email, name: '', company: l.company, source: 'inquiry' })),
+      ],
+    });
+  });
+
+  /** Renders a draft (saved or not) for one recipient, or for example values. Nothing is sent. */
+  app.post('/mail/custom/render', async (c) => {
+    const b = parse(
+      customBody.extend({ name: z.string().max(80).optional(), to: z.string().trim().email().nullish(), recipientName: z.string().max(120).nullish(), company: z.string().max(160).nullish() }),
+      await readJson(c),
+    );
+    const found = b.to ? await recipientFor(b.to) : { name: '', company: '' };
+    const me = c.get('user');
+    const m = renderCustom(
+      asTemplate({ locale: b.locale, tone: b.tone, subject: b.subject, heading: b.heading, body: b.body, cta_label: b.ctaLabel ?? null, cta_url: b.ctaUrl ?? null }),
+      varsFor({ to: b.to, name: b.recipientName, company: b.company }, found, me.name || me.email),
+      previewLogo(),
+    );
+    const unknown = [...new Set([b.subject, b.heading, b.body, b.ctaLabel ?? '', b.ctaUrl ?? ''].flatMap(unknownPlaceholders))];
+    return c.json({ subject: m.subject, html: m.html.replace(/<link\b[^>]*fonts\.googleapis\.com[^>]*>/gi, ''), text: m.text, unknown });
+  });
+
+  app.post('/mail/custom', async (c) => {
+    const actor = admin(c.get('user'));
+    const b = parse(customBody, await readJson(c));
+    const [row] = await db.query<{ id: string }>(
+      `INSERT INTO mail_templates (name, locale, tone, subject, heading, body, cta_label, cta_url, created_by, updated_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) RETURNING id`,
+      [b.name, b.locale, b.tone, b.subject, b.heading, b.body, b.ctaLabel || null, b.ctaUrl || null, actor.id],
+    );
+    await audit(db, actor, 'platform.mail_template_created', { target: b.name });
+    return c.json({ id: row.id }, 201);
+  });
+
+  app.patch('/mail/custom/:id', async (c) => {
+    const actor = admin(c.get('user'));
+    if (!isUuid(c.req.param('id'))) throw notFound('No such template.');
+    const b = parse(customBody, await readJson(c));
+    const [row] = await db.query<{ id: string }>(
+      `UPDATE mail_templates SET name=$2, locale=$3, tone=$4, subject=$5, heading=$6, body=$7, cta_label=$8, cta_url=$9, updated_by=$10, updated_at=NOW()
+       WHERE id=$1 RETURNING id`,
+      [c.req.param('id'), b.name, b.locale, b.tone, b.subject, b.heading, b.body, b.ctaLabel || null, b.ctaUrl || null, actor.id],
+    );
+    if (!row) throw notFound('No such template.');
+    await audit(db, actor, 'platform.mail_template_updated', { target: b.name });
+    return c.json({ ok: true });
+  });
+
+  app.delete('/mail/custom/:id', async (c) => {
+    const actor = admin(c.get('user'));
+    if (!isUuid(c.req.param('id'))) throw notFound('No such template.');
+    const [row] = await db.query<{ name: string }>(`DELETE FROM mail_templates WHERE id=$1 RETURNING name`, [c.req.param('id')]);
+    if (!row) throw notFound('No such template.');
+    await audit(db, actor, 'platform.mail_template_deleted', { target: row.name });
+    return c.json({ ok: true });
+  });
+
+  /** Sends a saved template to one person. The reply goes to the admin who sent it. */
+  app.post('/mail/custom/:id/send', async (c) => {
+    const actor = admin(c.get('user'));
+    const me = c.get('user');
+    if (!isUuid(c.req.param('id'))) throw notFound('No such template.');
+    const b = parse(
+      z.object({ to: z.string().trim().email().max(254), name: z.string().trim().max(120).nullish(), company: z.string().trim().max(160).nullish() }),
+      await readJson(c),
+    );
+    const [t] = await db.query<CustomRow>(`SELECT * FROM mail_templates WHERE id=$1`, [c.req.param('id')]);
+    if (!t) throw notFound('No such template.');
+    if (!mailStatus().configured) throw new ApiError(409, 'mail_not_configured', 'Email is not configured on this deployment.');
+    if (undeliverable(b.to)) throw badRequest('Test addresses (example.com, .test, .local…) cannot receive email.');
+    const found = await recipientFor(b.to);
+    const m = renderCustom(asTemplate(t), varsFor({ to: b.to, name: b.name, company: b.company }, found, me.name || me.email), undefined, mailLinks());
+    const r = await deliverAndLog(db, 'custom', b.to, m, { locale: t.locale, enabled: true, userId: found.userId, triggeredBy: actor.id, replyTo: me.email, templateId: t.id });
+    await audit(db, actor, 'platform.mail_custom_sent', { target: b.to.toLowerCase(), detail: { template: t.name, status: r.status } });
+    if (r.status !== 'SENT') throw new ApiError(502, 'mail_failed', r.error ? `The SMTP server did not accept the message: ${r.error}` : 'The message was not sent.');
+    return c.json({ ok: true, to: b.to, subject: m.subject });
   });
 
   /* ------------------------------------------------------------ audit */

@@ -66,6 +66,7 @@ const OpsAccountsPage = lazy(() => import('./app/routes/ops/OpsAccountsPage'));
 const OpsAccountPage = lazy(() => import('./app/routes/ops/OpsAccountPage'));
 const OpsUsersPage = lazy(() => import('./app/routes/ops/OpsUsersPage'));
 const OpsMailPage = lazy(() => import('./app/routes/ops/OpsMailPage'));
+const OpsCustomMailPage = lazy(() => import('./app/routes/ops/OpsCustomMailPage'));
 const OpsUserPage = lazy(() => import('./app/routes/ops/OpsUserPage'));
 const OpsNoosidListPage = lazy(() => import('./app/routes/ops/OpsNoosidPage').then((m) => ({ default: m.OpsNoosidListPage })));
 const OpsNoosidUserPage = lazy(() => import('./app/routes/ops/OpsNoosidPage').then((m) => ({ default: m.OpsNoosidUserPage })));
@@ -312,6 +313,7 @@ export function AppRoutes() {
             <Route path="connections" element={<OpsLayout><OpsConnectionsPage /></OpsLayout>} />
             <Route path="inquiries" element={<OpsLayout><OpsInquiriesPage /></OpsLayout>} />
             <Route path="mail" element={<OpsLayout><OpsMailPage /></OpsLayout>} />
+            <Route path="mail/custom" element={<OpsLayout><OpsCustomMailPage /></OpsLayout>} />
             <Route path="audit" element={<OpsLayout><OpsAuditPage /></OpsLayout>} />
             <Route path="system" element={<OpsLayout><AdminSystemPage /></OpsLayout>} />
             <Route path="tests" element={<OpsLayout><OpsTestsPage /></OpsLayout>} />

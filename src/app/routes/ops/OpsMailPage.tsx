@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../../console/api';
 import { useConsole } from '../../../console/ConsoleAuth';
 import { usePoll } from '../../../console/usePoll';
@@ -89,7 +90,14 @@ export default function OpsMailPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={x.title} subtitle={x.subtitle} aside={data && <Pill tone={data.status.configured ? 'ok' : 'warn'}>{data.status.configured ? x.on : x.off}</Pill>} />
+      <PageHeader title={x.title} subtitle={x.subtitle} aside={
+          <div className="flex flex-wrap items-center gap-3">
+            {data && <Pill tone={data.status.configured ? 'ok' : 'warn'}>{data.status.configured ? x.on : x.off}</Pill>}
+            <Link to={ROUTES.opsMailCustom} className="cf-admin-keycap inline-flex min-h-[34px] items-center px-3.5 text-[12px]">
+              {t.platform.customMail.title}
+            </Link>
+          </div>
+        } />
       <ErrorNote error={act.error} />
       {sentTo && <Callout tone="ok" live>{sentTo}</Callout>}
 
