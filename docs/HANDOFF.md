@@ -25,7 +25,8 @@ verified it says so.
 - **Status:**
   - Deployed and working on public `*.workers.dev` addresses.
   - E2E 9/9 passed on the live system (2026-12-01).
-  - Server tests 208, frontend 12, merch 19, Amazoo 6, all green.
+  - Server tests 211, frontend 14, merch 19, Amazoo 6, all green (2026-12-02).
+  - Full UI crawl 2026-12-02: 124 pages on 6 hosts, desktop + mobile, 0 JS errors; the bugs it found were fixed the same day.
   - Real sandbox payments verified with Stripe (test mode) and PayPal (sandbox) on both
     demo shops.
 - **Submission deliverables:** all built, in `~/Downloads/NoosGuard-NopBai/` (see §9).
@@ -340,8 +341,8 @@ but not exercised end-to-end recently.
 ```bash
 cd ~/noosguard
 npx tsc --noEmit -p tsconfig.json && npx tsc --noEmit -p tsconfig.server.json
-env -u ANTHROPIC_API_KEY npm run -s test:server     # 33 files, 208 tests (~4 min)
-npx vitest run                                       # frontend, 12
+env -u ANTHROPIC_API_KEY npm run -s test:server     # 33 files, 211 tests (~4 min)
+npx vitest run                                       # frontend, 14
 cd ~/noosforge-store && npx vitest run && npx tsc --noEmit   # 19
 cd ~/amazoo && npx vitest run && npx tsc --noEmit -p tsconfig.json   # 6
 ```
@@ -412,7 +413,7 @@ Everything is in `~/Downloads/NoosGuard-NopBai/`:
 |---|---|---|
 | `NoosGuard-Demo.mp4` | promo4 launch film (vi, 3:00, 60 fps) | §8 |
 | `NoosGuard-HuongDan.pdf` (1 page A4, links + all trial accounts incl. PayPal buyer) | `docs/submission/guide.html` | `node e2e/render-pdf.mjs <abs html> <abs pdf>`. The repo HTML has `{{PAYPAL_BUYER}}` / `{{PAYPAL_BUYER_PW}}` placeholders: fill them into a temporary `docs/submission/guide.local.html` (gitignored) for the submitted PDF only |
-| `NoosGuard-Slides.pdf` (10 slides, 1600×900) | `docs/submission/slides.html` + `img/` (frames from the raw take) | same renderer |
+| `NoosGuard-Slides.pdf` (10 slides, 1600×900, DESIGN.md look: paper grid, Crouwel blue, cell figures) | `docs/submission/slides.html` + `img/` (film-take frames + a live decision screenshot) | same renderer; the old dark deck is kept as `NoosGuard-Slides-v1-2026-12-01.pdf`. Numbers on slide 9 come from the 2026-12-02 test/E2E/crawl runs — refresh them if you re-run |
 | `NoosGuard-SoDo.pdf` (6 diagrams: architecture, transaction flow, agentic assistant, API map, code structure, design system) | `docs/submission/diagrams.html` | same renderer |
 | `NoosGuard-source.zip` | `scripts/package-submission.sh` | git archive of the 3 repos (committed files only) + README |
 
