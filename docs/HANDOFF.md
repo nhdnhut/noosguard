@@ -454,6 +454,14 @@ The repo keeps the same files without that secret: `docs/submission/NoosGuard-Sl
 both, then rebuild. README images live in `docs/images/` (vi: slide renders; en: frames of the
 English promo).
 
+**Deck fonts:** the .pptx uses the deck's own fonts — Chakra Petch (theme heading font: titles,
+labels, badges, bold headings), Be Vietnam Pro (body) and JetBrains Mono (numbers, code), all SIL
+OFL — and **embeds** their Regular/Bold(/Italic) TTFs (`FONTS=<dir> PYTHON=<python with fontTools>`
+on `build-pptx.cjs` → `scripts/office/embed-fonts.py`, uncompressed EOT parts in `ppt/fonts/`), so
+it opens right on machines without them. Download list: `scripts/office/fonts.txt`. The TTFs and
+an install note (`CAI-FONT.txt`) sit in `ban-chinh-sua/fonts/`; on this machine they are installed
+in `~/.local/share/fonts/NoosGuard/`. The .docx files still use Arial.
+
 **Submission requirements (from the user):**
 - **Product:** a 1-page A4 PDF guide with links and trial accounts.
 - **Source:** a zip with a README covering run, tech, existing assets, OSS libraries and

@@ -4,6 +4,8 @@
 //   cd "$(mktemp -d)" && npm i pptxgenjs docx sharp
 //   NODE_PATH=$PWD/node_modules node ~/noosguard/scripts/office/build-pptx.cjs $PWD/NoosGuard-Slides.pptx
 // Optional: SKILL=<pptx skill dir> also writes the theme colors (scripts/apply_theme.js).
+// Optional: FONTS=<dir with the TTFs> embeds Chakra Petch, Be Vietnam Pro and JetBrains Mono
+//   (embed-fonts.py; needs fontTools, PYTHON=<python with fontTools>). Font sources: fonts.txt.
 // When slides.html changes, change this file the same way: the two decks are kept in step by hand.
 const pptxgen = require('pptxgenjs');
 const fs = require('fs');
@@ -20,8 +22,8 @@ const p = (v) => v / 120; // px → inch
 
 const THEME = {
   name: 'NoosGuard',
-  headFontFace: 'Arial',
-  bodyFontFace: 'Arial',
+  headFontFace: 'Chakra Petch',
+  bodyFontFace: 'Be Vietnam Pro',
   colors: {
     dk1: '111111', lt1: 'FFFFFF', dk2: '3A4250', lt2: 'F5F7FA',
     accent1: '0A5CFF', accent2: '0F8A45', accent3: 'B26E00', accent4: 'D4343A', accent5: '6D4FD0', accent6: '5B6474',
@@ -34,7 +36,8 @@ const K = {
   wash: 'EBF1FF', inset: 'F5F7FA', allow: '0F8A45', allowT: 'E8F6EE', hold: 'B26E00', holdT: 'FDF3E0',
   deny: 'D4343A', denyT: 'FDECEC', ai: '6D4FD0', aiT: 'F1EDFC', white: 'FFFFFF',
 };
-const MONO = 'Courier New';
+const MONO = 'JetBrains Mono';
+const HEAD = '+mj-lt'; // theme heading font (Chakra Petch): titles, labels, badges, bold headings
 
 const pres = new pptxgen();
 pres.layout = 'LAYOUT_WIDE';
@@ -69,12 +72,12 @@ function slides() {
 // ---------- layouts ----------
 const header = (dark) => [
   { image: { x: p(30), y: p(18), w: p(33), h: p(27.5), path: path.join(TMP, dark ? 'logo-light.png' : 'logo-dark.png') } },
-  { text: { text: 'NOOSGUARD', options: { x: p(72), y: 0, w: p(220), h: p(64), fontSize: 11, bold: true, charSpacing: 1.5, color: dark ? C.background1 : C.text1, valign: 'middle', margin: 0 } } },
+  { text: { text: 'NOOSGUARD', options: { x: p(72), y: 0, w: p(220), h: p(64), fontFace: HEAD, fontSize: 11, bold: true, charSpacing: 1.5, color: dark ? C.background1 : C.text1, valign: 'middle', margin: 0 } } },
   { line: { x: p(300), y: 0, w: 0, h: p(64), line: { color: dark ? '4D86FF' : K.rule, width: 0.75 } } },
   { line: { x: p(1440), y: 0, w: 0, h: p(64), line: { color: dark ? '4D86FF' : K.rule, width: 0.75 } } },
   { line: { x: 0, y: p(64), w: p(1600), h: 0, line: { color: dark ? '4D86FF' : K.blue, width: 0.75 } } },
 ];
-const secPh = (dark) => ({ placeholder: { options: { name: 'sec', type: 'body', x: p(332), y: 0, w: p(1080), h: p(64), fontSize: 9.5, bold: true, charSpacing: 1.2, color: dark ? C.background1 : C.accent1, valign: 'middle', margin: 0 }, text: 'MỤC' } });
+const secPh = (dark) => ({ placeholder: { options: { name: 'sec', type: 'body', x: p(332), y: 0, w: p(1080), h: p(64), fontFace: HEAD, fontSize: 9.5, bold: true, charSpacing: 1.2, color: dark ? C.background1 : C.accent1, valign: 'middle', margin: 0 }, text: 'MỤC' } });
 const num = (dark) => ({ x: p(1452), y: p(22), w: p(118), h: p(20), fontSize: 9.5, fontFace: MONO, color: dark ? 'FFFFFF' : K.muted, align: 'right' });
 
 pres.defineSlideMaster({
@@ -103,12 +106,12 @@ let slide;
 const box = (x, y, w, h, o = {}) => slide.addShape(pres.shapes.RECTANGLE, { x: p(x), y: p(y), w: p(w), h: p(h), fill: { color: o.fill || K.white }, line: { color: o.line || K.rule, width: o.lw || 0.75 }, objectName: o.name });
 const hline = (x, y, w, color = K.rule) => slide.addShape(pres.shapes.LINE, { x: p(x), y: p(y), w: p(w), h: 0, line: { color, width: 0.75 } });
 const vline = (x, y, h, color = K.rule) => slide.addShape(pres.shapes.LINE, { x: p(x), y: p(y), w: 0, h: p(h), line: { color, width: 0.75 } });
-const txt = (t, x, y, w, h, o = {}) => slide.addText(t, { isTextBox: true, x: p(x), y: p(y), w: p(w), h: p(h), margin: 0, valign: 'top', fontSize: 12, color: K.ink2, ...o });
+const txt = (t, x, y, w, h, o = {}) => slide.addText(t, { isTextBox: true, x: p(x), y: p(y), w: p(w), h: p(h), margin: 0, valign: 'top', fontSize: 12, color: K.ink2, ...(o.bold && !o.fontFace ? { fontFace: HEAD } : {}), ...o });
 const lbl = (t, x, y, w, o = {}) => txt(t, x, y, w, 18, { fontSize: 8.5, bold: true, charSpacing: 1, color: K.blueText, ...o });
 const badge = (t, x, y, kind) => {
   const m = { allow: [K.allow, K.allowT], hold: [K.hold, K.holdT], deny: [K.deny, K.denyT], ai: [K.ai, K.aiT], blue: [K.blueText, K.wash], ink: [K.ink, K.white] }[kind];
   const w = 24 + t.length * 9.6;
-  slide.addText(t, { shape: pres.shapes.RECTANGLE, x: p(x), y: p(y), w: p(w), h: p(26), fontSize: 8, bold: true, charSpacing: 1, color: m[0], fill: { color: m[1] }, line: { color: m[0], width: 0.75 }, align: 'center', valign: 'middle', margin: 0 });
+  slide.addText(t, { shape: pres.shapes.RECTANGLE, x: p(x), y: p(y), w: p(w), h: p(26), fontFace: HEAD, fontSize: 8, bold: true, charSpacing: 1, color: m[0], fill: { color: m[1] }, line: { color: m[0], width: 0.75 }, align: 'center', valign: 'middle', margin: 0 });
   return w;
 };
 // one cell: number label, heading, paragraph
@@ -120,7 +123,7 @@ const cell = (x, y, w, h, no, head, body, o = {}) => {
 const framed = (file, x, y, w, h, cap) => {
   slide.addImage({ path: file, x: p(x), y: p(y), w: p(w), h: p(h), altText: cap || path.basename(file) });
   slide.addShape(pres.shapes.RECTANGLE, { x: p(x), y: p(y), w: p(w), h: p(h), fill: { type: 'none' }, line: { color: K.blue, width: 0.75 } });
-  if (cap) slide.addText(cap, { shape: pres.shapes.RECTANGLE, x: p(x), y: p(y + h - 26), w: p(Math.min(w, 28 + cap.length * 9.4)), h: p(26), fontSize: 8, bold: true, charSpacing: 0.5, color: K.blueText, fill: { color: K.white }, line: { color: K.blue, width: 0.75 }, margin: [0, 6, 0, 6], valign: 'middle' });
+  if (cap) slide.addText(cap, { shape: pres.shapes.RECTANGLE, x: p(x), y: p(y + h - 26), w: p(Math.min(w, 28 + cap.length * 9.4)), h: p(26), fontFace: HEAD, fontSize: 8, bold: true, charSpacing: 0.5, color: K.blueText, fill: { color: K.white }, line: { color: K.blue, width: 0.75 }, margin: [0, 6, 0, 6], valign: 'middle' });
 };
 const big = (t, x, y, w, color, size = 40) => txt(t, x, y, w, 70, { fontFace: MONO, bold: true, fontSize: size, color, charSpacing: -1 });
 const add = (master, sec, title, n) => {
@@ -211,7 +214,7 @@ slide.addTable([
     { text: b, options: { fontSize: 12, color: K.muted, border: bd } },
     { text: c, options: { fontSize: 12, color: K.ink2, fill: { color: K.wash }, border: bd } },
   ]),
-], { x: p(64), y: p(244), w: p(1472), colW: [p(260), p(560), p(652)], rowH: [p(44), p(92), p(92), p(92), p(92), p(92)], valign: 'middle', margin: [0.06, 0.14, 0.06, 0.14], fontFace: 'Arial', objectName: 'Hôm nay vs Với NoosGuard' });
+], { x: p(64), y: p(244), w: p(1472), colW: [p(260), p(560), p(652)], rowH: [p(44), p(92), p(92), p(92), p(92), p(92)], valign: 'middle', margin: [0.06, 0.14, 0.06, 0.14], fontFace: 'Be Vietnam Pro', objectName: 'Hôm nay vs Với NoosGuard' });
 
 // ============ 4. Users ============
 add('NG Content', 'GIẢI PHÁP · NGƯỜI DÙNG', 'MỘT LỚP NIỀM TIN, BỐN NGƯỜI DÙNG', 4);
@@ -233,12 +236,12 @@ hline(64, 500, 1472);
 
 // ============ 5. Six layers ============
 add('NG Content', 'GIẢI PHÁP · MỘT GIAO DỊCH ĐI QUA NOOSGUARD', 'SÁU LỚP KIỂM TRA, MỖI LỚP NÓI ĐƯỢC LÝ DO', 5);
-box(64, 176, 1472, 112, { line: K.blue, name: 'Sáu lớp' });
+box(64, 176, 1472, 124, { line: K.blue, name: 'Sáu lớp' });
 [['1/6', 'NOOSPULSE', 'tốc độ, botnet, danh sách chặn — trước ngân hàng'], ['2/6', 'RÀNG BUỘC THIẾT BỊ', 'khóa P-256 không xuất được ký đúng 10 trường của đơn'], ['3/6', 'NOOSID', 'chính chủ duyệt bằng passkey khi cần'], ['4/6', 'CHÍNH SÁCH', 'ngưỡng, đơn lớn, thiết bị mới, tên miền email'], ['5/6', 'MÔ HÌNH NOOSAI', 'điểm rủi ro + yếu tố đóng góp'], ['6/6', 'RÀ SOÁT', 'người duyệt đơn giữ → nhãn → học lại']].forEach(([n, h, b], i) => {
-  const x = 64 + i * 245.33; if (i) vline(x, 176, 112);
+  const x = 64 + i * 245.33; if (i) vline(x, 176, 124);
   lbl(n, x + 14, 188, 220, { color: i === 4 ? K.ai : K.blueText });
   txt(h, x + 14, 208, 220, 22, { fontSize: 11, bold: true, color: i === 4 ? K.ai : K.ink });
-  txt(b, x + 14, 232, 222, 50, { fontSize: 10, color: K.ink2 });
+  txt(b, x + 14, 232, 222, 64, { fontSize: 10, color: K.ink2 });
 });
 framed(I('decision.jpg'), 64, 316, 860, 457, 'DASHBOARD · CHI TIẾT MỘT QUYẾT ĐỊNH');
 box(952, 316, 584, 457, { line: K.ink, name: 'Ba kết quả' });
@@ -272,7 +275,7 @@ box(492, 250, 760, 260, { line: K.blue, name: 'Sáu bước' });
   if (i % 3) vline(x, y, 130);
   const ai = n === '3';
   lbl(n, x + 16, y + 14, 40);
-  txt(h, x + 16, y + 34, 222, 40, { fontSize: 10.5, bold: true, color: ai ? K.ai : K.ink });
+  txt(h, x + 16, y + 34, 232, 40, { fontSize: 10, bold: true, color: ai ? K.ai : K.ink });
   txt(b, x + 16, y + 78, 222, 48, { fontSize: 10, color: K.ink2 });
 });
 hline(492, 380, 760);
@@ -376,6 +379,7 @@ txt('Sản phẩm chạy trên địa chỉ công khai, không phụ thuộc má
   slides();
   await pres.writeFile({ fileName: OUT });
   if (applyTheme) await applyTheme(OUT, THEME);
+  if (process.env.FONTS) require('child_process').execFileSync(process.env.PYTHON || 'python3', [path.join(__dirname, 'embed-fonts.py'), OUT, process.env.FONTS], { stdio: 'inherit' });
   fs.rmSync(TMP, { recursive: true, force: true });
   console.log('wrote', OUT);
 })();
