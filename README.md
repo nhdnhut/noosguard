@@ -51,6 +51,7 @@
 > Noosforge → **NoosGuard** (nền tảng) → **NoosID · NoosShield · NoosPulse · NoosAI · Trợ lý AI · API/SDK**
 
 > **Tên nhóm:** Noosforge - TD26-9V3ZPC
+> 
 > **Tác giả:** Nguyễn Huỳnh Đăng Nhựt ([@nhdnhut](https://github.com/nhdnhut)), AI - UIT · Hoàng Lê Khiêm ([@hoanglekhiem1-lab](https://github.com/hoanglekhiem1-lab)), APCS - HCMUS
 
 > **Lý do và động lực thực hiện dự án**
