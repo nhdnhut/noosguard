@@ -47,13 +47,35 @@
 
 ---
 
-> **Imagine the Future Workspace · Human Centered. AI Powered.**
-> Chủ đề: **Trợ lý AI · An ninh mạng · Chống lừa đảo** (sản phẩm thuộc cả ba).
+> Chủ đề: **Trợ lý AI · An ninh mạng · Chống lừa đảo**  
 > Noosforge → **NoosGuard** (nền tảng) → **NoosID · NoosShield · NoosPulse · NoosAI · Trợ lý AI · API/SDK**
+
+> **Tác giả:** Nguyễn Huỳnh Đăng Nhựt ([@nhdnhut](https://github.com/nhdnhut)), AI - UIT · Hoàng Lê Khiêm ([@hoanglekhiem1-lab](https://github.com/hoanglekhiem1-lab)), APCS - HCMUS
+
+> **Lý do và động lực thực hiện dự án**
+>
+> NoosGuard được hình thành từ quá trình học tập, nghiên cứu và tìm hiểu thực tế của nhóm về các cơ chế bảo mật trong hệ sinh thái thanh toán trực tuyến, đặc biệt là những hệ thống có mức độ phổ biến và khả năng tích hợp rộng như Stripe, PayPal và các mạng lưới thanh toán VISA, Mastercard, NAPAS.
+>
+> Thanh toán bằng thẻ trực tuyến mang lại khả năng tiếp cận rộng rãi cho cả người dùng và doanh nghiệp. Tuy nhiên, đi cùng với đó là những rủi ro liên quan đến việc đánh cắp thông tin thanh toán, lạm dụng giao dịch và tự động hóa các hoạt động gian lận.
+>
+> Trong quá trình tìm hiểu, nhóm tập trung vào một số nhóm hành vi đe dọa:
+>
+> - **Card Testing / Card Enumeration:** Sử dụng thông tin thẻ bị chiếm đoạt để thực hiện nhiều lần thử giao dịch hoặc xác thực, nhằm xác định những thông tin thanh toán còn hiệu lực.
+> - **Online Card Skimming:** Khai thác website hoặc thành phần thanh toán bị xâm nhập để thu thập trái phép thông tin thanh toán mà người dùng nhập vào.
+> - **Phishing & Fake Checkout:** Xây dựng giao diện thanh toán giả mạo để đánh lừa người dùng cung cấp thông tin cá nhân và dữ liệu thanh toán.
+> - **Automated Fraud & Device Abuse:** Sử dụng các công cụ tự động hóa, thiết bị hoặc phiên truy cập phân tán để thực hiện các hoạt động bất thường và gây khó khăn cho việc nhận diện gian lận.
+>
+> Sự phát triển của các công nghệ tự động hóa và AI cũng khiến việc nhận diện, phân tích và ứng phó với các hành vi này trở nên phức tạp hơn. Đây không chỉ là vấn đề của những nền tảng thanh toán lớn mà còn ảnh hưởng trực tiếp đến các doanh nghiệp vừa và nhỏ, vốn thường thiếu nguồn lực để xây dựng một hệ thống giám sát và phòng chống gian lận chuyên biệt.
+>
+> Từ những quan sát đó, nhóm phát triển **NoosGuard** với định hướng xây dựng một lớp bảo mật bổ sung, kết hợp nhận diện thiết bị, xác thực chính chủ, phân tích hành vi, phát hiện bất thường và hỗ trợ ra quyết định bằng AI.
+>
+> Dự án không hướng đến việc thay thế các cổng thanh toán hiện hữu, mà tập trung nghiên cứu cách một lớp bảo mật độc lập có thể phối hợp cùng chúng để giảm thiểu rủi ro trước khi giao dịch được thực hiện.
+
+### NOOSGUARD - Landing Page
 
 ![NoosGuard: chặn gian lận trước khi tiền rời ví. Bên phải là một quyết định thật trong Sandbox Lab](docs/images/vi-slide-01.jpg)
 
-### Video demo (3:00)
+### Demo
 
 <p align="center"><a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-vi.mp4"><img src="docs/images/vi-demo.gif" alt="Trích đoạn video demo: thanh toán Amazoo, duyệt bằng passkey NoosID, NoosPulse chặn dò thẻ, mạng lưới NoosAI, trợ lý AI, quản trị nền tảng" width="100%"></a></p>
 <p align="center"><sub>Trích đoạn 15 giây. <b><a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-vi.mp4">Xem video đầy đủ (tiếng Việt, MP4 1080p, 158 MB)</a></b> · <a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-en.mp4">English version</a> · <a href="https://github.com/nhdnhut/noosguard/releases/tag/demo-video">Trang phát hành</a><br>Quay trên hệ thống thật đang chạy bằng tài khoản giám khảo; thanh toán là Stripe test mode và PayPal sandbox.</sub></p>
@@ -72,6 +94,95 @@ Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi đượ
 | **NoosAI** | Mô hình học máy và mạng lưới gian lận, mọi điểm số có giải thích; người thứ hai duyệt mô hình mới | An ninh mạng |
 | **Trợ lý AI** | Hiểu yêu cầu, phân tích, đề xuất thao tác, thực hiện khi người dùng Đồng ý | Trợ lý AI |
 
+
+## Các vấn đề thực tế
+
+### Minh chứng và quá trình tìm hiểu
+
+Bên cạnh việc nghiên cứu các tài liệu kỹ thuật và báo cáo công khai, nhóm tiến hành tổng hợp, quan sát và phân loại các tư liệu liên quan đến hoạt động gian lận trong hệ sinh thái thanh toán trực tuyến.
+
+Một phần tư liệu được tham khảo từ các cộng đồng trực tuyến có hoạt động quảng bá, trao đổi hoặc thảo luận về các dịch vụ và hành vi có dấu hiệu liên quan đến gian lận thanh toán.
+
+Mục tiêu của phần này không phải là tái hiện những hoạt động đó, mà là ghi nhận bối cảnh đe dọa thực tế, xác định các nhóm hành vi và tìm kiếm những tín hiệu có thể ứng dụng vào quá trình nghiên cứu, thiết kế và kiểm thử NoosGuard.
+
+### 1. Các hoạt động ngầm
+
+Những hình ảnh dưới đây là tư liệu minh họa cho các hoạt động được quan sát và phân loại trong quá trình nghiên cứu.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/evidence/card-checker.png" alt="Card Testing tools and scripts" width="100%">
+  <br>
+  <sub><b>01 - Card Testing & Payment Card Abuse</b><br>
+  Các ứng dụng, công cụ và script được chia sẻ hoặc quảng bá trong các cộng đồng trực tuyến, có dấu hiệu liên quan đến hoạt động thử nghiệm thông tin thẻ thông qua các cổng thanh toán như Stripe/Braintree.</sub>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/evidence/card-skimmer.png" alt="Phishing and card skimming evidence" width="100%">
+  <br>
+  <sub><b>02 - Phishing & Fake Payment Interfaces</b><br>
+  Các dấu hiệu liên quan đến việc xây dựng, phân phối hoặc quảng bá giao diện thanh toán giả mạo nhằm thu thập thông tin người dùng và dữ liệu thanh toán.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/evidence/chat-data.png" alt="Underground fraud-related discussions" width="100%">
+  <br>
+  <sub><b>03 - Underground Fraud-related Services</b><br>
+  Các nội dung trao đổi, quảng bá dịch vụ hoặc dấu hiệu liên quan đến việc mua bán dữ liệu bị chiếm đoạt và các hoạt động gian lận thanh toán.</sub>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/evidence/amazon-check.png" alt="Automated fraud and suspicious account activities" width="100%">
+  <br>
+  <sub><b>04 - Automated Activities & Device Abuse</b><br>
+  Các dấu hiệu liên quan đến tự động hóa, hoạt động kiểm tra tài khoản và hành vi truy cập bất thường trên các nền tảng thương mại điện tử.</sub>
+</td>
+</tr>
+</table>
+
+<p align="center">
+  <sub><i>Evidence collected for research and threat-intelligence purposes. Sensitive information and identifying details have been redacted.</i></sub>
+</p>
+
+> **Research Note:** Các tư liệu trên được tổng hợp từ những hoạt động và nội dung quan sát thực tế. Do nguồn gốc tư liệu có thể xuất phát từ các cộng đồng không sử dụng ngôn ngữ chuẩn mực, một số hình ảnh có thể chứa từ ngữ, thuật ngữ hoặc cách diễn đạt không phù hợp với văn phong học thuật. Nhóm giữ nguyên ngữ cảnh cần thiết để đảm bảo tính trung thực của tư liệu, đồng thời loại bỏ các thông tin nhạy cảm và nội dung không cần thiết trước khi công bố.
+
+### 2. Các báo cáo và tư liệu liên quan
+
+Bên cạnh tư liệu quan sát, nhóm tham khảo các tài liệu công khai từ những tổ chức hoạt động trực tiếp trong lĩnh vực thanh toán và bán lẻ.
+
+| Nguồn | Nội dung |
+|---|---|
+| [Stripe - How Stripe Responded to a Wave of Card Testing Attacks](https://stripe.com/newsroom/news/card-testing-surge) | Báo cáo về làn sóng card testing được Stripe ghi nhận, bao gồm các lượt thử giao dịch giá trị nhỏ hoặc bằng 0 và những thách thức trong việc phát hiện hoạt động bất thường. |
+| [Stripe - What Is Card Testing Fraud?](https://stripe.com/resources/more/what-is-card-testing-fraud-heres-how-you-can-protect-your-business) | Cơ chế hoạt động, dấu hiệu nhận diện và các biện pháp phòng chống card testing. |
+| [Walmart - Annual Report 2026](https://stock.walmart.com/sec-filings/all-sec-filings/content/0000104169-26-000055/wmt-20260131.htm) | Tài liệu công bố liên quan đến hoạt động kinh doanh, các rủi ro an ninh mạng, bảo vệ thông tin và dữ liệu trong hệ sinh thái bán lẻ quy mô lớn. |
+
+Các tài liệu trên cung cấp góc nhìn về những rủi ro an ninh và yêu cầu bảo vệ trong hệ sinh thái thanh toán, thương mại điện tử và bán lẻ. Đây cũng là cơ sở để nhóm tiếp tục nghiên cứu khả năng ứng dụng các lớp bảo vệ độc lập cho những hệ thống có nguồn lực hạn chế. Các báo cáo ngành được sử dụng làm tài liệu tham khảo về bối cảnh và rủi ro an ninh, không mặc định là bằng chứng xác nhận một tổ chức cụ thể đã gặp tất cả các hình thức gian lận được đề cập trong phần này.
+
+### 3. Định hướng giải quyết từ các bằng chứng nhóm đã thu thập
+
+Các nhóm hành vi được quan sát được sử dụng làm cơ sở định hướng cho việc nghiên cứu và xây dựng các thành phần tương ứng trong NoosGuard. Từ đó, nhóm đề xuất các giải pháp như sau:
+
+| Tác nhân | Định hướng xử lý | Giải pháp liên quan |
+|---|---|---|
+| Card Testing | Phân tích tần suất và hành vi giao dịch bất thường | NoosPulse |
+| Device Abuse | Nhận diện và xác thực tín hiệu thiết bị | Device Signing / NoosID |
+| Phishing & Fake Checkout | Xác thực chính chủ và giám sát thành phần thanh toán | NoosID / NoosShield |
+| Suspicious Scripts | Phát hiện script không được phép trên trang thanh toán | NoosShield |
+| Fraud Networks | Phân tích quan hệ và lan truyền tín hiệu rủi ro | NoosAI |
+| Complex Security Events | Hỗ trợ phân tích, giải thích và xử lý cảnh báo | AI Assistant |
+
+Để kiểm chứng định hướng trên, nhóm dựng lại các hành vi này thành kịch bản tấn công giả lập trong **Sandbox Lab** (chế độ Test, không dùng dữ liệu thẻ thật) và đo kết quả trên hệ thống đang chạy (lượt chạy dùng để quay video demo):
+
+| Kịch bản giả lập | Hành vi tương ứng | Kết quả đo được |
+|---|---|---|
+| `card_testing` | Botnet thử 60 thẻ qua một cổng thanh toán | **59/60** lượt bị chặn trước khi tới ngân hàng (57 ở NoosPulse, 2 do mô hình giữ lại) |
+| `ato` | Đúng mật khẩu nhưng sai thiết bị | **12/12** lần chiếm tài khoản bị chặn |
+| `skimmer` | Script lạ nghe ô số thẻ trên trang thanh toán | NoosShield ghi **3 cảnh báo** (`DOM_INPUT_LISTENER`, `NEW_SCRIPT`, `DOM_SCRIPT_ADDED`) |
+
+> Chính vì vậy, nhóm lấy những vấn đề trên làm gợi ý và mục tiêu chung để hoàn thành dự án. Quá trình thực hiện và thực nghiệm giải pháp được trình bày ở các phần sau.
+
+### Minh họa các giải pháp
+
 <table>
 <tr>
 <td width="50%"><img src="docs/images/vi-slide-05.jpg" alt="Sáu lớp kiểm tra, mỗi lớp nói được lý do"><br><sub><b>Sáu lớp kiểm tra</b>, mỗi quyết định ALLOW · HOLD · DENY đều kèm lý do</sub></td>
@@ -81,15 +192,11 @@ Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi đượ
 <td width="50%"><img src="docs/images/vi-slide-07.jpg" alt="Trợ lý AI: ra lệnh bằng lời, bấm Đồng ý"><br><sub><b>Trợ lý AI</b> chuẩn bị thao tác, người dùng bấm <b>Đồng ý</b> mới chạy</sub></td>
 <td width="50%"><img src="docs/images/vi-slide-09.jpg" alt="Số liệu đo trên hệ thống đang chạy"><br><sub><b>Số liệu thật</b> từ Sandbox Lab và lần kiểm thử ngày 02/12/2026</sub></td>
 </tr>
+<tr>
+<td width="50%"><img src="docs/images/vi-noosid.jpg" alt="Ứng dụng NoosID trên điện thoại: màn hình chào, yêu cầu duyệt thanh toán, lịch sử duyệt"><br><sub><b>NoosID</b>: chính chủ thấy đúng số tiền, cửa hàng và mã đơn rồi mới <b>Duyệt bằng passkey</b> hoặc bấm <b>Không phải tôi</b>. Không mật khẩu, không mã SMS để bị lừa lấy.</sub></td>
+<td width="50%"><img src="docs/images/vi-noosshield.jpg" alt="Trang Giám sát an ninh, tab NoosShield, danh sách cảnh báo trang thanh toán"><br><sub><b>NoosShield</b> script lạ lắng nghe ô số thẻ (<code>DOM_INPUT_LISTENER</code>) hoặc chưa có trong danh sách script được phép (<code>NEW_SCRIPT</code>) trên trang thanh toán đều thành cảnh báo.</sub></td>
+</tr>
 </table>
-
-### NoosID và NoosShield trên hệ thống thật
-
-<p align="center"><img src="docs/images/vi-noosid.jpg" alt="Ứng dụng NoosID trên điện thoại: màn hình chào, yêu cầu duyệt thanh toán, lịch sử duyệt" width="100%"></p>
-<p align="center"><sub><b>NoosID</b> (<a href="https://id.noosguard.workers.dev">id.noosguard.workers.dev</a>): chính chủ thấy đúng số tiền, cửa hàng và mã đơn rồi mới <b>Duyệt bằng passkey</b> hoặc bấm <b>Không phải tôi</b>. Không mật khẩu, không mã SMS để bị lừa lấy.</sub></p>
-
-<p align="center"><img src="docs/images/vi-noosshield.jpg" alt="Trang Giám sát an ninh, tab NoosShield, danh sách cảnh báo trang thanh toán" width="100%"></p>
-<p align="center"><sub><b>NoosShield</b> (Dashboard → Shield &amp; Pulse): script lạ lắng nghe ô số thẻ (<code>DOM_INPUT_LISTENER</code>) hoặc chưa có trong danh sách script được phép (<code>NEW_SCRIPT</code>) trên trang thanh toán đều thành cảnh báo. Ảnh chụp từ dữ liệu Sandbox Lab ở chế độ Test.</sub></p>
 
 ### Kiến trúc và luồng một giao dịch
 
@@ -100,8 +207,6 @@ Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi đượ
 <p align="center"><sub><b>Một giao dịch:</b> năm lớp lần lượt ghi lý do, kết quả là CHO QUA, GIỮ ĐỂ DUYỆT hoặc TỪ CHỐI; quyết định của người duyệt thành nhãn huấn luyện NoosAI.</sub></p>
 
 ### Sơ đồ logic
-
-Bốn sơ đồ dưới đây vẽ bằng [Mermaid](https://mermaid.js.org) nên GitHub hiển thị trực tiếp và sửa được như văn bản.
 
 #### 1. Hạ tầng: các site, địa chỉ và máy chủ
 
@@ -274,20 +379,18 @@ flowchart TB
 
 ### Tài liệu kèm theo
 
-| Tài liệu | Dành cho |
+| Tài liệu | Nội dung |
 |---|---|
-| [Hướng dẫn sử dụng 1 trang](docs/submission/NoosGuard-HuongDan.pdf) ([.docx](docs/submission/NoosGuard-HuongDan.docx)) | Giám khảo: địa chỉ, tài khoản, kịch bản dùng thử |
-| [Slide thuyết trình](docs/submission/NoosGuard-Slides.pdf) ([.pptx](docs/submission/NoosGuard-Slides.pptx)) · [kịch bản](docs/submission/THUYET-TRINH.md) | Bài trình bày 10 slide và lời dẫn |
 | [Sơ đồ hệ thống](docs/submission/NoosGuard-SoDo.pdf) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kiến trúc, luồng giao dịch, dữ liệu, bảo mật |
 | [Tài liệu kỹ thuật](docs/TAI-LIEU-KY-THUAT.md) ([English](docs/HANDOFF.md)) | Mô-đun, hệ thống đang chạy, cấu hình, bản đồ mã, trạng thái tính năng, kiểm thử, việc tiếp theo |
 | [Vận hành khẩn cấp](docs/VAN-HANH-KHAN-CAP.md) | Khôi phục hệ thống sau khi khởi động lại hoặc gặp sự cố |
 | [JUDGES.md](docs/JUDGES.md) | Ghi chú cho giám khảo |
 
 ### Mục lục
-- [Video demo](#video-demo-300) · [NoosID và NoosShield](#noosid-và-noosshield-trên-hệ-thống-thật) · [Kiến trúc và sơ đồ logic](#sơ-đồ-logic): hạ tầng và các site, nhóm API, luồng thanh toán, cấu trúc mã
-
+- [Video demo](#demo) · [Minh họa các giải pháp](#minh-họa-các-giải-pháp) · [Kiến trúc và sơ đồ logic](#sơ-đồ-logic): hạ tầng và các site, nhóm API, luồng thanh toán, cấu trúc mã
+- [Các vấn đề thực tế](#các-vấn-đề-thực-tế): hoạt động ngầm, báo cáo liên quan, định hướng giải quyết của nhóm
 1. [Dùng thử ngay](#1-dùng-thử-ngay)
-2. [Ai dùng và dùng thế nào](#2-ai-dùng-và-dùng-thế-nào)
+2. [Các cá nhân và tổ chức trong giải pháp](#2-các-cá-nhân-và-tổ-chức-trong-giải-pháp)
 3. [Doanh nghiệp triển khai NoosGuard: quy trình](#3-doanh-nghiệp-triển-khai-noosguard-quy-trình)
 4. [Cách ứng dụng API - ví dụ thật từ shop Merch](#4-cách-ứng-dụng-api---ví-dụ-thật-từ-shop-merch)
 5. [Tham khảo API `/v1`](#5-tham-khảo-api-v1)
@@ -317,9 +420,9 @@ Mọi thứ đang chạy thật. Thanh toán ở chế độ thử (sandbox), kh
 Đăng nhập bằng **tên** (không cần `@…`). Tài khoản giám khảo dùng chung nên không đổi được email,
 mật khẩu hay 2FA.
 
-## 2. Ai dùng và dùng thế nào
+## 2. Các cá nhân và tổ chức trong giải pháp
 
-| Đối tượng | Họ làm gì với NoosGuard |
+| Đối tượng | NoosGuard |
 |---|---|
 | **Cá nhân (người mua)** | Liên kết NoosID một lần. Từ đó, đơn quan trọng chờ họ duyệt bằng passkey trên điện thoại, thấy đúng số tiền và cửa hàng. Kẻ gian có mật khẩu cũng không trả tiền được. |
 | **Người bán nhỏ** | Dán 3 khóa vào shop (hoặc cài plugin WooCommerce). Mỗi đơn được ký trên thiết bị và kiểm tra trước khi trừ tiền. Không cần đội rủi ro. |
@@ -630,6 +733,12 @@ noosforge-store/           shop mẫu Hono + React (Stripe Checkout + PayPal JS 
 | **Claude Code** (Anthropic, model Claude Opus) | Xây các tính năng hệ thống: API và bộ quyết định, NoosID, NoosAI, trợ lý AI có xác nhận, Stripe/PayPal, dashboard và quản trị, bảo mật, kiểm thử, triển khai, tài liệu, video demo. Các commit có dòng `Co-Authored-By: Claude` |
 | **Codex** (OpenAI) | Kiểm tra: rà soát mã, kiểm thử lại, tìm lỗi |
 | **Paradev** | Điều phối agent và task: chia việc, chạy song song, theo dõi tiến độ |
+
+![Phân phối tài nguyên AI mà nhóm đã sử dụng (thống kê từ Paradev)](docs/images/token-usage.png)
+
+> Trong quá trình thực hiện, nhóm phân bổ lượng token đã sử dụng cho nhiều quy trình khác nhau, như hình trên (04/11 đến 03/12/2026). Chi phí trong hình là ước tính theo giá API từ nhật ký phiên làm việc trên máy, không phải hóa đơn.
+
+> **Ghi chú về nguồn lực và hạ tầng:** Do thời gian chuẩn bị ý tưởng và thực hiện dự án khá ngắn, nhóm sử dụng một lượng lớn quota của các công cụ AI để rút ngắn thời gian phát triển, kiểm thử và hoàn thiện tài liệu. Để tối ưu chi phí, toàn bộ hệ thống hiện chạy trên máy cá nhân của nhóm và được công bố qua Cloudflare Workers (`*.noosguard.workers.dev`) cùng Cloudflare Tunnel, thay vì thuê máy chủ đám mây. Vì vậy, ở một số thời điểm tốc độ phản hồi có thể chậm hơn, và các địa chỉ có thể tạm gián đoạn vài phút khi máy khởi động lại (hệ thống tự kết nối lại sau khoảng 3 phút). Nhóm rất mong ban giám khảo và người đọc thông cảm. Nếu một trang không mở được, vui lòng thử lại sau ít phút, hoặc xem [video demo](https://github.com/nhdnhut/noosguard/releases/tag/demo-video) và mã nguồn trên [GitHub](https://github.com/nhdnhut/noosguard/tree/platform-v2).
 
 Mọi thay đổi do nhóm xem xét, chạy kiểm thử (unit + E2E trên địa chỉ thật) trước khi triển khai.
 **Claude cũng là một phần của sản phẩm:** đó là trợ lý AI trong dashboard và trang quản trị.

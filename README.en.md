@@ -47,13 +47,35 @@
 
 ---
 
-> **Imagine the Future Workspace · Human Centered. AI Powered.**
-> Topics: **AI assistant · Cybersecurity · Anti-fraud** (the product covers all three).
+> Topics: **AI assistant · Cybersecurity · Anti-fraud**  
 > Noosforge → **NoosGuard** (platform) → **NoosID · NoosShield · NoosPulse · NoosAI · AI assistant · API/SDK**
+
+> **Authors:** Nguyễn Huỳnh Đăng Nhựt ([@nhdnhut](https://github.com/nhdnhut)), AI - UIT · Hoàng Lê Khiêm ([@hoanglekhiem1-lab](https://github.com/hoanglekhiem1-lab)), APCS - HCMUS
+
+> **Why we built it**
+>
+> NoosGuard grew out of the team's study, research and hands-on look at how security works in online payment ecosystems, especially the widely used and widely integrated ones: Stripe, PayPal and the VISA, Mastercard and NAPAS card networks.
+>
+> Online card payments give both shoppers and businesses broad reach. With that reach come risks: payment details are stolen, transactions are abused, and fraud is automated.
+>
+> While studying the field, the team focused on a few groups of threat behaviour:
+>
+> - **Card Testing / Card Enumeration:** stolen card details are tried in many payment or verification attempts to find out which ones still work.
+> - **Online Card Skimming:** a compromised website or payment component secretly collects the payment details a shopper types in.
+> - **Phishing & Fake Checkout:** a fake payment page tricks people into handing over personal and payment data.
+> - **Automated Fraud & Device Abuse:** automation tools, devices or distributed sessions carry out abnormal activity and make fraud harder to recognise.
+>
+> Automation and AI make these behaviours harder to recognise, analyse and respond to. This is not only a problem for large payment platforms; it hits small and medium businesses directly, and they rarely have the resources to build a dedicated fraud monitoring and prevention system.
+>
+> From these observations, the team built **NoosGuard** as an additional security layer that combines device recognition, owner verification, behaviour analysis, anomaly detection and AI-assisted decisions.
+>
+> The project does not aim to replace existing payment gateways. It studies how an independent security layer can work alongside them to reduce risk before a transaction goes through.
+
+### NOOSGUARD - Landing page
 
 ![Fraud moves in milliseconds. NoosGuard checks every payment before the money moves.](docs/images/en-hero.jpg)
 
-### Demo video (3:00)
+### Demo
 
 <p align="center"><a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-en.mp4"><img src="docs/images/en-demo.gif" alt="Clips from the demo video: Amazoo checkout, NoosID passkey approval, NoosPulse stopping card testing, payment map, AI assistant, platform admin" width="100%"></a></p>
 <p align="center"><sub>A 15-second excerpt. <b><a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-en.mp4">Watch the full video (English, MP4 1080p, 135 MB)</a></b> · <a href="https://github.com/nhdnhut/noosguard/releases/download/demo-video/NoosGuard-Demo-vi.mp4">Vietnamese version</a> · <a href="https://github.com/nhdnhut/noosguard/releases/tag/demo-video">Release page</a><br>Recorded on the live system with the jury accounts; payments are Stripe test mode and PayPal sandbox.</sub></p>
@@ -73,6 +95,94 @@ an audit trail.
 | **NoosAI** | ML models and fraud-ring graphs, every score explained; new models need a second approver | Cybersecurity |
 | **AI assistant** | Understands requests, analyses, proposes actions, executes them when the user agrees | AI assistant |
 
+## Real-world problems
+
+### Evidence and how we studied it
+
+Besides technical documents and public reports, the team gathered, observed and classified material on fraud in the online payment ecosystem.
+
+Part of this material comes from online communities that advertise, trade or discuss services and behaviour linked to payment fraud.
+
+The aim of this section is not to reproduce those activities. It records the real threat landscape, identifies the groups of behaviour, and looks for signals that can feed into the research, design and testing of NoosGuard.
+
+### 1. Underground activity
+
+The images below illustrate activity the team observed and classified during the research.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/evidence/card-checker.png" alt="Card Testing tools and scripts" width="100%">
+  <br>
+  <sub><b>01 - Card Testing & Payment Card Abuse</b><br>
+  Apps, tools and scripts shared or advertised in online communities that show signs of testing card details through payment gateways such as Stripe/Braintree.</sub>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/evidence/card-skimmer.png" alt="Phishing and card skimming evidence" width="100%">
+  <br>
+  <sub><b>02 - Phishing & Fake Payment Interfaces</b><br>
+  Signs of building, distributing or advertising fake payment interfaces that collect user information and payment data.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+  <img src="docs/images/evidence/chat-data.png" alt="Underground fraud-related discussions" width="100%">
+  <br>
+  <sub><b>03 - Underground Fraud-related Services</b><br>
+  Conversations, service adverts and other signs of trading stolen data and payment fraud.</sub>
+</td>
+<td width="50%" valign="top">
+  <img src="docs/images/evidence/amazon-check.png" alt="Automated fraud and suspicious account activities" width="100%">
+  <br>
+  <sub><b>04 - Automated Activities & Device Abuse</b><br>
+  Signs of automation, account checking and abnormal access on e-commerce platforms.</sub>
+</td>
+</tr>
+</table>
+
+<p align="center">
+  <sub><i>Evidence collected for research and threat-intelligence purposes. Sensitive information and identifying details have been redacted.</i></sub>
+</p>
+
+> **Research note:** this material was gathered from activity and content observed in the wild. Because it comes from communities that do not use standard language, some images may contain words, jargon or phrasing unsuited to an academic tone. The team kept the context needed for the material to stay truthful, and removed sensitive information and unneeded content before publishing.
+
+### 2. Related reports and material
+
+Besides the observed material, the team consulted public documents from organisations that work directly in payments and retail.
+
+| Source | Content |
+|---|---|
+| [Stripe - How Stripe Responded to a Wave of Card Testing Attacks](https://stripe.com/newsroom/news/card-testing-surge) | Stripe's report on a wave of card testing, including small or zero-value attempts and the difficulty of spotting abnormal activity. |
+| [Stripe - What Is Card Testing Fraud?](https://stripe.com/resources/more/what-is-card-testing-fraud-heres-how-you-can-protect-your-business) | How card testing works, how to recognise it and how to prevent it. |
+| [Walmart - Annual Report 2026](https://stock.walmart.com/sec-filings/all-sec-filings/content/0000104169-26-000055/wmt-20260131.htm) | Disclosures on the business, cybersecurity risks and the protection of information and data in a large retail ecosystem. |
+
+These documents give a view of the security risks and protection requirements in payments, e-commerce and retail. They are also the basis for the team's further study of independent protection layers for systems with limited resources. Industry reports are used as references for context and security risk; they are not taken as proof that a given organisation has met every form of fraud mentioned in this section.
+
+### 3. How the evidence shaped our solution
+
+The observed groups of behaviour guided the research and the building of the matching parts of NoosGuard. From there, the team proposes the following:
+
+| Threat | Approach | Related part |
+|---|---|---|
+| Card Testing | Analyse abnormal transaction frequency and behaviour | NoosPulse |
+| Device Abuse | Recognise and verify device signals | Device Signing / NoosID |
+| Phishing & Fake Checkout | Verify the owner and monitor payment components | NoosID / NoosShield |
+| Suspicious Scripts | Detect unauthorised scripts on the payment page | NoosShield |
+| Fraud Networks | Analyse relationships and propagate risk signals | NoosAI |
+| Complex Security Events | Help analyse, explain and handle alerts | AI Assistant |
+
+To test this approach, the team rebuilt these behaviours as simulated attack scenarios in the **Sandbox Lab** (Test mode, no real card data) and measured the results on the running system (the run used to record the demo video):
+
+| Simulated scenario | Matching behaviour | Measured result |
+|---|---|---|
+| `card_testing` | A botnet tries 60 cards through one payment gateway | **59/60** attempts stopped before the bank (57 by NoosPulse, 2 held by the model) |
+| `ato` | Right password, wrong device | **12/12** account takeovers blocked |
+| `skimmer` | A foreign script listens on the card field of the payment page | NoosShield raised **3 alerts** (`DOM_INPUT_LISTENER`, `NEW_SCRIPT`, `DOM_SCRIPT_ADDED`) |
+
+> This is why the team took these problems as the guide and shared goal for the project. How the solution was built and tested is described in the sections that follow.
+
+### The solutions illustrated
+
 <table>
 <tr>
 <td width="50%"><img src="docs/images/en-checkout-noosid.jpg" alt="Amazoo checkout asks the owner to confirm in NoosID"><br><sub><b>Shoppers:</b> a real order on the Amazoo demo shop asks the card owner to confirm</sub></td>
@@ -89,8 +199,6 @@ an audit trail.
 </table>
 
 <sub>Frames from the 75-second English product video, recorded on the live product.</sub>
-
-### NoosID and NoosShield on the live system
 
 <p align="center"><img src="docs/images/en-noosid.jpg" alt="The NoosID app on a phone: welcome screen, payment approvals history, passkeys" width="100%"></p>
 <p align="center"><sub><b>NoosID</b> (<a href="https://id.noosguard.workers.dev">id.noosguard.workers.dev</a>): the cardholder sees the exact amount, shop and order, then approves with a <b>passkey</b> or refuses. No password and no SMS code to be tricked out of.</sub></p>
@@ -281,20 +389,19 @@ flowchart TB
 
 ### Companion documents
 
-| Document | For |
+| Document | Content |
 |---|---|
-| [One-page user guide](docs/submission/NoosGuard-HuongDan.pdf) ([.docx](docs/submission/NoosGuard-HuongDan.docx)) | The jury: URLs, accounts, a guided tour (Vietnamese) |
-| [Slides](docs/submission/NoosGuard-Slides.pdf) ([.pptx](docs/submission/NoosGuard-Slides.pptx)) · [script](docs/submission/THUYET-TRINH.md) | The 10-slide pitch and its talk track (Vietnamese) |
 | [System diagrams](docs/submission/NoosGuard-SoDo.pdf) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture, payment flow, data, security |
 | [HANDOFF.md](docs/HANDOFF.md) ([Tiếng Việt](docs/TAI-LIEU-KY-THUAT.md)) | Technical handoff: deployment, accounts, code map, next steps |
 | [Emergency runbook](docs/VAN-HANH-KHAN-CAP.md) | Bringing the system back after a reboot or crash (Vietnamese) |
 | [JUDGES.md](docs/JUDGES.md) | Notes for the jury |
 
 ### Contents
-- [Demo video](#demo-video-300) · [NoosID and NoosShield](#noosid-and-noosshield-on-the-live-system) · [Architecture and logic diagrams](#logic-diagrams): hosting and sites, API groups, payment flow, source layout
+- [Demo video](#demo) · [The solutions illustrated](#the-solutions-illustrated) · [Architecture and logic diagrams](#logic-diagrams): hosting and sites, API groups, payment flow, source layout
+- [Real-world problems](#real-world-problems): underground activity, related reports, how the evidence shaped our solution
 
 1. [Try it now](#1-try-it-now)
-2. [Who uses it and how](#2-who-uses-it-and-how)
+2. [People and organisations in the solution](#2-people-and-organisations-in-the-solution)
 3. [Deploying NoosGuard in a business: the process](#3-deploying-noosguard-in-a-business-the-process)
 4. [Using the API - the real Merch shop code](#4-using-the-api---the-real-merch-shop-code)
 5. [`/v1` API reference](#5-v1-api-reference)
@@ -324,9 +431,9 @@ Everything below is live. Payments run in test/sandbox mode; no real money moves
 Sign in with the **user name** (no `@…`). Jury accounts are shared, so their email, password and 2FA
 cannot be changed.
 
-## 2. Who uses it and how
+## 2. People and organisations in the solution
 
-| User | What they do with NoosGuard |
+| User | NoosGuard |
 |---|---|
 | **Individuals (shoppers)** | Link NoosID once. From then on, important payments wait for their passkey approval on the phone, with the exact amount and shop. A fraudster with the password still cannot pay. |
 | **Small sellers** | Paste 3 keys into the shop (or install the WooCommerce plugin). Every order is signed on the device and checked before charging. No risk team needed. |
@@ -642,6 +749,12 @@ noosforge-store/           Hono + React shop example (Stripe Checkout + PayPal J
 | **Claude Code** (Anthropic, Claude Opus model) | Built the system features: API and decision engine, NoosID, NoosAI, the AI assistant with confirmed actions, Stripe/PayPal, dashboard and admin, security, tests, deployment, docs, demo video. Commits it helped with carry a `Co-Authored-By: Claude` line |
 | **Codex** (OpenAI) | Review: code review, re-testing, finding bugs |
 | **Paradev** | Agent and task orchestration: splitting work, running agents in parallel, tracking progress |
+
+![How the team's AI usage was spread (statistics from Paradev)](docs/images/token-usage.png)
+
+> During the project the team spread its token usage across several workflows, as shown above (4 November to 3 December 2026). Costs in the image are estimates at API rates from local session logs, not invoices.
+
+> **A note on resources and hosting:** the time to shape the idea and build the project was short, so the team used a large share of its AI tool quotas to speed up development, testing and documentation. To keep costs down, the whole system runs on the team's own machine and is published through Cloudflare Workers (`*.noosguard.workers.dev`) and Cloudflare Tunnel instead of rented cloud servers. Responses may therefore be slower at times, and the addresses can drop for a few minutes when the machine restarts (the system reconnects itself within about 3 minutes). We ask the jury and readers for their understanding. If a page does not open, please try again in a few minutes, or see the [demo video](https://github.com/nhdnhut/noosguard/releases/tag/demo-video) and the source on [GitHub](https://github.com/nhdnhut/noosguard/tree/platform-v2).
 
 Every change was reviewed by the team and tested (unit + E2E on the live addresses) before
 deployment. **Claude is also part of the product:** it is the AI assistant in the dashboard and the
