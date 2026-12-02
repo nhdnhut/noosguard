@@ -93,6 +93,179 @@ an audit trail.
 <p align="center"><img src="docs/images/vi-transaction-flow.jpg" alt="One payment through five checks" width="100%"></p>
 <p align="center"><sub><b>One payment:</b> five checks each record their reason; the result is ALLOW, HOLD for review, or DENY, and a reviewer's decision becomes a NoosAI training label.</sub></p>
 
+### Logic diagrams
+
+The four diagrams below are written in [Mermaid](https://mermaid.js.org): GitHub draws them directly, and they can be edited as text.
+
+#### ① Hosting: the sites, their addresses and the server
+
+```mermaid
+flowchart LR
+  subgraph U["👥 Users"]
+    buyer["Shopper<br/>browser · phone"]
+    merchant["Business · seller"]
+    staff["NoosGuard staff"]
+    dev["Developer · jury"]
+  end
+
+  subgraph CF["☁️ Cloudflare · *.noosguard.workers.dev"]
+    site["site.<br/>website · SDK · docs"]
+    dash["dash.<br/>business dashboard"]
+    admin["admin.<br/>platform admin"]
+    idw["id.<br/>NoosID (PWA)"]
+    amz["amazoo.<br/>demo marketplace"]
+    mer["merch.<br/>demo shop"]
+  end
+
+  subgraph HOST["🖥️ One server · Docker Compose"]
+    direction TB
+    tg["tunnel-guard"]
+    ts["tunnel-shop"]
+    tm["tunnel-merch"]
+    caddy["Caddy<br/>serves only requests carrying the Worker secret"]
+    ng["noosguard :8787<br/>API · console · NoosID · background jobs"]
+    amzapp["amazoo :3000<br/>Next.js 15"]
+    merapp["merch :8080<br/>Hono + React"]
+    pg[("PostgreSQL 16<br/>noosguard · amazoo · merch")]
+    e2e["e2e-runner<br/>Playwright · 9 journeys"]
+    wp["wp-test<br/>WooCommerce (optional)"]
+  end
+
+  subgraph EXT["🔌 Outside services (test mode)"]
+    stripe["Stripe test mode"]
+    paypal["PayPal sandbox"]
+    claude["Claude · Anthropic API<br/>via the team gateway"]
+    smtp["SMTP · email"]
+  end
+
+  buyer --> amz & mer & idw
+  merchant --> dash
+  staff --> admin
+  dev --> site
+  site & dash & admin & idw --> tg
+  amz --> ts
+  mer --> tm
+  tg & ts & tm --> caddy
+  caddy --> ng & amzapp & merapp
+  ng & amzapp & merapp --> pg
+  amzapp -- "SDK · /v1" --> ng
+  merapp -- "SDK · /v1" --> ng
+  wp -- "plugin · /v1" --> ng
+  e2e -- "runs against the live addresses" --> CF
+  amzapp & merapp --> stripe & paypal
+  ng --> claude & smtp
+```
+
+<sub><code>site.</code> <code>dash.</code> <code>admin.</code> <code>id.</code> are four Workers in front of the same NoosGuard app; each Worker sends a page to the address that owns it. The Quick Tunnel address changes after every restart, and <code>watchdog.sh</code> (cron, every 3 minutes) re-points the Workers.</sub>
+
+#### ② API groups and who may call them
+
+```mermaid
+flowchart LR
+  shopsrv["Shop server<br/>SDK @noosguard/node"] -- "secret key ngk_" --> v1
+  browser["Browser<br/>noosguard.js"] -- "public key ngp_ + origin" --> shield
+  phone["NoosID app"] -- "passkey WebAuthn" --> nid
+  console["Dashboard · Admin"] -- "session + CSRF" --> capi
+  psp["Stripe · PayPal"] -- "signed webhook" --> conn
+  runner["e2e-runner"] -- "internal token" --> internal
+  public["Anyone"] --> pub
+
+  subgraph NG["NoosGuard server · Hono"]
+    v1["/v1/*<br/>sessions · devices · events<br/>checkout pages · pulse · risk"]
+    shield["/v1/shield/* · /sdk/*"]
+    nid["/noosid/api/*"]
+    capi["/api/*<br/>transactions · review · cases · NoosAI<br/>AI assistant · team · settings"]
+    ops["/api/ops/*<br/>businesses · users · AI · E2E"]
+    conn["/connectors/*"]
+    internal["/api/internal/*"]
+    pub["/api/public/*<br/>pay · inquiries · status"]
+    engine{{"Decision engine<br/>NoosPulse → device → NoosID<br/>→ policy → NoosAI"}}
+    jobs["Background jobs<br/>webhooks every 3 s · NoosAI · anomalies<br/>monitoring · E2E every 6 h"]
+    db[("PostgreSQL")]
+  end
+
+  capi --> ops
+  v1 & shield & nid --> engine
+  capi & ops & conn & internal & pub & engine --> db
+  jobs --> db
+  jobs -- "HMAC-signed webhook" --> shopsrv
+```
+
+#### ③ One payment, from the "Pay" button to the money
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor B as Shopper
+  participant JS as noosguard.js
+  participant S as Shop server (SDK)
+  participant NG as NoosGuard /v1
+  participant ID as NoosID (phone)
+  participant R as Reviewer
+  participant P as Stripe / PayPal
+
+  B->>JS: Clicks "Pay"
+  JS->>S: start (order, device)
+  S->>NG: POST /v1/sessions (amount read on the server)
+  NG-->>S: next = sign · noosid · deny
+  alt First time on this device
+    JS->>S: enroll (P-256 public key)
+    S->>NG: POST /v1/devices/enroll
+  end
+  JS->>JS: Signs the 10 order fields with a non-extractable key
+  JS->>S: decide (signature)
+  S->>NG: POST /v1/sessions/:id/decide
+  opt Owner must confirm
+    NG->>ID: Web Push: a payment awaits approval
+    ID->>NG: Sees amount + shop, approves with a passkey
+  end
+  NG-->>S: ALLOW · HOLD · DENY with reasons
+  alt HOLD
+    NG->>R: Into the review queue
+    R->>NG: Release / Reject
+    NG-->>S: Webhook session.released / rejected
+  end
+  S->>P: Charges only on ALLOW or RELEASED
+  S->>NG: POST /v1/sessions/:id/payment + /v1/events
+  Note over NG: Later disputes become labels that retrain NoosAI
+```
+
+#### ④ Source layout
+
+```mermaid
+flowchart TB
+  subgraph REPO1["noosguard/ · the platform"]
+    direction TB
+    subgraph FE["src/ · React 19 + Vite"]
+      fe1["Website"]
+      fe2["Business dashboard"]
+      fe3["Platform admin"]
+      fe4["NoosID (PWA)"]
+    end
+    subgraph BE["server/ · Node.js 22 + Hono"]
+      routes["routes/<br/>v1 · console · ops · noosid · lab<br/>assistant · connectors · pay"]
+      services["services/<br/>policy · pulse · shield · noosid · noosai<br/>graph · ml · assistant · webhooks · mail"]
+      lib["lib/<br/>crypto · permissions · pii · totp"]
+      mig[("migrations/<br/>SQL + hash lock")]
+    end
+    sdk["sdk/<br/>@noosguard/node · noosguard.js"]
+    woo["integrations/woocommerce"]
+    e2edir["e2e/<br/>Playwright · video scripts"]
+    deploy["deploy/<br/>Compose · Caddy · Worker · backups"]
+  end
+  REPO2["amazoo/<br/>Next.js 15 · Drizzle · Stripe · PayPal"]
+  REPO3["noosforge-store/<br/>Hono + React · Stripe · PayPal"]
+
+  FE -- "/api · /noosid/api" --> routes
+  routes --> services --> lib
+  services --> mig
+  sdk -- "/v1" --> routes
+  woo --> sdk
+  REPO2 --> sdk
+  REPO3 --> sdk
+  e2edir -.->|"tests"| FE & REPO2 & REPO3
+```
+
 ### Companion documents
 
 | Document | For |
@@ -105,6 +278,8 @@ an audit trail.
 | [JUDGES.md](docs/JUDGES.md) | Notes for the jury |
 
 ### Contents
+- [Architecture and logic diagrams](#logic-diagrams): hosting and sites, API groups, payment flow, source layout
+
 1. [Try it now](#1-try-it-now)
 2. [Who uses it and how](#2-who-uses-it-and-how)
 3. [Deploying NoosGuard in a business: the process](#3-deploying-noosguard-in-a-business-the-process)

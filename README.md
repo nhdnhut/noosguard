@@ -86,6 +86,179 @@ Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi đượ
 <p align="center"><img src="docs/images/vi-transaction-flow.jpg" alt="Luồng một giao dịch qua năm lớp kiểm tra" width="100%"></p>
 <p align="center"><sub><b>Một giao dịch:</b> năm lớp lần lượt ghi lý do, kết quả là CHO QUA, GIỮ ĐỂ DUYỆT hoặc TỪ CHỐI; quyết định của người duyệt thành nhãn huấn luyện NoosAI.</sub></p>
 
+### Sơ đồ logic
+
+Bốn sơ đồ dưới đây vẽ bằng [Mermaid](https://mermaid.js.org) nên GitHub hiển thị trực tiếp và sửa được như văn bản.
+
+#### ① Hạ tầng: các site, địa chỉ và máy chủ
+
+```mermaid
+flowchart LR
+  subgraph U["👥 Người dùng"]
+    buyer["Người mua<br/>trình duyệt · điện thoại"]
+    merchant["Doanh nghiệp · người bán"]
+    staff["Nhân viên NoosGuard"]
+    dev["Nhà phát triển · giám khảo"]
+  end
+
+  subgraph CF["☁️ Cloudflare · *.noosguard.workers.dev"]
+    site["site.<br/>website · SDK · tài liệu"]
+    dash["dash.<br/>dashboard doanh nghiệp"]
+    admin["admin.<br/>quản trị nền tảng"]
+    idw["id.<br/>NoosID (PWA)"]
+    amz["amazoo.<br/>sàn mẫu"]
+    mer["merch.<br/>shop mẫu"]
+  end
+
+  subgraph HOST["🖥️ Một máy chủ · Docker Compose"]
+    direction TB
+    tg["tunnel-guard"]
+    ts["tunnel-shop"]
+    tm["tunnel-merch"]
+    caddy["Caddy<br/>chỉ nhận request có secret của Worker"]
+    ng["noosguard :8787<br/>API · console · NoosID · tác vụ nền"]
+    amzapp["amazoo :3000<br/>Next.js 15"]
+    merapp["merch :8080<br/>Hono + React"]
+    pg[("PostgreSQL 16<br/>noosguard · amazoo · merch")]
+    e2e["e2e-runner<br/>Playwright · 9 hành trình"]
+    wp["wp-test<br/>WooCommerce (tùy chọn)"]
+  end
+
+  subgraph EXT["🔌 Dịch vụ ngoài (chế độ thử)"]
+    stripe["Stripe test mode"]
+    paypal["PayPal sandbox"]
+    claude["Claude · Anthropic API<br/>qua cổng của nhóm"]
+    smtp["SMTP · email"]
+  end
+
+  buyer --> amz & mer & idw
+  merchant --> dash
+  staff --> admin
+  dev --> site
+  site & dash & admin & idw --> tg
+  amz --> ts
+  mer --> tm
+  tg & ts & tm --> caddy
+  caddy --> ng & amzapp & merapp
+  ng & amzapp & merapp --> pg
+  amzapp -- "SDK · /v1" --> ng
+  merapp -- "SDK · /v1" --> ng
+  wp -- "plugin · /v1" --> ng
+  e2e -- "chạy trên địa chỉ thật" --> CF
+  amzapp & merapp --> stripe & paypal
+  ng --> claude & smtp
+```
+
+<sub>Bốn địa chỉ <code>site.</code> <code>dash.</code> <code>admin.</code> <code>id.</code> là bốn Worker cùng trỏ về một ứng dụng NoosGuard; Worker chuyển trang về đúng địa chỉ của nó. Địa chỉ Quick Tunnel đổi sau mỗi lần khởi động lại, <code>watchdog.sh</code> (cron 3 phút) tự trỏ lại Worker.</sub>
+
+#### ② Các nhóm API và ai được gọi
+
+```mermaid
+flowchart LR
+  shopsrv["Máy chủ shop<br/>SDK @noosguard/node"] -- "khóa bí mật ngk_" --> v1
+  browser["Trình duyệt<br/>noosguard.js"] -- "khóa công khai ngp_ + origin" --> shield
+  phone["Ứng dụng NoosID"] -- "passkey WebAuthn" --> nid
+  console["Dashboard · Quản trị"] -- "phiên đăng nhập + CSRF" --> capi
+  psp["Stripe · PayPal"] -- "webhook có chữ ký" --> conn
+  runner["e2e-runner"] -- "token nội bộ" --> internal
+  public["Ai cũng gọi được"] --> pub
+
+  subgraph NG["NoosGuard server · Hono"]
+    v1["/v1/*<br/>sessions · devices · events<br/>checkout pages · pulse · risk"]
+    shield["/v1/shield/* · /sdk/*"]
+    nid["/noosid/api/*"]
+    capi["/api/*<br/>giao dịch · rà soát · vụ việc · NoosAI<br/>trợ lý AI · thành viên · cài đặt"]
+    ops["/api/ops/*<br/>doanh nghiệp · người dùng · AI · E2E"]
+    conn["/connectors/*"]
+    internal["/api/internal/*"]
+    pub["/api/public/*<br/>pay · inquiries · status"]
+    engine{{"Bộ quyết định<br/>NoosPulse → thiết bị → NoosID<br/>→ chính sách → NoosAI"}}
+    jobs["Tác vụ nền<br/>webhook 3 giây · NoosAI · bất thường<br/>giám sát · E2E 6 giờ/lần"]
+    db[("PostgreSQL")]
+  end
+
+  capi --> ops
+  v1 & shield & nid --> engine
+  capi & ops & conn & internal & pub & engine --> db
+  jobs --> db
+  jobs -- "webhook ký HMAC" --> shopsrv
+```
+
+#### ③ Một lần thanh toán, từ nút "Thanh toán" đến tiền
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor B as Người mua
+  participant JS as noosguard.js
+  participant S as Máy chủ shop (SDK)
+  participant NG as NoosGuard /v1
+  participant ID as NoosID (điện thoại)
+  participant R as Người duyệt
+  participant P as Stripe / PayPal
+
+  B->>JS: Bấm "Thanh toán"
+  JS->>S: start (đơn hàng, thiết bị)
+  S->>NG: POST /v1/sessions (số tiền lấy từ server)
+  NG-->>S: next = sign · noosid · deny
+  alt Lần đầu của thiết bị
+    JS->>S: enroll (khóa công khai P-256)
+    S->>NG: POST /v1/devices/enroll
+  end
+  JS->>JS: Ký đúng 10 trường của đơn bằng khóa không xuất được
+  JS->>S: decide (chữ ký)
+  S->>NG: POST /v1/sessions/:id/decide
+  opt Cần chính chủ xác nhận
+    NG->>ID: Web Push: có thanh toán chờ duyệt
+    ID->>NG: Xem số tiền + cửa hàng, duyệt bằng passkey
+  end
+  NG-->>S: ALLOW · HOLD · DENY kèm lý do
+  alt HOLD
+    NG->>R: Vào hàng chờ rà soát
+    R->>NG: Cho qua / Từ chối
+    NG-->>S: Webhook session.released / rejected
+  end
+  S->>P: Chỉ trừ tiền khi ALLOW hoặc RELEASED
+  S->>NG: POST /v1/sessions/:id/payment + /v1/events
+  Note over NG: Tranh chấp về sau thành nhãn để huấn luyện lại NoosAI
+```
+
+#### ④ Cấu trúc mã nguồn
+
+```mermaid
+flowchart TB
+  subgraph REPO1["noosguard/ · nền tảng"]
+    direction TB
+    subgraph FE["src/ · React 19 + Vite"]
+      fe1["Website"]
+      fe2["Dashboard doanh nghiệp"]
+      fe3["Quản trị nền tảng"]
+      fe4["NoosID (PWA)"]
+    end
+    subgraph BE["server/ · Node.js 22 + Hono"]
+      routes["routes/<br/>v1 · console · ops · noosid · lab<br/>assistant · connectors · pay"]
+      services["services/<br/>policy · pulse · shield · noosid · noosai<br/>graph · ml · assistant · webhooks · mail"]
+      lib["lib/<br/>crypto · permissions · pii · totp"]
+      mig[("migrations/<br/>SQL + khóa băm")]
+    end
+    sdk["sdk/<br/>@noosguard/node · noosguard.js"]
+    woo["integrations/woocommerce"]
+    e2edir["e2e/<br/>Playwright · kịch bản video"]
+    deploy["deploy/<br/>Compose · Caddy · Worker · sao lưu"]
+  end
+  REPO2["amazoo/<br/>Next.js 15 · Drizzle · Stripe · PayPal"]
+  REPO3["noosforge-store/<br/>Hono + React · Stripe · PayPal"]
+
+  FE -- "/api · /noosid/api" --> routes
+  routes --> services --> lib
+  services --> mig
+  sdk -- "/v1" --> routes
+  woo --> sdk
+  REPO2 --> sdk
+  REPO3 --> sdk
+  e2edir -.->|"kiểm thử"| FE & REPO2 & REPO3
+```
+
 ### Tài liệu kèm theo
 
 | Tài liệu | Dành cho |
@@ -98,6 +271,8 @@ Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi đượ
 | [JUDGES.md](docs/JUDGES.md) | Ghi chú cho giám khảo |
 
 ### Mục lục
+- [Kiến trúc và sơ đồ logic](#sơ-đồ-logic): hạ tầng và các site, nhóm API, luồng thanh toán, cấu trúc mã
+
 1. [Dùng thử ngay](#1-dùng-thử-ngay)
 2. [Ai dùng và dùng thế nào](#2-ai-dùng-và-dùng-thế-nào)
 3. [Doanh nghiệp triển khai NoosGuard: quy trình](#3-doanh-nghiệp-triển-khai-noosguard-quy-trình)
