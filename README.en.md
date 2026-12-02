@@ -40,7 +40,7 @@
 </p>
 
 <p>
-<a href="#1-try-it-now"><b>Try it</b></a> · <a href="#4-using-the-api--the-real-merch-shop-code"><b>API integration</b></a> · <a href="#5-v1-api-reference"><b>API reference</b></a> · <a href="#7-running-and-deploying"><b>Run & deploy</b></a> · <a href="docs/HANDOFF.md"><b>Technical handoff</b></a> · <a href="README.md"><b>Tiếng Việt</b></a>
+<a href="#1-try-it-now"><b>Try it</b></a> · <a href="#4-using-the-api---the-real-merch-shop-code"><b>API integration</b></a> · <a href="#5-v1-api-reference"><b>API reference</b></a> · <a href="#7-running-and-deploying"><b>Run & deploy</b></a> · <a href="docs/HANDOFF.md"><b>Technical handoff</b></a> · <a href="README.md"><b>Tiếng Việt</b></a>
 </p>
 
 </div>
@@ -97,18 +97,18 @@ an audit trail.
 
 The four diagrams below are written in [Mermaid](https://mermaid.js.org): GitHub draws them directly, and they can be edited as text.
 
-#### ① Hosting: the sites, their addresses and the server
+#### 1. Hosting: the sites, their addresses and the server
 
 ```mermaid
 flowchart LR
-  subgraph U["👥 Users"]
+  subgraph U["Users"]
     buyer["Shopper<br/>browser · phone"]
     merchant["Business · seller"]
     staff["NoosGuard staff"]
     dev["Developer · jury"]
   end
 
-  subgraph CF["☁️ Cloudflare · *.noosguard.workers.dev"]
+  subgraph CF["Cloudflare · *.noosguard.workers.dev"]
     site["site.<br/>website · SDK · docs"]
     dash["dash.<br/>business dashboard"]
     admin["admin.<br/>platform admin"]
@@ -117,7 +117,7 @@ flowchart LR
     mer["merch.<br/>demo shop"]
   end
 
-  subgraph HOST["🖥️ One server · Docker Compose"]
+  subgraph HOST["One server · Docker Compose"]
     direction TB
     tg["tunnel-guard"]
     ts["tunnel-shop"]
@@ -131,7 +131,7 @@ flowchart LR
     wp["wp-test<br/>WooCommerce (optional)"]
   end
 
-  subgraph EXT["🔌 Outside services (test mode)"]
+  subgraph EXT["Outside services (test mode)"]
     stripe["Stripe test mode"]
     paypal["PayPal sandbox"]
     claude["Claude · Anthropic API<br/>via the team gateway"]
@@ -158,7 +158,7 @@ flowchart LR
 
 <sub><code>site.</code> <code>dash.</code> <code>admin.</code> <code>id.</code> are four Workers in front of the same NoosGuard app; each Worker sends a page to the address that owns it. The Quick Tunnel address changes after every restart, and <code>watchdog.sh</code> (cron, every 3 minutes) re-points the Workers.</sub>
 
-#### ② API groups and who may call them
+#### 2. API groups and who may call them
 
 ```mermaid
 flowchart LR
@@ -191,7 +191,7 @@ flowchart LR
   jobs -- "HMAC-signed webhook" --> shopsrv
 ```
 
-#### ③ One payment, from the "Pay" button to the money
+#### 3. One payment, from the "Pay" button to the money
 
 ```mermaid
 sequenceDiagram
@@ -230,7 +230,7 @@ sequenceDiagram
   Note over NG: Later disputes become labels that retrain NoosAI
 ```
 
-#### ④ Source layout
+#### 4. Source layout
 
 ```mermaid
 flowchart TB
@@ -283,7 +283,7 @@ flowchart TB
 1. [Try it now](#1-try-it-now)
 2. [Who uses it and how](#2-who-uses-it-and-how)
 3. [Deploying NoosGuard in a business: the process](#3-deploying-noosguard-in-a-business-the-process)
-4. [Using the API — the real Merch shop code](#4-using-the-api--the-real-merch-shop-code)
+4. [Using the API - the real Merch shop code](#4-using-the-api---the-real-merch-shop-code)
 5. [`/v1` API reference](#5-v1-api-reference)
 6. [Day-to-day operation in a business](#6-day-to-day-operation-in-a-business)
 7. [Running and deploying](#7-running-and-deploying)
@@ -306,7 +306,7 @@ Everything below is live. Payments run in test/sandbox mode; no real money moves
 | NoosID (phone) | https://id.noosguard.workers.dev | `momotech-admin-noosid` (“Jury sign-in” button) |
 | **Amazoo**, marketplace, pays with **Stripe** | https://amazoo.noosguard.workers.dev | Shopper: `momotech-user-amazoo`; admin: `momotech-admin-amazoo`. Test card `4242 4242 4242 4242` |
 | **NoosForge Merch**, small shop, pays with **PayPal** | https://merch.noosguard.workers.dev | Admin: `momotech-admin-merch`. PayPal sandbox buyer in the user guide |
-| Website, SDK, docs | https://site.noosguard.workers.dev | — |
+| Website, SDK, docs | https://site.noosguard.workers.dev | - |
 
 Sign in with the **user name** (no `@…`). Jury accounts are shared, so their email, password and 2FA
 cannot be changed.
@@ -326,18 +326,18 @@ cannot be changed.
 This is exactly what the video's “Deployment” chapter shows:
 
 ```
-① Create the business → ② Add a site → ③ Create API keys → ④ Webhook → ⑤ Try the API → ⑥ Plug into the shop → ⑦ Check & go live
+Create the business → Add a site → Create API keys → Webhook → Try the API → Plug into the shop → Check & go live
 ```
 
 | Step | Where | Result |
 |---|---|---|
-| ① Create the business | Dashboard → **Sign up** (6-digit email code), or **+ Add a business** | A new business, you are the OWNER |
-| ② Add a site | **Finish setup** → Domain, Site name | The origin allowed to load `noosguard.js` and receive hosted-page results |
-| ③ Create keys | **Create test secret key** | `ngp_…` (public, browser) and `ngk_test_…` (secret, server; shown once, stored only as a hash) |
-| ④ Webhook | **API & webhooks** → webhook URL → **Save** → **Rotate signing secret** | `whsec_…` to verify the HMAC-SHA256 signature |
-| ⑤ Try it | **Developers → API explorer** → `POST /v1/sessions` → **Send request** | A real request/response (201), plus the same call as `curl` and Node to copy |
-| ⑥ Plug into the shop | Code (section 4), the WooCommerce plugin, or the shop's admin page (paste 3 keys) | From the next order, every payment is checked |
-| ⑦ Check | **Integration center → Run check**; **Transactions** | Each part checked for real (keys, server, browser, devices, origin, webhook); the first order appears with all decision layers |
+| Create the business | Dashboard → **Sign up** (6-digit email code), or **+ Add a business** | A new business, you are the OWNER |
+| Add a site | **Finish setup** → Domain, Site name | The origin allowed to load `noosguard.js` and receive hosted-page results |
+| Create keys | **Create test secret key** | `ngp_…` (public, browser) and `ngk_test_…` (secret, server; shown once, stored only as a hash) |
+| Webhook | **API & webhooks** → webhook URL → **Save** → **Rotate signing secret** | `whsec_…` to verify the HMAC-SHA256 signature |
+| Try it | **Developers → API explorer** → `POST /v1/sessions` → **Send request** | A real request/response (201), plus the same call as `curl` and Node to copy |
+| Plug into the shop | Code (section 4), the WooCommerce plugin, or the shop's admin page (paste 3 keys) | From the next order, every payment is checked |
+| Check | **Integration center → Run check**; **Transactions** | Each part checked for real (keys, server, browser, devices, origin, webhook); the first order appears with all decision layers |
 
 **Go-live:**
 1. Create a **live key** (`ngk_live_…`) and a live webhook.
@@ -346,7 +346,7 @@ This is exactly what the video's “Deployment” chapter shows:
 4. Invite members with the right roles.
 5. Switch the dashboard to **Live**.
 
-## 4. Using the API — the real Merch shop code
+## 4. Using the API - the real Merch shop code
 
 The `noosforge-store/` shop (Hono + React) integrates **exactly like a seller following the
 dashboard**:
@@ -364,7 +364,7 @@ Browser (noosguard.js)  ⇄  Shop server (4 routes + SDK)  ⇄  NoosGuard /v1
       └────────── only when ALLOW/RELEASED → Stripe / PayPal ◄───┘
 ```
 
-**Step 1 — Install and initialise the SDK**
+**Step 1 - Install and initialise the SDK**
 ```bash
 npm install https://site.noosguard.workers.dev/sdk/noosguard-node-1.3.0.tgz
 ```
@@ -376,7 +376,7 @@ The merch shop also lets you paste the keys in **Admin → NoosGuard**: it test-
 stores them encrypted (AES-256-GCM). Environment variables also work: `NOOSGUARD_API_KEY`,
 `NOOSGUARD_PK`, `NOOSGUARD_WEBHOOK_SECRET`.
 
-**Step 2 — Four bridge routes on the server**
+**Step 2 - Four bridge routes on the server**
 ```ts
 // 1) Open a checkout session. Amount and customer come from the server-side order, never the browser.
 app.post('/api/noosguard/start', async (c) => {
@@ -399,7 +399,7 @@ app.post('/api/noosguard/status', async (c) => c.json(await ng.checkout.status(b
 If NoosGuard is unreachable (`NoosGuardError.unavailable`), the shop applies the chosen **fail mode**:
 `open` allows, `closed` holds.
 
-**Step 3 — Browser**
+**Step 3 - Browser**
 ```html
 <script src="https://site.noosguard.workers.dev/sdk/noosguard.js" data-key="ngp_…" async></script>
 ```
@@ -413,7 +413,7 @@ await window.NoosGuard.checkout({
 // Creates a non-extractable P-256 key and signs the exact order; shows a QR for NoosID approval when needed.
 ```
 
-**Step 4 — Charge only when cleared, then report back**
+**Step 4 - Charge only when cleared, then report back**
 ```ts
 if (!['APPROVED', 'RELEASED'].includes(order.status)) throw new Error('not cleared');   // before calling Stripe/PayPal
 // … after a successful payment:
@@ -421,7 +421,7 @@ await ng.sessions.attachPayment(order.ng_session_id, captureId);   // later disp
 await ng.events.report({ outcome: 'approved', orderRef, customerRef, amountCents, checkoutEndpoint: 'paypal', signed: true });
 ```
 
-**Step 5 — NoosGuard webhook**
+**Step 5 - NoosGuard webhook**
 ```ts
 app.post('/api/noosguard/webhook', async (c) => {
   const event = verifyWebhook(await c.req.text(), c.req.header('x-noosguard-signature'), WEBHOOK_SECRET); // HMAC-SHA256

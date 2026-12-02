@@ -20,9 +20,9 @@ bundle_readme() { # src dst note
     awk -v note="$3" '{print} !done && /^---$/ {print ""; print note; done=1}' > "$2"
 }
 bundle_readme "$ROOT/README.md" "$TMP/README.md" \
-  '> 📦 **Thư mục nộp bài gồm ba repo:** [`noosguard/`](noosguard) (nền tảng) · [`amazoo/`](amazoo) (sàn mẫu, Stripe) · [`noosforge-store/`](noosforge-store) (shop mẫu, PayPal). README này giống `noosguard/README.md`.'
+  '> **Thư mục nộp bài gồm ba repo:** [`noosguard/`](noosguard) (nền tảng) · [`amazoo/`](amazoo) (sàn mẫu, Stripe) · [`noosforge-store/`](noosforge-store) (shop mẫu, PayPal). README này giống `noosguard/README.md`.'
 bundle_readme "$ROOT/README.en.md" "$TMP/README.en.md" \
-  '> 📦 **This bundle holds three repositories:** [`noosguard/`](noosguard) (the platform) · [`amazoo/`](amazoo) (demo marketplace, Stripe) · [`noosforge-store/`](noosforge-store) (demo shop, PayPal). This README matches `noosguard/README.en.md`.'
+  '> **This bundle holds three repositories:** [`noosguard/`](noosguard) (the platform) · [`amazoo/`](amazoo) (demo marketplace, Stripe) · [`noosforge-store/`](noosforge-store) (demo shop, PayPal). This README matches `noosguard/README.en.md`.'
 # Development-only folders that are not part of the product.
 rm -rf "$TMP"/noosguard/.claude "$TMP"/noosguard/.gemini "$TMP"/noosguard/.impeccable
 rm -f "$OUT"

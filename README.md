@@ -40,7 +40,7 @@
 </p>
 
 <p>
-<a href="#1-dùng-thử-ngay"><b>Dùng thử</b></a> · <a href="#4-cách-ứng-dụng-api--ví-dụ-thật-từ-shop-merch"><b>Tích hợp API</b></a> · <a href="#5-tham-khảo-api-v1"><b>Tham khảo API</b></a> · <a href="#7-cách-chạy-và-deploy"><b>Chạy & deploy</b></a> · <a href="docs/HANDOFF.md"><b>Tài liệu kỹ thuật</b></a> · <a href="README.en.md"><b>English</b></a>
+<a href="#1-dùng-thử-ngay"><b>Dùng thử</b></a> · <a href="#4-cách-ứng-dụng-api---ví-dụ-thật-từ-shop-merch"><b>Tích hợp API</b></a> · <a href="#5-tham-khảo-api-v1"><b>Tham khảo API</b></a> · <a href="#7-cách-chạy-và-deploy"><b>Chạy & deploy</b></a> · <a href="docs/HANDOFF.md"><b>Tài liệu kỹ thuật</b></a> · <a href="README.en.md"><b>English</b></a>
 </p>
 
 </div>
@@ -90,18 +90,18 @@ Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi đượ
 
 Bốn sơ đồ dưới đây vẽ bằng [Mermaid](https://mermaid.js.org) nên GitHub hiển thị trực tiếp và sửa được như văn bản.
 
-#### ① Hạ tầng: các site, địa chỉ và máy chủ
+#### 1. Hạ tầng: các site, địa chỉ và máy chủ
 
 ```mermaid
 flowchart LR
-  subgraph U["👥 Người dùng"]
+  subgraph U["Người dùng"]
     buyer["Người mua<br/>trình duyệt · điện thoại"]
     merchant["Doanh nghiệp · người bán"]
     staff["Nhân viên NoosGuard"]
     dev["Nhà phát triển · giám khảo"]
   end
 
-  subgraph CF["☁️ Cloudflare · *.noosguard.workers.dev"]
+  subgraph CF["Cloudflare · *.noosguard.workers.dev"]
     site["site.<br/>website · SDK · tài liệu"]
     dash["dash.<br/>dashboard doanh nghiệp"]
     admin["admin.<br/>quản trị nền tảng"]
@@ -110,7 +110,7 @@ flowchart LR
     mer["merch.<br/>shop mẫu"]
   end
 
-  subgraph HOST["🖥️ Một máy chủ · Docker Compose"]
+  subgraph HOST["Một máy chủ · Docker Compose"]
     direction TB
     tg["tunnel-guard"]
     ts["tunnel-shop"]
@@ -124,7 +124,7 @@ flowchart LR
     wp["wp-test<br/>WooCommerce (tùy chọn)"]
   end
 
-  subgraph EXT["🔌 Dịch vụ ngoài (chế độ thử)"]
+  subgraph EXT["Dịch vụ ngoài (chế độ thử)"]
     stripe["Stripe test mode"]
     paypal["PayPal sandbox"]
     claude["Claude · Anthropic API<br/>qua cổng của nhóm"]
@@ -151,7 +151,7 @@ flowchart LR
 
 <sub>Bốn địa chỉ <code>site.</code> <code>dash.</code> <code>admin.</code> <code>id.</code> là bốn Worker cùng trỏ về một ứng dụng NoosGuard; Worker chuyển trang về đúng địa chỉ của nó. Địa chỉ Quick Tunnel đổi sau mỗi lần khởi động lại, <code>watchdog.sh</code> (cron 3 phút) tự trỏ lại Worker.</sub>
 
-#### ② Các nhóm API và ai được gọi
+#### 2. Các nhóm API và ai được gọi
 
 ```mermaid
 flowchart LR
@@ -184,7 +184,7 @@ flowchart LR
   jobs -- "webhook ký HMAC" --> shopsrv
 ```
 
-#### ③ Một lần thanh toán, từ nút "Thanh toán" đến tiền
+#### 3. Một lần thanh toán, từ nút "Thanh toán" đến tiền
 
 ```mermaid
 sequenceDiagram
@@ -223,7 +223,7 @@ sequenceDiagram
   Note over NG: Tranh chấp về sau thành nhãn để huấn luyện lại NoosAI
 ```
 
-#### ④ Cấu trúc mã nguồn
+#### 4. Cấu trúc mã nguồn
 
 ```mermaid
 flowchart TB
@@ -276,7 +276,7 @@ flowchart TB
 1. [Dùng thử ngay](#1-dùng-thử-ngay)
 2. [Ai dùng và dùng thế nào](#2-ai-dùng-và-dùng-thế-nào)
 3. [Doanh nghiệp triển khai NoosGuard: quy trình](#3-doanh-nghiệp-triển-khai-noosguard-quy-trình)
-4. [Cách ứng dụng API — ví dụ thật từ shop Merch](#4-cách-ứng-dụng-api--ví-dụ-thật-từ-shop-merch)
+4. [Cách ứng dụng API - ví dụ thật từ shop Merch](#4-cách-ứng-dụng-api---ví-dụ-thật-từ-shop-merch)
 5. [Tham khảo API `/v1`](#5-tham-khảo-api-v1)
 6. [Vận hành hằng ngày trong doanh nghiệp](#6-vận-hành-hằng-ngày-trong-doanh-nghiệp)
 7. [Cách chạy và deploy](#7-cách-chạy-và-deploy)
@@ -299,7 +299,7 @@ Mọi thứ đang chạy thật. Thanh toán ở chế độ thử (sandbox), kh
 | NoosID (điện thoại) | https://id.noosguard.workers.dev | `momotech-admin-noosid` (nút “Đăng nhập dành cho giám khảo”) |
 | **Amazoo**, sàn lớn, trả bằng **Stripe** | https://amazoo.noosguard.workers.dev | Mua: `momotech-user-amazoo`; quản trị: `momotech-admin-amazoo`. Thẻ test: `4242 4242 4242 4242` |
 | **NoosForge Merch**, shop nhỏ, trả bằng **PayPal** | https://merch.noosguard.workers.dev | Quản trị: `momotech-admin-merch`. Tài khoản người mua PayPal sandbox có trong hướng dẫn |
-| Website, SDK, tài liệu | https://site.noosguard.workers.dev | — |
+| Website, SDK, tài liệu | https://site.noosguard.workers.dev | - |
 
 Đăng nhập bằng **tên** (không cần `@…`). Tài khoản giám khảo dùng chung nên không đổi được email,
 mật khẩu hay 2FA.
@@ -319,18 +319,18 @@ mật khẩu hay 2FA.
 Đây đúng là quy trình được quay trong video (chương “Triển khai”):
 
 ```
-① Tạo doanh nghiệp  →  ② Thêm site  →  ③ Tạo khóa API  →  ④ Webhook  →  ⑤ Gọi API thử  →  ⑥ Gắn vào shop  →  ⑦ Kiểm tra & Go-live
+Tạo doanh nghiệp  →  Thêm site  →  Tạo khóa API  →  Webhook  →  Gọi API thử  →  Gắn vào shop  →  Kiểm tra & Go-live
 ```
 
 | Bước | Ở đâu | Kết quả |
 |---|---|---|
-| ① Tạo doanh nghiệp | Dashboard → **Đăng ký** (mã OTP qua email), hoặc **+ Thêm doanh nghiệp** | Doanh nghiệp mới, bạn là chủ sở hữu (OWNER) |
-| ② Thêm site | **Hoàn tất thiết lập** → Tên miền, Tên site | Origin được phép gọi `noosguard.js` và nhận kết quả trang thanh toán |
-| ③ Tạo khóa | **Tạo khóa bí mật test** | `ngp_…` (công khai, cho trình duyệt) và `ngk_test_…` (bí mật, cho máy chủ, chỉ hiện một lần, NoosGuard chỉ lưu bản băm) |
-| ④ Webhook | **API & webhook** → URL webhook → **Lưu** → **Xoay vòng khóa ký** | `whsec_…` để kiểm chữ ký HMAC-SHA256 |
-| ⑤ Gọi thử | **Nhà phát triển → Gọi thử API** → `POST /v1/sessions` → **Gửi request** | Request/response thật (201), kèm đúng lệnh `curl` và Node để chép |
-| ⑥ Gắn vào shop | Code (mục 4), plugin WooCommerce, hoặc trang Admin của shop (dán 3 khóa) | Từ đơn tiếp theo, mọi thanh toán đều được kiểm tra |
-| ⑦ Kiểm tra | **Trung tâm tích hợp → Chạy kiểm tra**; **Giao dịch** | Từng phần được kiểm tra thật (khóa, máy chủ, trình duyệt, thiết bị, origin, webhook); đơn đầu tiên hiện với đủ các lớp quyết định |
+| Tạo doanh nghiệp | Dashboard → **Đăng ký** (mã OTP qua email), hoặc **+ Thêm doanh nghiệp** | Doanh nghiệp mới, bạn là chủ sở hữu (OWNER) |
+| Thêm site | **Hoàn tất thiết lập** → Tên miền, Tên site | Origin được phép gọi `noosguard.js` và nhận kết quả trang thanh toán |
+| Tạo khóa | **Tạo khóa bí mật test** | `ngp_…` (công khai, cho trình duyệt) và `ngk_test_…` (bí mật, cho máy chủ, chỉ hiện một lần, NoosGuard chỉ lưu bản băm) |
+| Webhook | **API & webhook** → URL webhook → **Lưu** → **Xoay vòng khóa ký** | `whsec_…` để kiểm chữ ký HMAC-SHA256 |
+| Gọi thử | **Nhà phát triển → Gọi thử API** → `POST /v1/sessions` → **Gửi request** | Request/response thật (201), kèm đúng lệnh `curl` và Node để chép |
+| Gắn vào shop | Code (mục 4), plugin WooCommerce, hoặc trang Admin của shop (dán 3 khóa) | Từ đơn tiếp theo, mọi thanh toán đều được kiểm tra |
+| Kiểm tra | **Trung tâm tích hợp → Chạy kiểm tra**; **Giao dịch** | Từng phần được kiểm tra thật (khóa, máy chủ, trình duyệt, thiết bị, origin, webhook); đơn đầu tiên hiện với đủ các lớp quyết định |
 
 **Go-live:**
 1. Tạo **khóa live** (`ngk_live_…`) và webhook live.
@@ -339,7 +339,7 @@ mật khẩu hay 2FA.
 4. Mời thành viên với vai trò phù hợp.
 5. Chuyển công tắc dashboard sang **Live**.
 
-## 4. Cách ứng dụng API — ví dụ thật từ shop Merch
+## 4. Cách ứng dụng API - ví dụ thật từ shop Merch
 
 Shop `noosforge-store/` (Hono + React) tích hợp **đúng như một người bán tự làm từ dashboard**:
 
@@ -356,7 +356,7 @@ Trình duyệt (noosguard.js)  ⇄  Máy chủ shop (4 route + SDK)  ⇄  NoosGu
          └────────── chỉ khi ALLOW/RELEASED → Stripe / PayPal ◄────┘
 ```
 
-**Bước 1 — Cài SDK và khởi tạo**
+**Bước 1 - Cài SDK và khởi tạo**
 ```bash
 npm install https://site.noosguard.workers.dev/sdk/noosguard-node-1.3.0.tgz
 ```
@@ -368,7 +368,7 @@ Shop merch còn cho phép dán khóa ở **Admin → NoosGuard**: shop gọi th�
 (AES-256-GCM). Cũng có thể dùng biến môi trường `NOOSGUARD_API_KEY`, `NOOSGUARD_PK`,
 `NOOSGUARD_WEBHOOK_SECRET`.
 
-**Bước 2 — Bốn route cầu nối ở máy chủ**
+**Bước 2 - Bốn route cầu nối ở máy chủ**
 ```ts
 // 1) Mở phiên kiểm tra. Số tiền và khách hàng lấy từ đơn trên server, không tin trình duyệt.
 app.post('/api/noosguard/start', async (c) => {
@@ -391,7 +391,7 @@ app.post('/api/noosguard/status', async (c) => c.json(await ng.checkout.status(b
 Nếu NoosGuard tạm không trả lời (`NoosGuardError.unavailable`), shop áp dụng **fail mode** đã chọn:
 `open` thì cho qua, `closed` thì giữ đơn.
 
-**Bước 3 — Trình duyệt**
+**Bước 3 - Trình duyệt**
 ```html
 <script src="https://site.noosguard.workers.dev/sdk/noosguard.js" data-key="ngp_…" async></script>
 ```
@@ -405,7 +405,7 @@ await window.NoosGuard.checkout({
 // Tạo khóa P-256 không xuất được, ký đúng đơn; nếu cần thì hiện QR để chính chủ duyệt trong NoosID.
 ```
 
-**Bước 4 — Chỉ thanh toán khi được cho qua, rồi báo lại**
+**Bước 4 - Chỉ thanh toán khi được cho qua, rồi báo lại**
 ```ts
 if (!['APPROVED', 'RELEASED'].includes(order.status)) throw new Error('not cleared');   // trước khi gọi Stripe/PayPal
 // … thanh toán thành công:
@@ -413,7 +413,7 @@ await ng.sessions.attachPayment(order.ng_session_id, captureId);   // tranh ch�
 await ng.events.report({ outcome: 'approved', orderRef, customerRef, amountCents, checkoutEndpoint: 'paypal', signed: true });
 ```
 
-**Bước 5 — Webhook NoosGuard**
+**Bước 5 - Webhook NoosGuard**
 ```ts
 app.post('/api/noosguard/webhook', async (c) => {
   const event = verifyWebhook(await c.req.text(), c.req.header('x-noosguard-signature'), WEBHOOK_SECRET); // HMAC-SHA256
