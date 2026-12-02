@@ -25,7 +25,8 @@ verified it says so.
 - **Status:**
   - Deployed and working on public `*.workers.dev` addresses.
   - E2E 9/9 passed on the live system (2026-12-01).
-  - Server tests 208, frontend 12, merch 19, Amazoo 6, all green.
+  - Server tests 211, frontend 14, merch 19, Amazoo 6, all green (2026-12-02).
+  - Full UI crawl 2026-12-02: 124 pages on 6 hosts, desktop + mobile, 0 JS errors; the bugs it found were fixed the same day.
   - Real sandbox payments verified with Stripe (test mode) and PayPal (sandbox) on both
     demo shops.
 - **Submission deliverables:** all built, in `~/Downloads/NoosGuard-NopBai/` (see §9).
@@ -114,12 +115,21 @@ cd ~/noosguard/deploy
 C="docker compose -p noosguard -f docker-compose.prod.yml -f docker-compose.edge.yml -f docker-compose.local.yml --env-file .env"
 $C build noosguard && $C up -d noosguard      # likewise: amazoo, merch, e2e-runner
 ```
+- **Never `$C up -d` without a service name, and never `$C up -d caddy`:**
+  - `docker-compose.local.yml` swaps Caddy to `Caddyfile.local`, an https redirect.
+  - Every public address then answers 308 to itself. This happened on 2026-12-02 for about 5 minutes.
+  - Caddy, tunnels and plain restarts use the edge set only:
+    `docker compose -p noosguard -f docker-compose.prod.yml -f docker-compose.edge.yml --env-file .env`.
+- **After a reboot or crash:**
+  - Run `deploy/recover.sh`: database → apps one at a time → edge → public check → Worker redeploy if needed.
+  - It is idempotent: on a healthy stack it recreates nothing.
+  - Runbook in Vietnamese: `docs/VAN-HANH-KHAN-CAP.md`.
 - **RAM is ~6 GB:** build **one service at a time**. Amazoo's Next.js build is the peak.
 - **NoosGuard image:** runs `node --import tsx server/index.ts`. The Dockerfile copies
   `server/` plus specific `src/` files the server imports (`src/modules/ai/windowModel.ts`,
   `src/console/guides.ts`). `server/dockerfile.test.ts` fails if a server import from
   `src/` is not copied. A missing copy caused a production crash once.
-- **Migrations** run at start: `server/migrations/NNN_*.sql`, currently 001–037.
+- **Migrations** run at start: `server/migrations/NNN_*.sql`, currently 001–038.
   - Each needs a sha256 entry in `server/migrations.lock.json`.
   - Use `npm run migrations:lock` or add it by hand; a test enforces the lock.
   - **Never edit an applied migration.**
@@ -273,6 +283,12 @@ DESIGN.md / PRODUCT.md  design system and product context (impeccable skill)
 - **Payments and integrations:** transactions, `transactions/:id`, connections, network,
   map, developers (API usage).
 - **Communication:** inquiries, mail (templates, log, test send).
+  - `mail/custom` = **customer email**: staff templates (`mail_templates`, migration 038) with
+    `{{name}}`/`{{company}}`/`{{email}}`/`{{dashboard}}`, a live preview for the chosen person,
+    and a send to one recipient.
+  - Admin-only write/send; replies go to the sender.
+  - Logged in `mail_log` as kind `custom` with `template_id`, and audited.
+  - Inquiries have a "Write an email" link into it.
 - **Oversight:** audit, analytics.
 - **Health and tests:** system (CPU, RAM, disk, event loop, SQL, backups, jobs), status
   (uptime, watchdog), tests and `tests/:id` (queue an E2E run).
@@ -340,8 +356,8 @@ but not exercised end-to-end recently.
 ```bash
 cd ~/noosguard
 npx tsc --noEmit -p tsconfig.json && npx tsc --noEmit -p tsconfig.server.json
-env -u ANTHROPIC_API_KEY npm run -s test:server     # 33 files, 208 tests (~4 min)
-npx vitest run                                       # frontend, 12
+env -u ANTHROPIC_API_KEY npm run -s test:server     # 33 files, 211 tests (~4 min)
+npx vitest run                                       # frontend, 14
 cd ~/noosforge-store && npx vitest run && npx tsc --noEmit   # 19
 cd ~/amazoo && npx vitest run && npx tsc --noEmit -p tsconfig.json   # 6
 ```
@@ -370,11 +386,23 @@ curl -s -X POST https://$NG_HOST_ADMIN/api/ops/tests/run -H "cookie: $ck" -H 'x-
 
 ## 8. Film (≤ 3 min MP4) pipeline
 
-**Current submitted film = promo4 "launch" (2026-12-01):** `~/Videos/noosguard-launch-vi.mp4`, exactly 3:00, 1080p **60 fps**, recorded with the **jury accounts**, pages zoomed out ~68% (viewport 2200×1238 @ DPR 0.873), stage in NoosGuard's own Gridded Specimen design, 3D fly-in/out transitions, persona chapters (individual → small seller → business → AI assistant → operations).
+**Current submitted film = promo4 "launch" vi7 (2026-12-02):** `~/Videos/noosguard-launch-vi7.mp4` (copied as `NoosGuard-Demo.mp4`; the previous vi6 is kept as `NoosGuard-Demo-v6-2026-12-02.mp4`), exactly 3:00, 1080p **60 fps**, recorded with the **jury accounts**, pages zoomed out ~68% (viewport 2200×1238 @ DPR 0.873), stage in NoosGuard's own Gridded Specimen design, 3D fly-in/out transitions, persona chapters (individual → small seller → business → AI assistant → operations).
 - Record: `e2e/promo4/record.mjs` (scenes `ind`, `merch`, `biz`, `assist`, `ops`; env `JURY_PW`=NG_JUDGE_PASSWORD, `PP_USER`/`PP_PW` = PayPal sandbox **personal** buyer, ask the user), raw in `~/.cache/noosguard-film4/raw`.
 - Compose: `e2e/promo4/compose.mjs` (`LANG_FILM=vi|en`, `TARGET=180`, `DRY=1`, `PREVIEW=scene@sec,…`), audio `e2e/promo4/audio.py`. Screen scenes are stretched so the total is exactly TARGET. Cached scenes: `~/.cache/noosguard-film4/work/<lang>-scene-<id>.mp4` (delete when a scene changes).
 - After recording: the jury NoosID gets a virtual passkey + a link to the jury Amazoo shopper — revoke both (SQL in the 2026-12-01 session) so judges start clean; delete `promo.*` merch/Amazoo test shoppers if wanted (the two jury PayPal orders are kept as evidence).
-- English version: subtitles/cards are bilingual already; a proper English cut should re-record with an English UI (`locale: 'en-US'` contexts + English labels in record.mjs).
+- Two languages: `FILM_LANG=en` records the whole product with an English UI (localStorage `ng_locale`/`nf_lang` preset, `en-US` contexts, every label bilingual via `T(vi, en)` in record.mjs) into `~/.cache/noosguard-film4/raw-en`; compose with `LANG_FILM=en RAW=…/raw-en`. Outputs `~/Videos/noosguard-launch-vi.mp4` and `noosguard-launch-en.mp4`.
+- Payments in the film: Amazoo (individual chapter) pays by **Stripe** test card after the NoosID passkey approval; Merch pays with **PayPal** sandbox.
+- Before each recording, reset the jury NoosID (revoke its links, delete its credentials) or the link step is skipped.
+
+**LinkedIn promo (English, 75 s):** `CUT=promo` in `e2e/promo4/compose.mjs`.
+- Content: hook card, the six layers, one feature per beat on the English take, the real Lab numbers, a CTA.
+- Command:
+  ```bash
+  CUT=promo LANG_FILM=en TARGET=75 RAW=~/.cache/noosguard-film4/raw-en WORK=~/.cache/noosguard-promo-en/work \
+    OUT=~/Videos/noosguard-promo-en.mp4 … node e2e/promo4/compose.mjs
+  ```
+- The English take has no loaded decision page, so the business beat shows the transactions list.
+- The presentation script is `docs/submission/THUYET-TRINH.md`.
 
 The older promo3 pipeline below produced the previous film (kept as `~/Videos/noosguard-film*.mp4`).
 
@@ -408,11 +436,31 @@ Everything is in `~/Downloads/NoosGuard-NopBai/`:
 
 | File | Source | How to rebuild |
 |---|---|---|
-| `NoosGuard-Demo.mp4` | promo4 launch film (vi, 3:00, 60 fps) | §8 |
+| `NoosGuard-Demo.mp4` | promo4 launch film vi7 (vi, 3:00, 60 fps) | §8 |
 | `NoosGuard-HuongDan.pdf` (1 page A4, links + all trial accounts incl. PayPal buyer) | `docs/submission/guide.html` | `node e2e/render-pdf.mjs <abs html> <abs pdf>`. The repo HTML has `{{PAYPAL_BUYER}}` / `{{PAYPAL_BUYER_PW}}` placeholders: fill them into a temporary `docs/submission/guide.local.html` (gitignored) for the submitted PDF only |
-| `NoosGuard-Slides.pdf` (10 slides, 1600×900) | `docs/submission/slides.html` + `img/` (frames from the raw take) | same renderer |
+| `NoosGuard-Slides.pdf` (10 slides, 1600×900, DESIGN.md look: paper grid, Crouwel blue, cell figures) | `docs/submission/slides.html` + `img/` (film-take frames + a live decision screenshot) | same renderer; the old dark deck is kept as `NoosGuard-Slides-v1-2026-12-01.pdf`. Numbers on slide 9 come from the 2026-12-02 test/E2E/crawl runs — refresh them if you re-run |
 | `NoosGuard-SoDo.pdf` (6 diagrams: architecture, transaction flow, agentic assistant, API map, code structure, design system) | `docs/submission/diagrams.html` | same renderer |
 | `NoosGuard-source.zip` | `scripts/package-submission.sh` | git archive of the 3 repos (committed files only) + README |
+
+**Editable copies** (for the team, not submitted) are in `~/Downloads/NoosGuard-NopBai/ban-chinh-sua/`:
+`NoosGuard-Slides.pptx` (same 10 slides as native PowerPoint text/tables, speaker notes from
+`THUYET-TRINH.md`), `NoosGuard-ThuyetTrinh.docx`, `NoosGuard-VanHanh-KhanCap.docx` and
+`NoosGuard-HuongDan.docx` (1 page; this one has the PayPal buyer filled in, so it stays out of git).
+The repo keeps the same files without that secret: `docs/submission/NoosGuard-Slides.pptx`,
+`docs/submission/NoosGuard-ThuyetTrinh.docx`, `docs/submission/NoosGuard-HuongDan.docx`
+(placeholders) and `docs/VAN-HANH-KHAN-CAP.docx`. They are generated by `scripts/office/*.cjs`
+(usage at the top of each file; needs `pptxgenjs`, `docx`, `sharp` installed in a temp folder). The
+.pptx/.docx are kept in step with `slides.html` / `guide.html` / the .md files **by hand**: change
+both, then rebuild. README images live in `docs/images/` (vi: slide renders; en: frames of the
+English promo).
+
+**Deck fonts:** the .pptx uses the deck's own fonts — Chakra Petch (theme heading font: titles,
+labels, badges, bold headings), Be Vietnam Pro (body) and JetBrains Mono (numbers, code), all SIL
+OFL — and **embeds** their Regular/Bold(/Italic) TTFs (`FONTS=<dir> PYTHON=<python with fontTools>`
+on `build-pptx.cjs` → `scripts/office/embed-fonts.py`, uncompressed EOT parts in `ppt/fonts/`), so
+it opens right on machines without them. Download list: `scripts/office/fonts.txt`. The TTFs and
+an install note (`CAI-FONT.txt`) sit in `ban-chinh-sua/fonts/`; on this machine they are installed
+in `~/.local/share/fonts/NoosGuard/`. The .docx files still use Arial.
 
 **Submission requirements (from the user):**
 - **Product:** a 1-page A4 PDF guide with links and trial accounts.

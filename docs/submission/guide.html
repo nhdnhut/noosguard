@@ -6,7 +6,6 @@
 <style>
 @font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-400-vietnamese.woff2) format('woff2'); font-weight: 400; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
 @font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-400-latin.woff2) format('woff2'); font-weight: 400; }
-@font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-400-latin-ext.woff2) format('woff2'); font-weight: 400; unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0; }
 @font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-600-vietnamese.woff2) format('woff2'); font-weight: 600; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
 @font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-600-latin.woff2) format('woff2'); font-weight: 600; }
 @font-face { font-family: 'Be Vietnam Pro'; src: url(../../public/fonts/be-vietnam-pro-700-vietnamese.woff2) format('woff2'); font-weight: 700; unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
@@ -15,88 +14,130 @@
 @font-face { font-family: 'Chakra Petch'; src: url(../../public/fonts/chakra-petch-700-latin.woff2) format('woff2'); font-weight: 700; }
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-:root { --ink: #0f1a2e; --muted: #56657d; --line: #d9e1ec; --sky: #0b84c6; --sky-tint: #e8f4fb; --ok: #12805c; }
+:root { --ink: #111111; --ink2: #3a4250; --muted: #5b6474; --line: #dfe5ee; --hair: #e9eef5; --blue: #0a5cff; --tint: #eef3ff; --allow: #0f8a45; --amber: #b26e00; --deny: #d4343a; --ai: #6d4fd0; --ai-t: #f1edfc; }
 html, body { width: 210mm; height: 297mm; }
-body { font-family: 'Be Vietnam Pro', sans-serif; color: var(--ink); font-size: 8.6pt; line-height: 1.42; padding: 11mm 12mm 9mm; display: flex; flex-direction: column; gap: 3.2mm; }
-header { display: flex; align-items: center; gap: 4mm; border-bottom: 2px solid var(--ink); padding-bottom: 3mm; }
-header img { height: 13mm; }
-h1 { font-family: 'Chakra Petch', sans-serif; font-size: 21pt; line-height: 1; letter-spacing: .01em; }
-.tag { font-size: 7.6pt; letter-spacing: .14em; color: var(--sky); font-weight: 700; margin-top: 1.2mm; }
-.lead { margin-left: auto; max-width: 92mm; color: var(--muted); font-size: 8.4pt; }
-h2 { font-family: 'Chakra Petch', sans-serif; font-size: 10.5pt; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 1.6mm; display: flex; gap: 2mm; align-items: baseline; }
-h2 span { color: var(--sky); }
-table { width: 100%; border-collapse: collapse; }
-td, th { text-align: left; padding: 1.15mm 1.6mm; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { font-size: 7.2pt; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-a { color: var(--sky); text-decoration: none; font-weight: 600; }
-code, .m { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 8pt; }
-.pw { text-transform: none; letter-spacing: 0; background: var(--sky-tint); padding: .3mm 1.4mm; border-radius: 1mm; font-weight: 700; }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
-ol { padding-left: 4.6mm; display: grid; gap: 1.2mm; }
-li b { font-weight: 700; }
-.box { border: 1px solid var(--line); border-left: 3px solid var(--sky); padding: 2.2mm 3mm; background: #fbfdff; }
-.note { color: var(--muted); font-size: 7.8pt; }
-footer { margin-top: auto; display: flex; justify-content: space-between; color: var(--muted); font-size: 7.4pt; border-top: 1px solid var(--line); padding-top: 2mm; }
+body { font-family: 'Be Vietnam Pro', sans-serif; color: var(--ink); font-size: 7.35pt; line-height: 1.33; padding: 8mm 10mm 6mm;
+  background-image: linear-gradient(var(--hair) 0.25mm, transparent 0.25mm), linear-gradient(90deg, var(--hair) 0.25mm, transparent 0.25mm); background-size: 8mm 8mm;
+  display: flex; flex-direction: column; gap: 2mm; overflow: hidden; }
+code, .m { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 7pt; }
+b { font-weight: 700; }
+a { color: var(--blue); text-decoration: none; font-weight: 600; }
+.box { background: #fff; border: 0.35mm solid var(--ink); }
+header { display: flex; align-items: center; gap: 3.5mm; background: #fff; border-bottom: 0.6mm solid var(--blue); padding-bottom: 2mm; }
+header img { height: 12mm; }
+h1 { font: 700 20pt/1 'Chakra Petch'; letter-spacing: .01em; }
+.tag { font: 700 6.6pt/1 'Chakra Petch'; letter-spacing: .2em; color: var(--blue); margin-top: 1.2mm; }
+.topics { margin-left: auto; display: flex; border: 0.35mm solid var(--ink); }
+.topics span { font: 700 6.6pt/1 'Chakra Petch'; letter-spacing: .08em; padding: 1.6mm 2.2mm; border-right: 0.35mm solid var(--ink); }
+.topics span:last-child { border-right: 0; }
+.topics span.on { background: var(--blue); color: #fff; }
+.lead { font-size: 8pt; color: var(--ink2); background: #fff; }
+h2 { font: 700 8.6pt/1 'Chakra Petch'; letter-spacing: .06em; text-transform: uppercase; display: flex; gap: 1.6mm; align-items: center; margin-bottom: 1.4mm; }
+h2 i { font-style: normal; color: #fff; background: var(--blue); padding: 0.8mm 1.4mm; }
+.flow { display: flex; align-items: stretch; }
+.st { flex: 1; padding: 1.6mm 1.8mm; border-right: 0.35mm solid var(--ink); }
+.st:last-child { border-right: 0; }
+.st small { display: block; font: 700 5.6pt/1 'Chakra Petch'; letter-spacing: .14em; color: var(--blue); }
+.st b { display: block; font: 700 7.6pt/1.15 'Chakra Petch'; margin-top: .8mm; }
+.st span { display: block; font-size: 6.4pt; color: var(--muted); margin-top: .5mm; line-height: 1.25; }
+.st.ai { background: var(--ai-t); }
+.v { font-weight: 700; }
+.v.a { color: var(--allow); } .v.h { color: var(--amber); } .v.d { color: var(--deny); }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+td, th { text-align: left; padding: 1mm 1.6mm; border-bottom: 0.25mm solid var(--line); vertical-align: top; }
+th { font: 700 6pt 'Chakra Petch'; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border-bottom: 0.35mm solid var(--ink); }
+.pw { background: var(--tint); padding: .2mm 1.2mm; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.pay { display: inline-block; font: 700 6pt/1 'Chakra Petch'; letter-spacing: .06em; padding: .8mm 1.2mm; color: #fff; }
+.pay.s { background: #635bff; } .pay.p { background: #003087; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.2mm; }
+.j { padding: 2mm 2.4mm; }
+.j .who { display: flex; align-items: center; gap: 1.6mm; margin-bottom: 1.2mm; }
+.j .who span { font: 700 6pt/1 'Chakra Petch'; letter-spacing: .14em; color: #fff; padding: .9mm 1.4mm; }
+.j .who b { font: 700 8.4pt/1 'Chakra Petch'; text-transform: uppercase; }
+.j ol { list-style: none; counter-reset: s; display: grid; gap: .8mm; }
+.j li { counter-increment: s; padding-left: 4.6mm; position: relative; }
+.j li::before { content: counter(s); position: absolute; left: 0; top: 0.1mm; width: 3.4mm; height: 3.4mm; font: 700 5.8pt/3.4mm 'Chakra Petch'; text-align: center; color: #fff; background: var(--ink); }
+.ok { color: var(--allow); font-weight: 700; }
+.ai-box { background: var(--ai-t); border-color: var(--ai); padding: 2mm 2.4mm; }
+.ai-box .q { display: block; background: #fff; border: 0.25mm solid var(--ai); padding: .8mm 1.6mm; margin-top: .8mm; font-style: italic; }
+.note { font-size: 6.6pt; color: var(--muted); }
+footer { margin-top: auto; display: flex; justify-content: space-between; font-size: 6.4pt; color: var(--muted); border-top: 0.25mm solid var(--line); padding-top: 1.4mm; background: #fff; }
 </style>
 </head>
 <body>
 <header>
   <img src="../../public/noos-mark-sky.png" alt="">
-  <div>
-    <h1>NoosGuard</h1>
-    <div class="tag">HUMAN CENTERED. AI POWERED. · HƯỚNG DẪN SỬ DỤNG</div>
-  </div>
-  <p class="lead">Lớp chống gian lận chạy cạnh cổng thanh toán: mỗi đơn hàng được kiểm tra trước khi tiền đi — cho qua, giữ để người duyệt, hoặc từ chối, kèm giải thích. Trợ lý AI phân tích dữ liệu thật và làm thay thao tác khi bạn bấm <b>Đồng ý</b>.</p>
+  <div><h1>NOOSGUARD</h1><div class="tag">HƯỚNG DẪN SỬ DỤNG · HUMAN CENTERED. AI POWERED.</div></div>
+  <div class="topics"><span class="on">TRỢ LÝ AI</span><span>AN NINH MẠNG</span><span>CHỐNG LỪA ĐẢO</span></div>
 </header>
+<p class="lead">NoosGuard đứng <b>giữa trang thanh toán và cổng thanh toán</b> (Stripe, PayPal): mỗi đơn hàng được kiểm tra <b>trước khi tiền đi</b> rồi <span class="v a">CHO QUA</span>, <span class="v h">GIỮ ĐỂ NGƯỜI DUYỆT</span> hoặc <span class="v d">TỪ CHỐI</span>, luôn có lý do. <b>Trợ lý AI</b> đọc dữ liệu thật, phân tích và làm thao tác thay bạn — chỉ sau khi bạn bấm <b>Đồng ý</b>. Mọi thứ dưới đây đang chạy thật, dùng ngay trên trình duyệt; thanh toán ở chế độ thử, không có tiền thật.</p>
 
 <section>
-  <h2><span>01</span> Sản phẩm đang chạy &amp; tài khoản dùng thử</h2>
-  <table>
-    <tr><th style="width:27%">Ứng dụng</th><th style="width:36%">Địa chỉ</th><th>Tài khoản (mật khẩu chung <span class="pw m">momo-tech</span>)</th></tr>
-    <tr><td><b>Website</b> giới thiệu</td><td><a href="https://site.noosguard.workers.dev">site.noosguard.workers.dev</a></td><td class="note">Không cần đăng nhập</td></tr>
-    <tr><td><b>Dashboard doanh nghiệp</b></td><td><a href="https://dash.noosguard.workers.dev/admin">dash.noosguard.workers.dev/admin</a></td><td><code>momotech-admin-dash</code> — chủ sở hữu Amazoo, NoosForge Store, WP Test Shop. Hoặc tự <b>Tạo tài khoản</b> (mã OTP qua email).</td></tr>
-    <tr><td><b>Quản trị nền tảng</b> (nhân viên)</td><td><a href="https://admin.noosguard.workers.dev/ops">admin.noosguard.workers.dev/ops</a></td><td><code>momotech-admin-site</code> — quản trị viên nền tảng, toàn quyền</td></tr>
-    <tr><td><b>NoosID</b> (mở trên điện thoại)</td><td><a href="https://id.noosguard.workers.dev">id.noosguard.workers.dev</a></td><td><code>momotech-admin-noosid</code> (nút “Đăng nhập dành cho giám khảo” ở màn hình chào) — hoặc tạo NoosID bằng passkey</td></tr>
-    <tr><td><b>Amazoo</b> — sàn mẫu</td><td><a href="https://amazoo.noosguard.workers.dev">amazoo.noosguard.workers.dev</a></td><td>Mua: <code>momotech-user-amazoo</code> · Quản trị (/admin): <code>momotech-admin-amazoo</code></td></tr>
-    <tr><td><b>NoosForge Merch</b> — shop nhỏ</td><td><a href="https://merch.noosguard.workers.dev">merch.noosguard.workers.dev</a></td><td>Mua không cần tài khoản · Quản trị (/admin): <code>momotech-admin-merch</code></td></tr>
+  <h2><i>01</i> Một giao dịch đi qua NoosGuard</h2>
+  <div class="flow box">
+    <div class="st"><small>BẮT ĐẦU</small><b>Người mua bấm thanh toán</b><span>Amazoo · Merch · WooCommerce</span></div>
+    <div class="st"><small>LỚP 1</small><b>NoosPulse</b><span>botnet, dò thẻ, danh sách chặn</span></div>
+    <div class="st"><small>LỚP 2</small><b>Ký thiết bị</b><span>khóa P-256 ký đúng đơn</span></div>
+    <div class="st"><small>LỚP 3</small><b>NoosID</b><span>chính chủ duyệt bằng passkey</span></div>
+    <div class="st ai"><small>LỚP 4</small><b>NoosAI</b><span>mô hình + mạng lưới, có giải thích</span></div>
+    <div class="st"><small>KẾT QUẢ</small><b><span class="v a" style="display:inline;color:var(--allow);font-size:7.6pt">Cho qua</span> → Stripe/PayPal</b><span><span class="v h" style="display:inline">Giữ</span> → người duyệt / trợ lý AI · <span class="v d" style="display:inline">Từ chối</span> → không trừ tiền</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><i>02</i> Link sản phẩm &amp; tài khoản dùng thử — mật khẩu chung <span class="pw m">momo-tech</span></h2>
+  <table class="box">
+    <tr><th style="width:23%">Ứng dụng · người dùng</th><th style="width:33%">Địa chỉ</th><th>Đăng nhập (nhập tên, không cần @…)</th></tr>
+    <tr><td><b>Dashboard doanh nghiệp</b></td><td><a href="https://dash.noosguard.workers.dev/admin">dash.noosguard.workers.dev/admin</a></td><td><code>momotech-admin-dash</code> — chủ Amazoo, NoosForge Store, WP Test Shop. Hoặc tự <b>Tạo tài khoản</b> (mã OTP qua email)</td></tr>
+    <tr><td><b>Quản trị nền tảng</b> · đội vận hành</td><td><a href="https://admin.noosguard.workers.dev/ops">admin.noosguard.workers.dev/ops</a></td><td><code>momotech-admin-site</code> — quản trị viên nền tảng</td></tr>
+    <tr><td><b>NoosID</b> · cá nhân (điện thoại)</td><td><a href="https://id.noosguard.workers.dev">id.noosguard.workers.dev</a></td><td><code>momotech-admin-noosid</code> (nút “Đăng nhập dành cho giám khảo”), rồi <b>thêm passkey</b> của máy bạn</td></tr>
+    <tr><td><b>Amazoo</b> · sàn lớn <span class="pay s">STRIPE</span></td><td><a href="https://amazoo.noosguard.workers.dev">amazoo.noosguard.workers.dev</a></td><td>Mua: <code>momotech-user-amazoo</code> · Quản trị <code>/admin</code>: <code>momotech-admin-amazoo</code><br>Thẻ Stripe test: <code>4242 4242 4242 4242</code>, hạn bất kỳ trong tương lai, CVC bất kỳ</td></tr>
+    <tr><td><b>NoosForge Merch</b> · shop nhỏ <span class="pay p">PAYPAL</span></td><td><a href="https://merch.noosguard.workers.dev">merch.noosguard.workers.dev</a></td><td>Mua không cần tài khoản · Quản trị <code>/admin</code>: <code>momotech-admin-merch</code><br>PayPal sandbox người mua: <code>{{PAYPAL_BUYER}}</code> / <code>{{PAYPAL_BUYER_PW}}</code></td></tr>
+    <tr><td><b>Website</b></td><td><a href="https://site.noosguard.workers.dev">site.noosguard.workers.dev</a></td><td class="note">Giới thiệu, tài liệu API, SDK · không cần đăng nhập</td></tr>
   </table>
-  <p class="note" style="margin-top:1.4mm">Thanh toán là <b>sandbox</b>, không trừ tiền thật. Thẻ Stripe test: <code>4242 4242 4242 4242</code>, ngày hết hạn bất kỳ trong tương lai, CVC bất kỳ. PayPal sandbox: chọn PayPal, đăng nhập <code>{{PAYPAL_BUYER}}</code> / <code>{{PAYPAL_BUYER_PW}}</code>.</p>
 </section>
 
-<div class="grid">
-  <section>
-    <h2><span>02</span> Lộ trình 10 phút</h2>
-    <ol>
-      <li><b>Mua hàng được bảo vệ.</b> Vào Amazoo hoặc Merch, thêm vào giỏ, thanh toán Stripe/PayPal. Trước khi sang cổng thanh toán, trình duyệt ký đúng đơn hàng; NoosGuard quyết định cho qua, giữ hoặc từ chối.</li>
-      <li><b>Xem quyết định.</b> Dashboard → chọn doanh nghiệp (góc trái) → <b>Giao dịch</b> → mở đơn: từng lớp kiểm tra và lý do.</li>
-      <li><b>Duyệt bằng passkey.</b> Amazoo → Account → Security → <i>Link NoosID</i>, quét QR bằng điện thoại. Đơn sau sẽ chờ bạn duyệt trên NoosID, hiện đúng số tiền và cửa hàng.</li>
-      <li><b>Tấn công thử.</b> Dashboard (chế độ <b>Test</b>) → <b>Sandbox Lab</b>: chạy <i>Card skimmer</i>, <i>Auto card checker</i>, <i>Chiếm đoạt tài khoản</i>; xem lớp nào chặn và bấm phản ứng.</li>
-      <li><b>NoosAI.</b> <b>Mạng lưới giao dịch</b> (cụm gian lận), <b>NoosAI &amp; rà soát</b> (đơn bị giữ, gợi ý AI, bạn quyết), <b>Mô hình &amp; huấn luyện</b>, <b>Bản đồ</b>.</li>
-    </ol>
-  </section>
-  <section>
-    <h2><span>03</span> Trợ lý AI — ra lệnh &amp; đồng ý</h2>
-    <div class="box">
-      <p>Bấm <b>Trợ lý AI</b> (góc phải dưới, dashboard hoặc trang quản trị). Thử:</p>
-      <ol style="margin-top:1.2mm">
-        <li>“Phân tích quá trình xử lý và hành vi của đơn bị giữ gần nhất.”</li>
-        <li>“Mở hồ sơ gian lận cho đơn này và giao cho tôi.” → thẻ đề xuất → <b>Đồng ý</b>.</li>
-        <li>“Chặn BIN thẻ của đơn bị từ chối gần nhất.” · “Hướng dẫn tích hợp NoosGuard vào Node.js.”</li>
-      </ol>
-      <p class="note" style="margin-top:1.4mm">AI chỉ đọc số liệu không định danh (không email, tên, số thẻ, IP). Mọi thao tác chạy sau khi bạn đồng ý, bằng quyền của bạn, và được ghi nhật ký kiểm toán. Giới hạn 20 câu hỏi/người/ngày.</p>
-    </div>
-    <h2 style="margin-top:2.6mm"><span>04</span> Quản trị nền tảng</h2>
-    <p>Doanh nghiệp, người dùng, giao dịch toàn nền tảng, mạng lưới đa cửa hàng, API &amp; webhook, nhà cung cấp AI (quota, nhật ký request), thống kê, sức khỏe hệ thống, kiểm thử E2E, nhật ký kiểm toán.</p>
-  </section>
-</div>
-
-<section class="box">
-  <p><b>Lưu ý.</b> Dashboard có hai chế độ <b>Test</b> / <b>Live</b> (công tắc trên thanh trên cùng); dữ liệu Sandbox Lab ở Test, đơn mua thật trên Amazoo ở Live. Đơn đầu tiên từ một thiết bị mới có thể bị <b>giữ để duyệt</b> — đó là tính năng: vào <b>NoosAI &amp; rà soát</b> để duyệt hoặc từ chối. Chỉ số AI đo trên dữ liệu Lab giả lập.</p>
+<section>
+  <h2><i>03</i> Bốn hành trình thử — mỗi hành trình 2–3 phút</h2>
+  <div class="grid">
+    <div class="box j"><div class="who"><span style="background:var(--allow)">CÁ NHÂN</span><b>Mua sắm &amp; tự bảo vệ</b></div><ol>
+      <li>Điện thoại: mở NoosID, đăng nhập giám khảo, tab <b>Passkey</b> → thêm passkey.</li>
+      <li>Máy tính: Amazoo → đăng nhập <code>momotech-user-amazoo</code> → <b>Account → Security → Link NoosID</b>, quét QR bằng điện thoại.</li>
+      <li>Mua một món → chọn <b>thẻ Visa/Mastercard (Stripe)</b> → <b>Confirm and pay</b> → điện thoại hiện đúng số tiền &amp; cửa hàng → <b>Duyệt bằng passkey</b>.</li>
+      <li>Nhập thẻ 4242 trên trang Stripe → đơn <span class="ok">PAID</span>.</li></ol></div>
+    <div class="box j"><div class="who"><span style="background:var(--blue)">NGƯỜI BÁN NHỎ</span><b>Shop merch + PayPal</b></div><ol>
+      <li>Merch: chọn áo → <b>Thanh toán</b> → điền email, địa chỉ → <b>Kiểm tra an toàn</b> (trình duyệt ký đơn, NoosGuard cho qua).</li>
+      <li>Bấm <b>PayPal</b> → đăng nhập tài khoản người mua sandbox ở bảng trên → trả tiền → <span class="ok">Đã thanh toán</span>.</li>
+      <li><code>/admin</code> với <code>momotech-admin-merch</code>: thấy đơn, quyết định NoosGuard, mã PayPal; trang <b>NoosGuard</b> cho thấy cách gắn API bằng 3 khóa.</li></ol></div>
+    <div class="box j"><div class="who"><span style="background:var(--ink)">DOANH NGHIỆP</span><b>Dashboard Amazoo</b></div><ol>
+      <li>Đăng nhập <code>momotech-admin-dash</code>. Công tắc trên cùng: <b>Live</b> = đơn thật của shop, <b>Test</b> = dữ liệu Sandbox Lab.</li>
+      <li><b>Giao dịch</b> → mở một đơn: từng lớp kiểm tra và giải thích của NoosAI.</li>
+      <li>(Test) <b>Sandbox Lab</b> → chạy <i>Auto card checker</i> / <i>Card skimmer</i> / <i>Chiếm đoạt tài khoản</i> → bấm phản ứng (chặn thiết bị, chặn thẻ lộ).</li>
+      <li><b>Mạng lưới giao dịch</b> (cụm gian lận), <b>Bản đồ</b>, <b>NoosAI &amp; rà soát</b> (duyệt đơn giữ), <b>Mô hình</b>, <b>Vụ việc</b>.</li></ol></div>
+    <div class="box j"><div class="who"><span style="background:var(--ink)">ĐỘI VẬN HÀNH</span><b>Quản trị nền tảng</b></div><ol>
+      <li>Đăng nhập <code>momotech-admin-site</code> ở admin.noosguard.workers.dev/ops.</li>
+      <li><b>Tài khoản</b> (doanh nghiệp, tạm ngưng), <b>Giao dịch</b> toàn nền tảng, <b>Mạng lưới đa doanh nghiệp</b>.</li>
+      <li><b>Cài đặt nền tảng</b>: nhà cung cấp AI, quota token, nhật ký request; <b>Thống kê</b>; <b>Sức khỏe hệ thống</b>.</li>
+      <li><b>Kiểm thử E2E</b> (chạy 9 hành trình trên địa chỉ thật), <b>Nhật ký kiểm toán</b>.</li></ol></div>
+  </div>
 </section>
 
-<footer>
-  <span>NoosGuard · by Noosforge · Chủ đề: Trợ lý AI · An ninh mạng · Chống gian lận</span>
-  <span>Mã nguồn &amp; cách chạy: README.md trong file zip</span>
-</footer>
+<section class="box ai-box">
+  <h2 style="margin-bottom:1mm"><i style="background:var(--ai)">AI</i> Trợ lý AI — ra lệnh bằng lời, bấm Đồng ý (nút “Trợ lý AI” góc phải dưới)</h2>
+  <div class="grid" style="gap:1.6mm 3mm">
+    <div><b>Dashboard (doanh nghiệp)</b>
+      <span class="q">“Phân tích quá trình xử lý và hành vi của đơn bị giữ gần nhất.”</span>
+      <span class="q">“Mở hồ sơ gian lận cho đơn này và giao cho tôi.” → thẻ đề xuất → <b>Đồng ý</b></span>
+      <span class="q">“Hướng dẫn tôi tích hợp NoosGuard vào backend Node.js.”</span></div>
+    <div><b>Quản trị (đội vận hành)</b>
+      <span class="q">“Hôm nay nền tảng có gì cần chú ý?”</span>
+      <span class="q">“Doanh nghiệp nào có tỷ lệ từ chối hoặc lỗi API cao bất thường?”</span>
+      <p class="note" style="margin-top:1mm">AI chỉ thấy số liệu không định danh (không email, tên, số thẻ, IP). Mọi thao tác chạy bằng quyền của bạn và vào nhật ký kiểm toán. Giới hạn 20 câu/người/ngày.</p></div>
+  </div>
+</section>
+
+<p class="note box" style="padding:1.4mm 2.2mm"><b>Lưu ý.</b> Đơn đầu tiên từ một thiết bị mới có thể bị <b>giữ để duyệt</b> — đó là tính năng: vào Dashboard → <b>NoosAI &amp; rà soát</b> (Live) để cho qua hoặc từ chối, hoặc nhờ trợ lý AI. Tài khoản giám khảo dùng chung không đổi được email/mật khẩu. Chỉ số AI đo trên dữ liệu mô phỏng của Sandbox Lab.</p>
+
+<footer><span>NoosGuard · by Noosforge · Imagine the Future Workspace</span><span>Mã nguồn, cách chạy, cách gắn API: README.md trong file zip</span></footer>
 </body>
 </html>

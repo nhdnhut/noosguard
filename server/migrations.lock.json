@@ -35,5 +35,6 @@
   "034_ai_quota.sql": "715c2267accf0357ffb9f5ff3c2fc2087af5195b4c1a29c992d031c188623dda",
   "035_ai_baseline.sql": "1384240141f56d0610c4b48f18a88cbc016dbda925987b637d0f9865ea1b4f96",
   "036_page_views.sql": "8ba30da6afc492ab9c54f5885b10385f4c550db614903fa3c568b2c26311e75b",
-  "037_ai_actions.sql": "bb331c67818adec32b6aae7da130fb22075afe49bd0b576902c88ddfd57c1c6c"
+  "037_ai_actions.sql": "bb331c67818adec32b6aae7da130fb22075afe49bd0b576902c88ddfd57c1c6c",
+  "038_mail_templates.sql": "0d75a2345c3e8b412e4a2c14af61fb25f79e3e87c7909a3f51e504cc65f71212"
 }

@@ -46,6 +46,8 @@ interface Block {
   secondary?: Array<{ label: string; url: string }>;
   /** Why this person got the message (footer). */
   reason: string;
+  /** Written and sent by a person on the team (custom email): not "automated". */
+  personal?: boolean;
 }
 
 /** What each message is for, who gets it, and whether staff may switch it off. */
@@ -97,10 +99,11 @@ export interface MailLinks {
   support: string;
 }
 
-const FOOT: Record<MailLocale, { tagline: string; sent: string; help: string; site: string; dash: string; docs: string; support: string; open: string; paste: string; by: string }> = {
+const FOOT: Record<MailLocale, { tagline: string; sent: string; personal: string; help: string; site: string; dash: string; docs: string; support: string; open: string; paste: string; by: string }> = {
   vi: {
     tagline: 'Human centered. AI powered.',
     sent: 'Thư tự động từ NoosGuard. Không chia sẻ link hay mã trong thư.',
+    personal: 'Thư do đội NoosGuard gửi riêng cho bạn.',
     help: 'Cần hỗ trợ? Trả lời thư này.',
     site: 'Website',
     dash: 'Dashboard',
@@ -113,6 +116,7 @@ const FOOT: Record<MailLocale, { tagline: string; sent: string; help: string; si
   en: {
     tagline: 'Human centered. AI powered.',
     sent: 'Automated message from NoosGuard. Do not share the links or codes in it.',
+    personal: 'Sent to you personally by the NoosGuard team.',
     help: 'Need help? Reply to this email.',
     site: 'Website',
     dash: 'Dashboard',
@@ -132,7 +136,7 @@ const btn = (label: string, url: string, kind: 'primary' | 'outline', color = BL
 function layout(b: Block, locale: MailLocale, logoSrc: string, links: MailLinks): string {
   const t = TONE[b.tone];
   const f = FOOT[locale];
-  const p = (s: string) => `<p style="margin:0 0 14px;font:15px/1.65 ${SANS};color:#2a313c;">${esc(s)}</p>`;
+  const p = (s: string) => `<p style="margin:0 0 14px;font:15px/1.65 ${SANS};color:#2a313c;${b.personal ? 'white-space:pre-line;' : ''}">${esc(s)}</p>`;
   const label = (_s: string, color = MUTED) => `font:600 11px/1.3 ${DISPLAY};letter-spacing:.1em;text-transform:uppercase;color:${color};`;
   const code = b.code
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 18px;"><tr>
@@ -225,7 +229,7 @@ ${st.url ? `<a href="${esc(safeUrl(st.url))}" style="display:inline-block;margin
 <tr><td style="padding:16px 2px 0;">
   <p style="margin:0 0 12px;">${footLink(f.site, links.site)}<span style="color:#9aa4b2;"> &nbsp;/&nbsp; </span>${footLink(f.dash, links.dash)}<span style="color:#9aa4b2;"> &nbsp;/&nbsp; </span>${footLink(f.docs, links.docs)}<span style="color:#9aa4b2;"> &nbsp;/&nbsp; </span>${footLink(f.support, links.support)}</p>
   <p style="margin:0 0 6px;font:12px/1.6 ${SANS};color:${MUTED};">${esc(b.reason)}</p>
-  <p style="margin:0 0 10px;font:12px/1.6 ${SANS};color:${MUTED};">${esc(f.sent)} ${esc(f.help)}</p>
+  <p style="margin:0 0 10px;font:12px/1.6 ${SANS};color:${MUTED};">${esc(b.personal ? f.personal : f.sent)} ${esc(f.help)}</p>
   <p style="margin:0;${label(f.tagline, BLUE)}">${esc(f.tagline)} <span style="color:#9aa4b2;">&middot; ${esc(f.by)}</span></p>
 </td></tr>
 </table></td></tr></table></body></html>`;
@@ -243,7 +247,7 @@ function plain(b: Block, locale: MailLocale, links: MailLinks): string {
   for (const x of b.secondary ?? []) lines.push(`${x.label}: ${safeUrl(x.url)}`);
   if (b.secondary?.length) lines.push('');
   if (b.callout) lines.push(b.callout, '');
-  lines.push('—', b.reason, f.sent, `${f.site}: ${links.site} · ${f.dash}: ${links.dash} · ${f.docs}: ${links.docs}`, f.tagline);
+  lines.push('—', b.reason, b.personal ? f.personal : f.sent, `${f.site}: ${links.site} · ${f.dash}: ${links.dash} · ${f.docs}: ${links.docs}`, f.tagline);
   return lines.join('\n');
 }
 
@@ -773,4 +777,74 @@ export function deviceLabel(ua: string): string {
   const b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /curl|node|python|axios/i.test(ua) ? 'Script' : 'Browser';
   const o = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
   return o ? `${b} · ${o}` : b;
+}
+
+/* ------------------------------------------------------------ custom email */
+
+/** A template staff write in the console and send to one customer at a time. */
+export interface CustomTemplate {
+  locale: MailLocale;
+  tone: Tone;
+  subject: string;
+  heading: string;
+  body: string;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+}
+/** What the placeholders are filled with for one recipient. */
+export interface CustomVars {
+  name: string;
+  email: string;
+  company: string;
+  /** The person on the team who sends it, signed under the body. */
+  sender?: string | null;
+}
+export const CUSTOM_TONES = ['info', 'ok', 'warn', 'danger'] as const;
+export const CUSTOM_PLACEHOLDERS = ['name', 'company', 'email', 'dashboard'] as const;
+
+/** {{name}} etc. → the recipient's values. Unknown placeholders are left as typed so a typo shows in the preview. */
+export function fillPlaceholders(text: string, vars: CustomVars, links: MailLinks): string {
+  const v: Record<string, string> = { name: vars.name, company: vars.company, email: vars.email, dashboard: links.dash };
+  return text.replace(/\{\{\s*([a-z]+)\s*\}\}/gi, (m, k: string) => v[k.toLowerCase()] ?? m);
+}
+
+/** Placeholders in a text that the renderer does not know (shown as a warning in the editor). */
+export const unknownPlaceholders = (text: string) =>
+  [...text.matchAll(/\{\{\s*([a-z]+)\s*\}\}/gi)].map((m) => m[1].toLowerCase()).filter((k) => !(CUSTOM_PLACEHOLDERS as readonly string[]).includes(k));
+
+const CUSTOM_COPY: Record<MailLocale, { eyebrow: string; reason: (company: string) => string; sign: (who: string) => string }> = {
+  vi: {
+    eyebrow: 'Từ đội NoosGuard',
+    reason: (company) => (company ? `Bạn nhận thư này vì ${company} dùng hoặc đang tìm hiểu NoosGuard.` : 'Bạn nhận thư này vì bạn dùng hoặc đang tìm hiểu NoosGuard.'),
+    sign: (who) => `${who}\nĐội NoosGuard`,
+  },
+  en: {
+    eyebrow: 'From the NoosGuard team',
+    reason: (company) => (company ? `You are receiving this because ${company} uses or is evaluating NoosGuard.` : 'You are receiving this because you use or are evaluating NoosGuard.'),
+    sign: (who) => `${who}\nThe NoosGuard team`,
+  },
+};
+
+export function renderCustom(t: CustomTemplate, vars: CustomVars, logoSrc?: string, links: MailLinks = mailLinks()): Rendered {
+  logoSrc ??= logoUrl(links);
+  const c = CUSTOM_COPY[t.locale];
+  const f = (s: string) => fillPlaceholders(s, vars, links);
+  const paragraphs = f(t.body.replace(/\r\n/g, '\n'))
+    .split(/\n\s*\n/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (vars.sender?.trim()) paragraphs.push(c.sign(vars.sender.trim()));
+  const url = t.ctaUrl ? f(t.ctaUrl).trim() : '';
+  const block: Block = {
+    tone: t.tone,
+    preheader: f(t.heading),
+    eyebrow: c.eyebrow,
+    title: f(t.heading),
+    paragraphs,
+    cta: t.ctaLabel?.trim() && /^https?:\/\//.test(url) ? { label: f(t.ctaLabel.trim()), url } : undefined,
+    reason: c.reason(vars.company),
+    personal: true,
+  };
+  const subject = f(t.subject).replace(/[\r\n]+/g, ' ').slice(0, 200);
+  return { subject, html: layout(block, t.locale, logoSrc, links), text: plain(block, t.locale, links) };
 }

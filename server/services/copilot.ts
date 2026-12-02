@@ -49,6 +49,18 @@ const FEATURE_TEXT: Record<string, { vi: (v: number) => string; en: (v: number) 
   deviceSeenForCustomer: { vi: (v) => (v ? 'thiết bị quen của khách' : 'thiết bị lạ với khách'), en: (v) => (v ? 'device known for this customer' : 'device new for this customer') },
 };
 
+/** An amount in the currency's normal units as plain text ("27000 VND", "322.92 USD"), for an LLM:
+ *  given raw minor units it once wrote 27.000 ₫ as "270.000 VND". */
+export function majorAmount(minor: number, currency: string) {
+  let digits = 2;
+  try {
+    digits = new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    /* unknown code: assume two decimals */
+  }
+  return `${(minor / 10 ** digits).toFixed(digits)} ${currency}`;
+}
+
 const fmtAmount = (minor: number, currency: string, locale: 'vi' | 'en') => {
   const f = new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { style: 'currency', currency });
   return f.format(minor / 10 ** (f.resolvedOptions().maximumFractionDigits ?? 2));
@@ -69,7 +81,7 @@ export function facts(d: SessionDetail) {
   return {
     verdict: s.verdict,
     review: s.review_status,
-    amountMinor: s.amount_cents,
+    amount: majorAmount(s.amount_cents, s.currency),
     currency: s.currency,
     reasons: (s.reasons ?? []).map((r) => r.replace(/noosid:[^\s]+/, 'noosid:<linked customer>')),
     pulse: { verdict: s.pulse_verdict, reasons: s.pulse_reasons ?? [] },
@@ -186,9 +198,11 @@ async function claudeExplanation(t: AiTarget, d: SessionDetail, locale: 'vi' | '
       'You help a shop owner review card payments that a fraud system held or blocked. ' +
       'You receive only structured facts recorded by the system. Explain the decision in plain language for a non-technical seller, ' +
       'in at most 2 sentences for the summary and 3-5 short points. Use only the facts given; do not invent data, numbers or causes. ' +
+      'The amount is already formatted for the reader ("27.000 ₫" is twenty-seven thousand dong): copy it exactly, never rescale it. ' +
       'Then suggest one action: "release" (looks legitimate), "reject" (looks fraudulent) or "verify" (contact the customer first). ' +
       'The suggestion is advisory; a person decides. Write in ' + lang + '.',
-    messages: [{ role: 'user', content: JSON.stringify({ facts: facts(d), ruleBasedSuggestion: ruleSuggestion(d).s }) }],
+    // The amount as the reader writes it ("27.000 ₫" / "$322.92"), so Claude copies it instead of converting.
+    messages: [{ role: 'user', content: JSON.stringify({ facts: { ...facts(d), amount: fmtAmount(d.session.amount_cents, d.session.currency, locale) }, ruleBasedSuggestion: ruleSuggestion(d).s }) }],
   });
   if (response.stop_reason === 'refusal' || !response.parsed_output) throw new Error('copilot: no usable answer');
   // Validate again on our side before it reaches a reviewer.

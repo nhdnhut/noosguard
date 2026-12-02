@@ -100,6 +100,12 @@ describe('API explorer', () => {
     const [log] = await db.query<{ path: string }>(`SELECT path FROM api_request_log WHERE key_prefix=$1 ORDER BY created_at DESC LIMIT 1`, [out.keyPrefix]);
     expect(log.path).toBe('/v1/sessions');
     expect((await call('owner', 'POST', '/dev/explorer', { method: 'GET', path: '/v1/protection' }, 'live')).status).toBe(400);
+    // An API error (here a return URL outside the allowed origins) comes back as the API's own 4xx, never a 500.
+    const bad = await call('owner', 'POST', '/dev/explorer', { method: 'POST', path: '/v1/checkout/pages', body: { orderRef: 'EXP-2', amountCents: 500, currency: 'USD', customerRef: 'c1', returnUrl: 'https://not-allowed.example/done', cancelUrl: 'https://not-allowed.example/cart' } });
+    expect(bad.status).toBe(200);
+    const badOut = (await bad.json()) as { status: number; body: { error: { code: string } } };
+    expect(badOut.status).toBe(400);
+    expect(badOut.body.error.code).toBe('return_url_not_allowed');
     expect((await call('owner', 'POST', '/dev/explorer', { method: 'POST', path: '/v1/shield/beacon', body: {} })).status).toBe(400);
     expect((await call('viewer', 'POST', '/dev/explorer', { method: 'GET', path: '/v1/protection' })).status).toBe(403);
   });

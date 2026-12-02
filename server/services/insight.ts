@@ -76,7 +76,8 @@ export function decisionLayers(s: SessionDetail['session'], p: number | null): L
   out.push({
     key: 'pulse',
     state: pulseBlocked ? 'stopped' : s.pulse_verdict === 'CHALLENGE' ? 'held' : s.pulse_verdict ? 'pass' : 'skipped',
-    facts: [s.pulse_verdict ?? '—', ...pulseReasons, ...reasons.filter((r) => r.startsWith('pulse:'))],
+    // The decision repeats NoosPulse's reasons as "pulse:<reason>"; show each reason once.
+    facts: [...new Set([s.pulse_verdict ?? '—', ...pulseReasons, ...reasons.filter((r) => r.startsWith('pulse:')).map((r) => r.slice('pulse:'.length))])],
   });
   if (pulseBlocked) {
     // Nothing after NoosPulse ran: the payment never reached a device or a person.

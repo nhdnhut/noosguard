@@ -11,6 +11,7 @@ import { SANDBOX } from '../services/sandbox';
 import { issueApiKey } from '../services/tenants';
 import { dispatchWebhooks, enqueueWebhook } from '../services/webhooks';
 import { v1Routes } from './v1';
+import { errorResponse } from '../lib/http';
 
 /* Developers section of the dashboard: API reference, API explorer (test
    mode, real requests), webhook inspector with replay and test events, the
@@ -25,7 +26,9 @@ const explorerLimit = limiter(30, 60_000);
 export function developerRoutes(db: Db) {
   const app = new Hono<Vars>();
   // Mounted like the real app so logs and route shapes read /v1/….
+  // Same error mapping as the public API, so the explorer shows the real 4xx (not a 500).
   const v1 = new Hono().route('/v1', v1Routes(db));
+  v1.onError((err, c) => errorResponse(err, c));
   const ctx = (c: Parameters<typeof tenantContext>[1]) => tenantContext(db, c, c.get('user'));
 
   app.get('/spec', async (c) => {

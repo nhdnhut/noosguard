@@ -4,7 +4,7 @@ import type { Queryable } from '../db';
 import type { TenantContext } from '../lib/access';
 import { uuid } from '../lib/crypto';
 import { aiClient, type AiTarget } from './aiProvider';
-import { facts } from './copilot';
+import { facts, majorAmount } from './copilot';
 import { buildGraph } from './graph';
 import { sessionDetail } from './insight';
 import { mapAnalysis, pipeline, riskOverview } from './noosai';
@@ -94,6 +94,7 @@ Rules:
 - You never change anything yourself. When the person asks you to do something you can propose (review a held payment, open/assign/note a case, allow/block list entry from a payment, protection preset or amount hold, test webhook), call propose_action: they get a card with Agree / Cancel and it runs only after they agree, with their own permissions. One proposal per action; say what the card will do; never claim it is done. Name the buttons as the person sees them: ${t.locale === 'vi' ? '“Đồng ý” / “Hủy”' : '“Agree” / “Cancel”'}. For anything else, link the exact page and say what to click.
 - Suggestions are advice. For protection changes, run simulate_protection first and give the trade-off (more fraud stopped vs more good customers held).
 - Never ask for or repeat secrets (API keys, passwords). You never see customer identities; do not try to identify people.
+- Quote amounts from the \`amount\` field: it is already in normal units ("27000 VND" is 27.000 ₫). \`amountMinorUnits\` is only for filters and proposals; for zero-decimal currencies such as VND it equals the amount.
 - Payment ids are short prefixes; link a payment as [#abcd1234](/admin/sessions/<full id>).
 - The user's permissions: read payments ${t.canRead ? 'yes' : 'no'}, review holds ${t.canReview ? 'yes' : 'no'}, change settings ${t.canManage ? 'yes' : 'no'}. Do not propose what they cannot approve; say who can.
 
@@ -189,6 +190,7 @@ const TOOLS: ToolDef[] = [
         id: r.id,
         short: r.id.slice(0, 8),
         at: r.created_at,
+        amount: majorAmount(r.amount_cents, r.currency),
         amountMinorUnits: r.amount_cents,
         currency: r.currency,
         verdict: r.verdict,
@@ -424,7 +426,7 @@ const TOOLS: ToolDef[] = [
       return {
         total: Number(n),
         shown: rows.length,
-        payments: rows.map((r) => ({ id: r.id, short: r.id.slice(0, 8), orderRef: r.order_ref, at: r.created_at, amountMinorUnits: r.amount_cents, currency: r.currency, verdict: r.verdict, review: r.review_status, reasons: shortReasons(r.reasons), country: r.geo_country, cardBrand: r.card_brand })),
+        payments: rows.map((r) => ({ id: r.id, short: r.id.slice(0, 8), orderRef: r.order_ref, at: r.created_at, amount: majorAmount(r.amount_cents, r.currency), amountMinorUnits: r.amount_cents, currency: r.currency, verdict: r.verdict, review: r.review_status, reasons: shortReasons(r.reasons), country: r.geo_country, cardBrand: r.card_brand })),
         page: '/admin/transactions',
       };
     },
@@ -446,7 +448,7 @@ const TOOLS: ToolDef[] = [
       );
       if (!x) return { error: 'No payment with this id in this business and mode.' };
       const steps: Array<{ at: string | null; step: string; detail?: unknown }> = [];
-      steps.push({ at: x.created_at, step: 'session_created', detail: { orderRef: x.order_ref, amountMinorUnits: x.amount_cents, currency: x.currency, country: x.geo_country, cardBrand: x.card_brand } });
+      steps.push({ at: x.created_at, step: 'session_created', detail: { orderRef: x.order_ref, amount: majorAmount(Number(x.amount_cents), String(x.currency)), amountMinorUnits: x.amount_cents, currency: x.currency, country: x.geo_country, cardBrand: x.card_brand } });
       const pulse = await q.query<{ created_at: string; outcome: string; signed: boolean; decline_code: string | null }>(
         `SELECT e.created_at, e.outcome, e.signed, e.decline_code FROM payment_events e
          WHERE e.tenant_id=$1 AND e.livemode=$2 AND (e.order_ref=$3 OR (e.customer_ref=$4 AND e.created_at BETWEEN $5::timestamptz - interval '30 minutes' AND $5::timestamptz + interval '30 minutes'))
@@ -487,8 +489,8 @@ const TOOLS: ToolDef[] = [
     input: z.object({ id: z.string().trim().regex(/^[0-9a-f-]{8,36}$/i) }),
     needsRead: true,
     run: async (q, s, { id }: { id: string }) => {
-      const [x] = await q.query<{ id: string; customer_ref: string; device_id: string | null; card_bin: string | null; card_last4: string | null; created_at: string; amount_cents: number }>(
-        `SELECT id, customer_ref, device_id, card_bin, card_last4, created_at, amount_cents FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND id::text LIKE $3 ORDER BY created_at DESC LIMIT 1`,
+      const [x] = await q.query<{ id: string; customer_ref: string; device_id: string | null; card_bin: string | null; card_last4: string | null; created_at: string; amount_cents: number; currency: string }>(
+        `SELECT id, customer_ref, device_id, card_bin, card_last4, created_at, amount_cents, currency FROM tx_sessions WHERE tenant_id=$1 AND livemode=$2 AND id::text LIKE $3 ORDER BY created_at DESC LIMIT 1`,
         [s.id, s.livemode, `${id.toLowerCase()}%`],
       );
       if (!x) return { error: 'No payment with this id in this business and mode.' };
@@ -518,7 +520,9 @@ const TOOLS: ToolDef[] = [
       return {
         id: x.id,
         short: x.id.slice(0, 8),
+        amount: majorAmount(x.amount_cents, x.currency),
         amountMinorUnits: x.amount_cents,
+        currency: x.currency,
         businessTypicalAmount: { median: typical?.median == null ? null : Math.round(Number(typical.median)), p90: typical?.p90 == null ? null : Math.round(Number(typical.p90)) },
         customer: await stats('customer_ref', x.customer_ref),
         device: await stats('device_id', x.device_id),

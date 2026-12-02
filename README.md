@@ -1,150 +1,637 @@
-# NoosGuard — Hạ tầng niềm tin cho mọi giao dịch số
+<a id="top"></a>
 
-> **Human Centered. AI Powered.** · Chủ đề: Trợ lý AI · An ninh mạng · Chống gian lận
-> Noosforge → **NoosGuard** (nền tảng) → **NoosID · NoosShield · NoosPulse · NoosAI · Trợ lý AI · API**
+<div align="center">
 
-NoosGuard là lớp chống gian lận chạy **bên cạnh** cổng thanh toán (Stripe, PayPal…) của cửa hàng online.
-Mỗi đơn hàng được kiểm tra trước khi tiền đi: tốc độ và botnet (NoosPulse), chữ ký của đúng thiết bị
-hoặc duyệt bằng passkey (NoosID), script lạ trên trang thanh toán (NoosShield), mô hình học máy và
-mạng lưới gian lận (NoosAI). Kết quả: **cho qua / giữ lại để người duyệt / từ chối**, kèm giải thích.
-Trợ lý AI (Claude) đọc dữ liệu thật của doanh nghiệp, phân tích, hướng dẫn tích hợp — và **làm thay thao tác
-khi người dùng bấm “Đồng ý”**, bằng đúng quyền của họ, có nhật ký kiểm toán.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/noos-mark-sky.png">
+  <img src="public/noos-mark-sky-deep.png" alt="NoosGuard" width="96">
+</picture>
 
-Hướng dẫn sử dụng 1 trang (link + tài khoản dùng thử), slide và **sơ đồ hệ thống** (kiến trúc, luồng giao dịch, trợ lý AI, bản đồ API, cấu trúc mã, hệ thống thiết kế — `docs/submission/NoosGuard-SoDo.pdf`) nằm trong `docs/submission/`.
+<h1>NoosGuard</h1>
 
-Tài liệu bàn giao đầy đủ cho người/agent tiếp quản (triển khai, tính năng, tài khoản, kiểm thử, vấn đề còn mở, bước tiếp): [`docs/HANDOFF.md`](docs/HANDOFF.md); quy tắc cho agent: [`AGENTS.md`](AGENTS.md).
+<p><b>Hạ tầng niềm tin cho mọi giao dịch số</b></p>
+
+<p>Chặn gian lận thanh toán <b>trước khi tiền rời ví</b>: sáu lớp kiểm tra có giải thích,<br>passkey của chính chủ, và trợ lý AI chỉ hành động khi bạn bấm <b>Đồng ý</b>.</p>
+
+<p>
+<a href="https://site.noosguard.workers.dev"><img src="https://img.shields.io/website?url=https%3A%2F%2Fsite.noosguard.workers.dev&style=for-the-badge&label=live%20demo&up_message=online&down_message=offline" alt="Live demo"></a>
+<a href="#7c-kiểm-thử"><img src="https://img.shields.io/badge/E2E-9%2F9%20passed-2EAD33?style=for-the-badge" alt="E2E 9/9 passed"></a>
+<a href="#7c-kiểm-thử"><img src="https://img.shields.io/badge/tests-227%20passed-2EAD33?style=for-the-badge&logo=vitest&logoColor=white" alt="227 unit and API tests passed"></a>
+<img src="https://img.shields.io/badge/payments-sandbox%20only-F5A623?style=for-the-badge" alt="Sandbox payments only">
+</p>
+
+<p>
+<img src="https://img.shields.io/badge/Node.js-22-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 22">
+<img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+<img src="https://img.shields.io/badge/Hono-4-E36002?style=flat-square&logo=hono&logoColor=white" alt="Hono">
+<img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19">
+<img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite">
+<img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
+<img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+<img src="https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 15 (Amazoo)">
+<br>
+<img src="https://img.shields.io/badge/Passkeys-WebAuthn-3423A6?style=flat-square&logo=webauthn&logoColor=white" alt="Passkeys / WebAuthn">
+<img src="https://img.shields.io/badge/Claude-AI_assistant-D97757?style=flat-square&logo=claude&logoColor=white" alt="Claude AI assistant">
+<img src="https://img.shields.io/badge/Stripe-test_mode-635BFF?style=flat-square&logo=stripe&logoColor=white" alt="Stripe test mode">
+<img src="https://img.shields.io/badge/PayPal-sandbox-003087?style=flat-square&logo=paypal&logoColor=white" alt="PayPal sandbox">
+<img src="https://img.shields.io/badge/Docker_Compose-deploy-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose">
+<img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers">
+<a href="https://www.conventionalcommits.org"><img src="https://img.shields.io/badge/Conventional_Commits-1.0-FE5196?style=flat-square&logo=conventionalcommits&logoColor=white" alt="Conventional Commits"></a>
+</p>
+
+<p>
+<a href="#1-dùng-thử-ngay"><b>Dùng thử</b></a> · <a href="#4-cách-ứng-dụng-api---ví-dụ-thật-từ-shop-merch"><b>Tích hợp API</b></a> · <a href="#5-tham-khảo-api-v1"><b>Tham khảo API</b></a> · <a href="#7-cách-chạy-và-deploy"><b>Chạy & deploy</b></a> · <a href="docs/HANDOFF.md"><b>Tài liệu kỹ thuật</b></a> · <a href="README.en.md"><b>English</b></a>
+</p>
+
+</div>
 
 ---
 
-## 1. Sản phẩm đang chạy
+> **Imagine the Future Workspace · Human Centered. AI Powered.**
+> Chủ đề: **Trợ lý AI · An ninh mạng · Chống lừa đảo** (sản phẩm thuộc cả ba).
+> Noosforge → **NoosGuard** (nền tảng) → **NoosID · NoosShield · NoosPulse · NoosAI · Trợ lý AI · API/SDK**
 
-| Thành phần | Địa chỉ |
+![NoosGuard: chặn gian lận trước khi tiền rời ví. Bên phải là một quyết định thật trong Sandbox Lab](docs/images/vi-slide-01.jpg)
+
+NoosGuard là lớp chống gian lận chạy **cạnh** cổng thanh toán (Stripe, PayPal…) của cửa hàng online.
+Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi được **cho qua**, **giữ để người duyệt** hoặc
+**từ chối**, luôn kèm lý do. **Trợ lý AI (Claude)** đọc dữ liệu thật của doanh nghiệp, phân tích, và
+**làm thao tác thay người dùng khi họ bấm “Đồng ý”**, bằng đúng quyền của họ, có nhật ký kiểm toán.
+
+| Lớp | Việc nó làm | Chủ đề |
+|---|---|---|
+| **NoosPulse** | Chặn botnet dò thẻ theo tốc độ và danh sách chặn | An ninh mạng |
+| **Ký thiết bị** | Khóa P-256 không xuất được của trình duyệt ký đúng 10 trường của đơn | Chống lừa đảo |
+| **NoosID** | Chính chủ duyệt bằng passkey, thấy đúng số tiền và cửa hàng; không mật khẩu, không OTP để bị lừa lấy | Chống lừa đảo |
+| **NoosShield** | Phát hiện script lạ đọc ô số thẻ trên trang thanh toán (Magecart) | An ninh mạng |
+| **NoosAI** | Mô hình học máy và mạng lưới gian lận, mọi điểm số có giải thích; người thứ hai duyệt mô hình mới | An ninh mạng |
+| **Trợ lý AI** | Hiểu yêu cầu, phân tích, đề xuất thao tác, thực hiện khi người dùng Đồng ý | Trợ lý AI |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/vi-slide-05.jpg" alt="Sáu lớp kiểm tra, mỗi lớp nói được lý do"><br><sub><b>Sáu lớp kiểm tra</b>, mỗi quyết định ALLOW · HOLD · DENY đều kèm lý do</sub></td>
+<td width="50%"><img src="docs/images/vi-slide-06.jpg" alt="NoosAI học từ quyết định của con người"><br><sub><b>NoosAI</b>: mạng lưới gian lận, mô hình có giải thích, người thứ hai duyệt</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/vi-slide-07.jpg" alt="Trợ lý AI: ra lệnh bằng lời, bấm Đồng ý"><br><sub><b>Trợ lý AI</b> chuẩn bị thao tác, người dùng bấm <b>Đồng ý</b> mới chạy</sub></td>
+<td width="50%"><img src="docs/images/vi-slide-09.jpg" alt="Số liệu đo trên hệ thống đang chạy"><br><sub><b>Số liệu thật</b> từ Sandbox Lab và lần kiểm thử ngày 02/12/2026</sub></td>
+</tr>
+</table>
+
+### Kiến trúc và luồng một giao dịch
+
+<p align="center"><img src="docs/images/vi-architecture.jpg" alt="Sơ đồ kiến trúc NoosGuard" width="100%"></p>
+<p align="center"><sub><b>Kiến trúc:</b> NoosGuard chạy cạnh cổng thanh toán. Cửa hàng gọi API <code>/v1</code>, tiền vẫn đi qua Stripe/PayPal, và chỉ đi khi NoosGuard cho qua.</sub></p>
+
+<p align="center"><img src="docs/images/vi-transaction-flow.jpg" alt="Luồng một giao dịch qua năm lớp kiểm tra" width="100%"></p>
+<p align="center"><sub><b>Một giao dịch:</b> năm lớp lần lượt ghi lý do, kết quả là CHO QUA, GIỮ ĐỂ DUYỆT hoặc TỪ CHỐI; quyết định của người duyệt thành nhãn huấn luyện NoosAI.</sub></p>
+
+### Sơ đồ logic
+
+Bốn sơ đồ dưới đây vẽ bằng [Mermaid](https://mermaid.js.org) nên GitHub hiển thị trực tiếp và sửa được như văn bản.
+
+#### 1. Hạ tầng: các site, địa chỉ và máy chủ
+
+```mermaid
+flowchart LR
+  subgraph U["Người dùng"]
+    buyer["Người mua<br/>trình duyệt · điện thoại"]
+    merchant["Doanh nghiệp · người bán"]
+    staff["Nhân viên NoosGuard"]
+    dev["Nhà phát triển · giám khảo"]
+  end
+
+  subgraph CF["Cloudflare · *.noosguard.workers.dev"]
+    site["site.<br/>website · SDK · tài liệu"]
+    dash["dash.<br/>dashboard doanh nghiệp"]
+    admin["admin.<br/>quản trị nền tảng"]
+    idw["id.<br/>NoosID (PWA)"]
+    amz["amazoo.<br/>sàn mẫu"]
+    mer["merch.<br/>shop mẫu"]
+  end
+
+  subgraph HOST["Một máy chủ · Docker Compose"]
+    direction TB
+    tg["tunnel-guard"]
+    ts["tunnel-shop"]
+    tm["tunnel-merch"]
+    caddy["Caddy<br/>chỉ nhận request có secret của Worker"]
+    ng["noosguard :8787<br/>API · console · NoosID · tác vụ nền"]
+    amzapp["amazoo :3000<br/>Next.js 15"]
+    merapp["merch :8080<br/>Hono + React"]
+    pg[("PostgreSQL 16<br/>noosguard · amazoo · merch")]
+    e2e["e2e-runner<br/>Playwright · 9 hành trình"]
+    wp["wp-test<br/>WooCommerce (tùy chọn)"]
+  end
+
+  subgraph EXT["Dịch vụ ngoài (chế độ thử)"]
+    stripe["Stripe test mode"]
+    paypal["PayPal sandbox"]
+    claude["Claude · Anthropic API<br/>qua cổng của nhóm"]
+    smtp["SMTP · email"]
+  end
+
+  buyer --> amz & mer & idw
+  merchant --> dash
+  staff --> admin
+  dev --> site
+  site & dash & admin & idw --> tg
+  amz --> ts
+  mer --> tm
+  tg & ts & tm --> caddy
+  caddy --> ng & amzapp & merapp
+  ng & amzapp & merapp --> pg
+  amzapp -- "SDK · /v1" --> ng
+  merapp -- "SDK · /v1" --> ng
+  wp -- "plugin · /v1" --> ng
+  e2e -- "chạy trên địa chỉ thật" --> CF
+  amzapp & merapp --> stripe & paypal
+  ng --> claude & smtp
+```
+
+<sub>Bốn địa chỉ <code>site.</code> <code>dash.</code> <code>admin.</code> <code>id.</code> là bốn Worker cùng trỏ về một ứng dụng NoosGuard; Worker chuyển trang về đúng địa chỉ của nó. Địa chỉ Quick Tunnel đổi sau mỗi lần khởi động lại, <code>watchdog.sh</code> (cron 3 phút) tự trỏ lại Worker.</sub>
+
+#### 2. Các nhóm API và ai được gọi
+
+```mermaid
+flowchart LR
+  shopsrv["Máy chủ shop<br/>SDK @noosguard/node"] -- "khóa bí mật ngk_" --> v1
+  browser["Trình duyệt<br/>noosguard.js"] -- "khóa công khai ngp_ + origin" --> shield
+  phone["Ứng dụng NoosID"] -- "passkey WebAuthn" --> nid
+  console["Dashboard · Quản trị"] -- "phiên đăng nhập + CSRF" --> capi
+  psp["Stripe · PayPal"] -- "webhook có chữ ký" --> conn
+  runner["e2e-runner"] -- "token nội bộ" --> internal
+  public["Ai cũng gọi được"] --> pub
+
+  subgraph NG["NoosGuard server · Hono"]
+    v1["/v1/*<br/>sessions · devices · events<br/>checkout pages · pulse · risk"]
+    shield["/v1/shield/* · /sdk/*"]
+    nid["/noosid/api/*"]
+    capi["/api/*<br/>giao dịch · rà soát · vụ việc · NoosAI<br/>trợ lý AI · thành viên · cài đặt"]
+    ops["/api/ops/*<br/>doanh nghiệp · người dùng · AI · E2E"]
+    conn["/connectors/*"]
+    internal["/api/internal/*"]
+    pub["/api/public/*<br/>pay · inquiries · status"]
+    engine{{"Bộ quyết định<br/>NoosPulse → thiết bị → NoosID<br/>→ chính sách → NoosAI"}}
+    jobs["Tác vụ nền<br/>webhook 3 giây · NoosAI · bất thường<br/>giám sát · E2E 6 giờ/lần"]
+    db[("PostgreSQL")]
+  end
+
+  capi --> ops
+  v1 & shield & nid --> engine
+  capi & ops & conn & internal & pub & engine --> db
+  jobs --> db
+  jobs -- "webhook ký HMAC" --> shopsrv
+```
+
+#### 3. Một lần thanh toán, từ nút "Thanh toán" đến tiền
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor B as Người mua
+  participant JS as noosguard.js
+  participant S as Máy chủ shop (SDK)
+  participant NG as NoosGuard /v1
+  participant ID as NoosID (điện thoại)
+  participant R as Người duyệt
+  participant P as Stripe / PayPal
+
+  B->>JS: Bấm "Thanh toán"
+  JS->>S: start (đơn hàng, thiết bị)
+  S->>NG: POST /v1/sessions (số tiền lấy từ server)
+  NG-->>S: next = sign · noosid · deny
+  alt Lần đầu của thiết bị
+    JS->>S: enroll (khóa công khai P-256)
+    S->>NG: POST /v1/devices/enroll
+  end
+  JS->>JS: Ký đúng 10 trường của đơn bằng khóa không xuất được
+  JS->>S: decide (chữ ký)
+  S->>NG: POST /v1/sessions/:id/decide
+  opt Cần chính chủ xác nhận
+    NG->>ID: Web Push: có thanh toán chờ duyệt
+    ID->>NG: Xem số tiền + cửa hàng, duyệt bằng passkey
+  end
+  NG-->>S: ALLOW · HOLD · DENY kèm lý do
+  alt HOLD
+    NG->>R: Vào hàng chờ rà soát
+    R->>NG: Cho qua / Từ chối
+    NG-->>S: Webhook session.released / rejected
+  end
+  S->>P: Chỉ trừ tiền khi ALLOW hoặc RELEASED
+  S->>NG: POST /v1/sessions/:id/payment + /v1/events
+  Note over NG: Tranh chấp về sau thành nhãn để huấn luyện lại NoosAI
+```
+
+#### 4. Cấu trúc mã nguồn
+
+```mermaid
+flowchart TB
+  subgraph REPO1["noosguard/ · nền tảng"]
+    direction TB
+    subgraph FE["src/ · React 19 + Vite"]
+      fe1["Website"]
+      fe2["Dashboard doanh nghiệp"]
+      fe3["Quản trị nền tảng"]
+      fe4["NoosID (PWA)"]
+    end
+    subgraph BE["server/ · Node.js 22 + Hono"]
+      routes["routes/<br/>v1 · console · ops · noosid · lab<br/>assistant · connectors · pay"]
+      services["services/<br/>policy · pulse · shield · noosid · noosai<br/>graph · ml · assistant · webhooks · mail"]
+      lib["lib/<br/>crypto · permissions · pii · totp"]
+      mig[("migrations/<br/>SQL + khóa băm")]
+    end
+    sdk["sdk/<br/>@noosguard/node · noosguard.js"]
+    woo["integrations/woocommerce"]
+    e2edir["e2e/<br/>Playwright · kịch bản video"]
+    deploy["deploy/<br/>Compose · Caddy · Worker · sao lưu"]
+  end
+  REPO2["amazoo/<br/>Next.js 15 · Drizzle · Stripe · PayPal"]
+  REPO3["noosforge-store/<br/>Hono + React · Stripe · PayPal"]
+
+  FE -- "/api · /noosid/api" --> routes
+  routes --> services --> lib
+  services --> mig
+  sdk -- "/v1" --> routes
+  woo --> sdk
+  REPO2 --> sdk
+  REPO3 --> sdk
+  e2edir -.->|"kiểm thử"| FE & REPO2 & REPO3
+```
+
+### Tài liệu kèm theo
+
+| Tài liệu | Dành cho |
 |---|---|
-| Website giới thiệu | https://site.noosguard.workers.dev |
-| Dashboard doanh nghiệp | https://dash.noosguard.workers.dev/admin |
-| Quản trị nền tảng (nhân viên) | https://admin.noosguard.workers.dev/ops |
-| NoosID (ứng dụng passkey, mở trên điện thoại) | https://id.noosguard.workers.dev |
-| Amazoo — sàn mẫu lớn (Stripe + PayPal sandbox) | https://amazoo.noosguard.workers.dev |
-| NoosForge Merch — shop nhỏ mẫu (Stripe + PayPal sandbox) | https://merch.noosguard.workers.dev |
+| [Hướng dẫn sử dụng 1 trang](docs/submission/NoosGuard-HuongDan.pdf) ([.docx](docs/submission/NoosGuard-HuongDan.docx)) | Giám khảo: địa chỉ, tài khoản, kịch bản dùng thử |
+| [Slide thuyết trình](docs/submission/NoosGuard-Slides.pdf) ([.pptx](docs/submission/NoosGuard-Slides.pptx)) · [kịch bản](docs/submission/THUYET-TRINH.md) | Bài trình bày 10 slide và lời dẫn |
+| [Sơ đồ hệ thống](docs/submission/NoosGuard-SoDo.pdf) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kiến trúc, luồng giao dịch, dữ liệu, bảo mật |
+| [HANDOFF.md](docs/HANDOFF.md) | Bàn giao kỹ thuật: triển khai, tài khoản, bản đồ mã, việc tiếp theo |
+| [Vận hành khẩn cấp](docs/VAN-HANH-KHAN-CAP.md) | Khôi phục hệ thống sau khi khởi động lại hoặc gặp sự cố |
+| [JUDGES.md](docs/JUDGES.md) | Ghi chú cho giám khảo |
 
-Tài khoản dùng thử cho giám khảo: xem hướng dẫn sử dụng (PDF). Tất cả thanh toán là **sandbox**
-(thẻ test 4242 4242 4242 4242 của Stripe, PayPal sandbox) — không có tiền thật.
+### Mục lục
+- [Kiến trúc và sơ đồ logic](#sơ-đồ-logic): hạ tầng và các site, nhóm API, luồng thanh toán, cấu trúc mã
 
-## 2. Cấu trúc mã nguồn
+1. [Dùng thử ngay](#1-dùng-thử-ngay)
+2. [Ai dùng và dùng thế nào](#2-ai-dùng-và-dùng-thế-nào)
+3. [Doanh nghiệp triển khai NoosGuard: quy trình](#3-doanh-nghiệp-triển-khai-noosguard-quy-trình)
+4. [Cách ứng dụng API - ví dụ thật từ shop Merch](#4-cách-ứng-dụng-api---ví-dụ-thật-từ-shop-merch)
+5. [Tham khảo API `/v1`](#5-tham-khảo-api-v1)
+6. [Vận hành hằng ngày trong doanh nghiệp](#6-vận-hành-hằng-ngày-trong-doanh-nghiệp)
+7. [Cách chạy và deploy](#7-cách-chạy-và-deploy)
+8. [Cấu trúc mã nguồn](#8-cấu-trúc-mã-nguồn)
+9. [Công nghệ](#9-công-nghệ)
+10. [Tài sản có sẵn và thư viện mã nguồn mở](#10-tài-sản-có-sẵn-và-thư-viện-mã-nguồn-mở)
+11. [Công cụ AI đã dùng](#11-công-cụ-ai-đã-dùng)
+12. [Bảo mật và quyền riêng tư](#12-bảo-mật-và-quyền-riêng-tư)
+
+---
+
+## 1. Dùng thử ngay
+
+Mọi thứ đang chạy thật. Thanh toán ở chế độ thử (sandbox), không có tiền thật.
+
+| Ứng dụng | Địa chỉ | Tài khoản giám khảo (mật khẩu chung trong hướng dẫn sử dụng) |
+|---|---|---|
+| Dashboard doanh nghiệp | https://dash.noosguard.workers.dev/admin | `momotech-admin-dash`, chủ của Amazoo, NoosForge Store, WP Test Shop |
+| Quản trị nền tảng | https://admin.noosguard.workers.dev/ops | `momotech-admin-site` |
+| NoosID (điện thoại) | https://id.noosguard.workers.dev | `momotech-admin-noosid` (nút “Đăng nhập dành cho giám khảo”) |
+| **Amazoo**, sàn lớn, trả bằng **Stripe** | https://amazoo.noosguard.workers.dev | Mua: `momotech-user-amazoo`; quản trị: `momotech-admin-amazoo`. Thẻ test: `4242 4242 4242 4242` |
+| **NoosForge Merch**, shop nhỏ, trả bằng **PayPal** | https://merch.noosguard.workers.dev | Quản trị: `momotech-admin-merch`. Tài khoản người mua PayPal sandbox có trong hướng dẫn |
+| Website, SDK, tài liệu | https://site.noosguard.workers.dev | - |
+
+Đăng nhập bằng **tên** (không cần `@…`). Tài khoản giám khảo dùng chung nên không đổi được email,
+mật khẩu hay 2FA.
+
+## 2. Ai dùng và dùng thế nào
+
+| Đối tượng | Họ làm gì với NoosGuard |
+|---|---|
+| **Cá nhân (người mua)** | Liên kết NoosID một lần. Từ đó, đơn quan trọng chờ họ duyệt bằng passkey trên điện thoại, thấy đúng số tiền và cửa hàng. Kẻ gian có mật khẩu cũng không trả tiền được. |
+| **Người bán nhỏ** | Dán 3 khóa vào shop (hoặc cài plugin WooCommerce). Mỗi đơn được ký trên thiết bị và kiểm tra trước khi trừ tiền. Không cần đội rủi ro. |
+| **Doanh nghiệp** | Dashboard: giao dịch có giải thích, hàng chờ duyệt, Sandbox Lab tấn công thử, mạng lưới và bản đồ gian lận, mô hình, hồ sơ vụ việc, phân quyền chi tiết, trợ lý AI. |
+| **Đội vận hành fintech** | Trang quản trị nền tảng: doanh nghiệp, người dùng, nhà cung cấp AI và quota, thống kê, sức khỏe hệ thống, kiểm thử E2E, kiểm toán, trợ lý AI cho nhân viên. |
+| **Nhà phát triển** | REST API `/v1`, SDK Node, `noosguard.js`, webhook có chữ ký, API explorer gọi thật, giá trị sandbox, Trung tâm tích hợp tự kiểm tra. |
+
+## 3. Doanh nghiệp triển khai NoosGuard: quy trình
+
+Đây đúng là quy trình được quay trong video (chương “Triển khai”):
 
 ```
-noosguard/                 nền tảng NoosGuard (repo này)
-  server/                  API Node.js (Hono): /v1 cho cửa hàng, /api cho dashboard & quản trị,
-                           NoosID (WebAuthn), NoosAI (mô hình, mạng lưới), trợ lý AI, webhook, email
+Tạo doanh nghiệp  →  Thêm site  →  Tạo khóa API  →  Webhook  →  Gọi API thử  →  Gắn vào shop  →  Kiểm tra & Go-live
+```
+
+| Bước | Ở đâu | Kết quả |
+|---|---|---|
+| Tạo doanh nghiệp | Dashboard → **Đăng ký** (mã OTP qua email), hoặc **+ Thêm doanh nghiệp** | Doanh nghiệp mới, bạn là chủ sở hữu (OWNER) |
+| Thêm site | **Hoàn tất thiết lập** → Tên miền, Tên site | Origin được phép gọi `noosguard.js` và nhận kết quả trang thanh toán |
+| Tạo khóa | **Tạo khóa bí mật test** | `ngp_…` (công khai, cho trình duyệt) và `ngk_test_…` (bí mật, cho máy chủ, chỉ hiện một lần, NoosGuard chỉ lưu bản băm) |
+| Webhook | **API & webhook** → URL webhook → **Lưu** → **Xoay vòng khóa ký** | `whsec_…` để kiểm chữ ký HMAC-SHA256 |
+| Gọi thử | **Nhà phát triển → Gọi thử API** → `POST /v1/sessions` → **Gửi request** | Request/response thật (201), kèm đúng lệnh `curl` và Node để chép |
+| Gắn vào shop | Code (mục 4), plugin WooCommerce, hoặc trang Admin của shop (dán 3 khóa) | Từ đơn tiếp theo, mọi thanh toán đều được kiểm tra |
+| Kiểm tra | **Trung tâm tích hợp → Chạy kiểm tra**; **Giao dịch** | Từng phần được kiểm tra thật (khóa, máy chủ, trình duyệt, thiết bị, origin, webhook); đơn đầu tiên hiện với đủ các lớp quyết định |
+
+**Go-live:**
+1. Tạo **khóa live** (`ngk_live_…`) và webhook live.
+2. Thêm **connector Stripe/PayPal** (Cài đặt → Payment providers) để tranh chấp tự thành nhãn gian lận.
+3. Chọn **mức bảo vệ** (thận trọng 0,6 / cân bằng 0,8 / thoải mái 0,92) và **fail mode** (open/closed).
+4. Mời thành viên với vai trò phù hợp.
+5. Chuyển công tắc dashboard sang **Live**.
+
+## 4. Cách ứng dụng API - ví dụ thật từ shop Merch
+
+Shop `noosforge-store/` (Hono + React) tích hợp **đúng như một người bán tự làm từ dashboard**:
+
+- SDK `@noosguard/node` ở máy chủ;
+- `noosguard.js` ở trình duyệt;
+- bốn route cầu nối;
+- một webhook có chữ ký.
+
+Mã đầy đủ nằm trong `noosforge-store/server/app.ts` và `src/pages/Order.tsx`.
+
+```
+Trình duyệt (noosguard.js)  ⇄  Máy chủ shop (4 route + SDK)  ⇄  NoosGuard /v1
+         │ ký đơn bằng khóa P-256 / NoosID                         │ webhook ký HMAC
+         └────────── chỉ khi ALLOW/RELEASED → Stripe / PayPal ◄────┘
+```
+
+**Bước 1 - Cài SDK và khởi tạo**
+```bash
+npm install https://site.noosguard.workers.dev/sdk/noosguard-node-1.3.0.tgz
+```
+```ts
+import { NoosGuard, NoosGuardError, verifyWebhook } from '@noosguard/node';
+const ng = new NoosGuard({ apiKey: process.env.NOOSGUARD_API_KEY!, baseUrl: 'https://site.noosguard.workers.dev' });
+```
+Shop merch còn cho phép dán khóa ở **Admin → NoosGuard**: shop gọi thử NoosGuard rồi lưu khóa đã mã hóa
+(AES-256-GCM). Cũng có thể dùng biến môi trường `NOOSGUARD_API_KEY`, `NOOSGUARD_PK`,
+`NOOSGUARD_WEBHOOK_SECRET`.
+
+**Bước 2 - Bốn route cầu nối ở máy chủ**
+```ts
+// 1) Mở phiên kiểm tra. Số tiền và khách hàng lấy từ đơn trên server, không tin trình duyệt.
+app.post('/api/noosguard/start', async (c) => {
+  const o = await loadOrder(db, body.orderId, body.token);
+  const start = await ng.checkout.start(
+    { orderRef: o.number, amountCents: o.total_cents, currency: 'USD', customerRef, deviceRef: body.deviceRef,
+      customerEmail: o.email, merchantLabel: 'NoosForge Store' },
+    { idempotencyKey: `start:${o.id}:${body.deviceRef}` },
+  );
+  if (start.next === 'deny') await setStatus(db, o, 'BLOCKED');   // NoosPulse hoặc danh sách chặn đã từ chối
+  return c.json(start);                                           // next: 'sign' | 'noosid' | 'deny'
+});
+// 2) Gắn khóa thiết bị (lần đầu của trình duyệt này)
+app.post('/api/noosguard/enroll', async (c) => c.json(await ng.devices.enroll(customerRef, body.publicJwk, ua)));
+// 3) Chữ ký của thiết bị → quyết định ALLOW / HOLD / DENY
+app.post('/api/noosguard/decide', async (c) => c.json(await ng.checkout.complete(body.sessionId, body.action, body.signature)));
+// 4) Trạng thái (khi chờ NoosID hoặc chờ người duyệt)
+app.post('/api/noosguard/status', async (c) => c.json(await ng.checkout.status(body.sessionId)));
+```
+Nếu NoosGuard tạm không trả lời (`NoosGuardError.unavailable`), shop áp dụng **fail mode** đã chọn:
+`open` thì cho qua, `closed` thì giữ đơn.
+
+**Bước 3 - Trình duyệt**
+```html
+<script src="https://site.noosguard.workers.dev/sdk/noosguard.js" data-key="ngp_…" async></script>
+```
+```ts
+await window.NoosGuard.checkout({
+  start:  (b) => api.post('/api/noosguard/start', { ...b, orderId, token }),
+  enroll: (b) => api.post('/api/noosguard/enroll', b),
+  decide: (b) => api.post('/api/noosguard/decide', b),
+  status: (b) => api.post('/api/noosguard/status', b),
+});
+// Tạo khóa P-256 không xuất được, ký đúng đơn; nếu cần thì hiện QR để chính chủ duyệt trong NoosID.
+```
+
+**Bước 4 - Chỉ thanh toán khi được cho qua, rồi báo lại**
+```ts
+if (!['APPROVED', 'RELEASED'].includes(order.status)) throw new Error('not cleared');   // trước khi gọi Stripe/PayPal
+// … thanh toán thành công:
+await ng.sessions.attachPayment(order.ng_session_id, captureId);   // tranh chấp về sau sẽ thành nhãn gian lận
+await ng.events.report({ outcome: 'approved', orderRef, customerRef, amountCents, checkoutEndpoint: 'paypal', signed: true });
+```
+
+**Bước 5 - Webhook NoosGuard**
+```ts
+app.post('/api/noosguard/webhook', async (c) => {
+  const event = verifyWebhook(await c.req.text(), c.req.header('x-noosguard-signature'), WEBHOOK_SECRET); // HMAC-SHA256
+  if (event.event === 'session.released') { /* người duyệt cho qua → cho thanh toán tiếp */ }
+  if (event.event === 'session.rejected') { /* hủy đơn, không trừ tiền */ }
+  return c.json({ ok: true });
+});
+```
+
+**Cùng lệnh gọi bằng `curl`** (bất kỳ ngôn ngữ nào cũng làm được):
+```bash
+curl -X POST https://site.noosguard.workers.dev/v1/sessions \
+  -H "Authorization: Bearer $NOOSGUARD_API_KEY" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"orderRef":"A-1001","amountCents":450000,"currency":"VND","customerRef":"user:42","customerEmail":"lan@example.com"}'
+```
+
+**Thử mọi kết quả ở chế độ test:**
+- `customerRef` bắt đầu bằng `test_allow_` sẽ được cho qua;
+- bắt đầu bằng `test_hold_` sẽ bị giữ để duyệt;
+- bắt đầu bằng `test_deny_` sẽ bị từ chối;
+- số tiền `1337` sẽ bị giữ.
+
+Các giá trị này không có tác dụng ở chế độ live.
+
+**Cách khác:**
+- **Plugin WooCommerce:** `integrations/woocommerce`.
+- **Trang thanh toán dựng sẵn:** `POST /v1/checkout/pages`.
+- **Trợ lý AI trong dashboard:** hướng dẫn tích hợp theo ngôn ngữ của bạn, với khóa thật của bạn.
+
+## 5. Tham khảo API `/v1`
+
+- **Xác thực:** `Authorization: Bearer <khóa bí mật>`.
+- **Định dạng:** JSON vào, JSON ra.
+- **Idempotency:** các lệnh ghi nhận header `Idempotency-Key`.
+- **Chế độ:** khóa `ngk_test_…` là test, `ngk_live_…` là live.
+- **Đầy đủ:** API reference và explorer trong Dashboard → Nhà phát triển.
+
+| Endpoint | Dùng để |
+|---|---|
+| `POST /v1/sessions` | Mở phiên bảo vệ trước khi trừ tiền |
+| `POST /v1/sessions/:id/decide` | Gửi chữ ký của thiết bị (approve/deny) → quyết định |
+| `GET /v1/sessions/:id` · `/explain` | Đọc quyết định; giải thích từng lớp và yếu tố của mô hình |
+| `POST /v1/sessions/:id/merchant-decision` | Cho qua hoặc từ chối đơn bị giữ từ hệ thống của bạn |
+| `POST /v1/sessions/:id/payment` | Gắn mã thanh toán của PSP (pi_…, capture id) để tranh chấp về đúng phiên |
+| `POST /v1/devices/enroll` · `/unlink` | Gắn hoặc gỡ khóa thiết bị của khách |
+| `POST /v1/noosid/link-codes` · `GET /v1/noosid/customers/:ref` | Liên kết NoosID cho khách; kiểm tra đã liên kết chưa |
+| `POST /v1/checkout/pages` | Trang thanh toán dựng sẵn có bảo vệ |
+| `POST /v1/pulse/check` | Kiểm tra tốc độ thẻ trên thiết bị trước cả khi mở phiên |
+| `POST /v1/events` | Báo kết quả của ngân hàng (approved/declined) |
+| `GET /v1/customers/:ref/risk` · `/v1/risk/overview` | Lịch sử rủi ro của khách; tổng quan doanh nghiệp |
+| `GET /v1/protection` · `/v1/policy` | Cài đặt bảo vệ, fail mode, chính sách đang chạy |
+| `POST /v1/shield/*` | Telemetry của NoosShield từ trình duyệt (khóa công khai + origin được phép) |
+
+**Webhook gửi đi** (ký `x-noosguard-signature`): `session.held`, `session.released`, `session.rejected`,
+`policy.activated`, `ping`. Có xoay vòng khóa ký, gửi lại và gửi thử ở Nhà phát triển → Webhook.
+
+## 6. Vận hành hằng ngày trong doanh nghiệp
+
+- **Test / Live:** công tắc trên cùng của dashboard. Sandbox Lab và khóa test ghi vào Test, đơn thật ở Live.
+- **Rà soát:**
+  - **NoosAI & rà soát** liệt kê đơn bị giữ kèm điểm rủi ro, giải thích và gợi ý của AI;
+  - người có quyền `sessions.review` bấm cho qua hoặc từ chối, và quyết định đó thành nhãn huấn luyện.
+- **Vụ việc:** mở, giao người xử lý, ghi chú và nhắc tên, đính kèm bằng chứng, xuất hồ sơ chargeback, kết luận.
+- **Bảo vệ:** mức bảo vệ, giữ đơn trên số tiền X, giữ thiết bị mới; danh sách cho phép/chặn (khách
+  hàng, tên miền email, BIN thẻ, quốc gia thẻ).
+- **Mô hình:**
+  - huấn luyện trên nhãn thật;
+  - mô hình mới chạy shadow;
+  - **người thứ hai** phải duyệt mới được ra quyết định (maker-checker).
+- **Sandbox Lab:** tấn công thử (dò thẻ, skimmer, chiếm tài khoản, rút tiền…) và xem lớp nào chặn.
+- **Trợ lý AI:**
+  - hỏi bằng lời, ví dụ “Phân tích đơn bị giữ gần nhất”, “Mở hồ sơ và giao cho tôi”;
+  - mỗi thao tác hiện thành thẻ đề xuất, chỉ chạy khi bấm **Đồng ý**;
+  - giới hạn 20 câu/người/ngày.
+- **Thành viên và quyền:**
+  - vai trò có sẵn: OWNER, ADMIN, ANALYST, APPROVER, VIEWER;
+  - có thể tạo **vai trò tùy chỉnh** từ 20 quyền;
+  - email và số thẻ được che với người không có quyền `customers.pii`;
+  - có thể bắt buộc 2FA cho cả doanh nghiệp.
+- **Nhật ký kiểm toán:** ghi mọi thay đổi, kể cả thao tác do AI thực hiện.
+
+## 7. Cách chạy và deploy
+
+### 7a. Phát triển trên máy (không cần Docker)
+```bash
+npm install
+npm run dev:server        # API :8787 (PostgreSQL nhúng PGlite trong .data/ nếu không đặt NG_DATABASE_URL)
+npm run dev               # giao diện Vite, proxy /api về :8787
+```
+
+### 7b. Deploy production (Docker Compose, cách bản đang chạy)
+Yêu cầu: máy Linux có Docker Engine + Compose v2 và khoảng 6 GB RAM. Đặt ba repo cạnh nhau:
+`noosguard/`, `amazoo/`, `noosforge-store/`.
+```bash
+cd noosguard/deploy
+cp .env.production.example .env        # điền giá trị; KHÔNG commit file này (đã gitignore)
+C="docker compose -p noosguard -f docker-compose.prod.yml --env-file .env"
+$C build noosguard && $C build amazoo && $C build merch   # build từng dịch vụ một nếu ít RAM
+$C up -d
+```
+- **Dịch vụ:**
+  - `postgres` (3 cơ sở dữ liệu: noosguard, amazoo, merch);
+  - `noosguard` (API, console, NoosID; tự chạy migration khi khởi động);
+  - `amazoo`, `merch`;
+  - `caddy` (HTTPS và header bảo mật).
+- **Truy cập công khai không mở cổng** (như bản đang chạy): thêm `-f docker-compose.edge.yml`, gồm
+  Cloudflare Quick Tunnel và Cloudflare Worker trên `*.workers.dev`, có secret riêng giữa Worker và
+  Caddy. `deploy/edge/deploy-workers.sh` trỏ Worker vào tunnel; `deploy/edge/watchdog.sh` (cron 3 phút)
+  tự sửa khi tunnel đổi địa chỉ.
+- **Cập nhật một dịch vụ:** `$C build <dịch vụ> && $C up -d <dịch vụ>`.
+- **Sao lưu:** `deploy/backup.sh` (cron hằng đêm, `pg_dump`) và `deploy/restore-check.sh` (thử khôi
+  phục). Rollback bằng `deploy/rollback.sh`.
+- **Biến tùy chọn** (thiếu biến nào thì tính năng đó tự tắt rõ ràng):
+
+| Biến | Dùng cho |
+|---|---|
+| `STRIPE_SECRET_KEY`, `AMAZOO_STRIPE_SECRET_KEY` | Stripe (test mode) |
+| `PAYPAL_CLIENT_ID/SECRET`, `AMAZOO_PAYPAL_*` | PayPal (sandbox) |
+| `ANTHROPIC_API_KEY` + `ANTHROPIC_BASE_URL` | Claude cho trợ lý AI; cũng thêm được ở Quản trị → Nhà cung cấp AI |
+| `SMTP_URL` | Email OTP và thông báo |
+| `NG_JUDGE_*` | Tài khoản giám khảo |
+
+Chi tiết vận hành: `deploy/README.md` và `docs/HANDOFF.md`.
+
+### 7c. Kiểm thử
+```bash
+npm run typecheck
+npm test                                        # giao diện: 5 bộ, 14 ca
+env -u ANTHROPIC_API_KEY npm run test:server    # 33 bộ, 213 ca: API, phân quyền, NoosID, AI, webhook, migration…
+```
+Kiểm thử đầu-cuối gồm 9 hành trình (Playwright) chạy trên địa chỉ thật, khởi chạy từ Quản trị → Kiểm
+thử E2E, rồi tự dọn dữ liệu. Lần chạy gần nhất (02/12/2026): **9/9 đạt**.
+
+## 8. Cấu trúc mã nguồn
+
+```
+noosguard/                 nền tảng NoosGuard
+  server/                  API Node.js (Hono): /v1 cho shop, /api cho dashboard & quản trị, NoosID (WebAuthn),
+                           NoosAI (mô hình, mạng lưới), trợ lý AI + thao tác có xác nhận, webhook, email
   server/migrations/       lược đồ PostgreSQL (SQL thuần, có khóa băm chống sửa)
   src/                     giao diện React: website, dashboard, quản trị, NoosID
   sdk/node/                SDK @noosguard/node (TypeScript, không phụ thuộc)
   integrations/woocommerce plugin WordPress/WooCommerce
-  e2e/                     kiểm thử đầu-cuối Playwright trên địa chỉ thật + kịch bản quay phim
-  deploy/                  Docker Compose, Caddy, sao lưu, giám sát
-amazoo/                    sàn mẫu Next.js 15 (repo riêng, đi kèm trong file zip)
-noosforge-store/           shop mẫu Hono + React (repo riêng, đi kèm trong file zip)
+  e2e/                     kiểm thử đầu-cuối + kịch bản quay video (promo4)
+  deploy/                  Docker Compose, Caddy, Cloudflare Worker, sao lưu, giám sát
+  docs/                    HANDOFF, sơ đồ, hướng dẫn, slide
+amazoo/                    sàn mẫu Next.js 15 (Stripe Checkout + PayPal Orders v2)
+noosforge-store/           shop mẫu Hono + React (Stripe Checkout + PayPal JS SDK)
 ```
 
-## 3. Chạy
-
-### 3a. Như bản đang triển khai (Docker Compose, đã dùng thật)
-
-Yêu cầu: Docker Engine + Compose v2, 4 GB RAM. Đặt ba thư mục cạnh nhau như trên.
-
-```bash
-cd noosguard/deploy
-cp .env.production.example .env      # điền mật khẩu, khóa; KHÔNG commit file này
-C="docker compose -p noosguard -f docker-compose.prod.yml --env-file .env"
-$C build postgres noosguard          # build từng dịch vụ một nếu máy ít RAM
-$C build amazoo && $C build merch
-$C up -d
-```
-
-Biến tùy chọn trong `.env`: `STRIPE_SECRET_KEY`/`AMAZOO_STRIPE_SECRET_KEY` (khóa test Stripe),
-`PAYPAL_CLIENT_ID`/`PAYPAL_CLIENT_SECRET` và `AMAZOO_PAYPAL_*` (PayPal sandbox),
-`ANTHROPIC_API_KEY` + `ANTHROPIC_BASE_URL` (Claude cho trợ lý AI; cũng có thể thêm trong
-Quản trị → Cài đặt nền tảng → Nhà cung cấp AI), `SMTP_URL` (gửi mã OTP, email chào mừng).
-Thiếu khóa nào thì tính năng đó tắt rõ ràng, phần còn lại vẫn chạy.
-Chi tiết vận hành (HTTPS, sao lưu, rollback): `deploy/README.md`.
-
-### 3b. Phát triển trên máy (không cần Docker)
-
-```bash
-npm install
-npm run dev:server        # API trên :8787 (PostgreSQL nhúng PGlite trong .data/ nếu không đặt NG_DATABASE_URL)
-npm run dev               # giao diện Vite, proxy /api về :8787
-```
-
-### 3c. Kiểm thử
-
-```bash
-npm run typecheck
-npm test                  # giao diện
-npm run test:server       # 32 bộ, 200+ ca: API, phân quyền, NoosID, AI, webhook, migration…
-```
-
-Kiểm thử đầu-cuối (`e2e/`, Playwright) chạy 9 hành trình trên địa chỉ thật, từ trang Quản trị →
-Kiểm thử, rồi tự dọn dữ liệu.
-
-## 4. Công nghệ
+## 9. Công nghệ
 
 - **Backend:** Node.js 22, TypeScript, Hono, PostgreSQL 16 (PGlite khi phát triển), Zod, WebAuthn
   (SimpleWebAuthn), Web Push, Nodemailer.
-- **Frontend:** React 19, React Router 7, Vite, Tailwind CSS 4, MapLibre GL (bản đồ), d3-force/d3-geo
-  (mạng lưới), Framer Motion.
-- **AI:**
-  - NoosAI (tự xây, chạy trong hệ thống, không gửi dữ liệu ra ngoài): hồi quy logistic + cây tăng cường
-    (GBDT) huấn luyện trên nhãn do người duyệt gán; mô hình mới chạy shadow và cần người thứ hai phê duyệt;
-    phát hiện bất thường theo cửa sổ thời gian; phân tích mạng lưới (union-find, lan truyền rủi ro).
-  - Trợ lý AI: Claude (Anthropic Messages API, gọi qua `@anthropic-ai/sdk`) với công cụ chỉ-đọc trên dữ liệu
-    của doanh nghiệp (không gửi email, tên, số thẻ, IP) và công cụ **đề xuất thao tác** chỉ chạy sau khi
-    người dùng bấm Đồng ý. Giới hạn 20 câu hỏi/người/ngày; chỉ trả lời trong phạm vi NoosGuard.
-- **Thanh toán:** Stripe Checkout (test mode), PayPal Orders v2 (sandbox); tranh chấp từ Stripe/PayPal về
-  NoosGuard qua webhook có kiểm chữ ký.
-- **Hạ tầng:** Docker Compose, Caddy, Cloudflare (workers.dev) phía trước; sao lưu `pg_dump` hằng đêm có
-  kiểm tra khôi phục.
+- **Frontend:** React 19, React Router 7, Vite, Tailwind CSS 4, MapLibre GL, d3-force/d3-geo,
+  Framer Motion.
+- **AI trong sản phẩm:**
+  - **NoosAI** do nhóm tự xây, chạy trong hệ thống, dữ liệu không rời nền tảng:
+    - hồi quy logistic + cây tăng cường (GBDT) huấn luyện trên nhãn do con người gán;
+    - shadow + maker-checker;
+    - phát hiện bất thường;
+    - mạng lưới gian lận (union-find, lan truyền rủi ro).
+  - **Trợ lý AI:** Claude (Anthropic Messages API qua `@anthropic-ai/sdk`), công cụ chỉ đọc trên dữ liệu
+    không định danh, và công cụ đề xuất thao tác chỉ chạy khi người dùng Đồng ý.
+- **Thanh toán:** Stripe Checkout (test mode), PayPal Orders v2 (sandbox), connector tranh chấp có kiểm
+  tra chữ ký.
+- **Hạ tầng:** Docker Compose, Caddy, Cloudflare Workers + Tunnel, sao lưu có kiểm tra khôi phục,
+  watchdog.
 
-## 5. Tài sản & thư viện có sẵn đã dùng
+## 10. Tài sản có sẵn và thư viện mã nguồn mở
 
-**Thư viện mã nguồn mở** (đều theo giấy phép MIT/ISC/BSD/Apache-2.0, xem `package.json` từng repo):
-hono, @hono/node-server, pg, @electric-sql/pglite, zod, @simplewebauthn/server & browser, web-push,
-nodemailer, qrcode, @anthropic-ai/sdk, react, react-dom, react-router-dom, vite, tailwindcss,
-maplibre-gl, d3-force, d3-geo, topojson-client, world-atlas, framer-motion, @phosphor-icons/react, tsx,
-vitest, Testing Library, Playwright; Amazoo: next, drizzle-orm, stripe, recharts, lucide-react,
-class-variance-authority, clsx, tailwind-merge; shop mẫu: stripe, hono, react.
+**Thư viện mã nguồn mở** (MIT/ISC/BSD/Apache-2.0; đầy đủ trong `package.json` của từng repo):
+- **NoosGuard:**
+  - server: hono, @hono/node-server, pg, @electric-sql/pglite, zod, @simplewebauthn/server và
+    browser, web-push, nodemailer, qrcode, @anthropic-ai/sdk;
+  - giao diện: react, react-dom, react-router-dom, vite, tailwindcss, maplibre-gl, d3-force, d3-geo,
+    topojson-client, world-atlas, framer-motion, @phosphor-icons/react;
+  - công cụ và kiểm thử: tsx, vitest, Testing Library, Playwright.
+- **Amazoo:** next, drizzle-orm, stripe, recharts, lucide-react, class-variance-authority, clsx,
+  tailwind-merge.
+- **Merch:** hono, stripe, react, PayPal JS SDK (tải từ paypal.com).
 
 **Tài sản khác:**
-- Phông chữ Be Vietnam Pro, Chakra Petch, JetBrains Mono (SIL Open Font License, Google Fonts) — tự host.
-- Ranh giới quốc gia: Natural Earth qua gói `world-atlas` (public domain). Bản đồ vẽ bằng MapLibre,
-  không dùng dịch vụ tile bên ngoài.
-- Biểu tượng: Phosphor Icons (MIT), Lucide (ISC).
-- Logo NoosGuard/Noosforge: do nhóm tự thiết kế.
-- Ảnh sản phẩm trong hai shop mẫu chỉ để minh họa.
-- Dịch vụ bên thứ ba ở chế độ thử: Stripe test mode, PayPal sandbox, Anthropic Claude (qua cổng API của
-  nhóm), Cloudflare.
+- **Phông chữ:** Be Vietnam Pro, Chakra Petch, JetBrains Mono (SIL Open Font License), tự host.
+- **Bản đồ:** Natural Earth qua `world-atlas` (public domain), vẽ bằng MapLibre; không dùng dịch vụ
+  tile bên ngoài.
+- **Biểu tượng:** Phosphor Icons (MIT), Lucide (ISC).
+- **Logo NoosGuard/Noosforge:** do nhóm tự thiết kế.
+- **Ảnh sản phẩm** trong hai shop mẫu: chỉ để minh họa. Shop merch ghi rõ là cửa hàng thử nghiệm,
+  không bán hàng thật.
+- **Nhạc và hiệu ứng âm thanh** của video: tự tổng hợp bằng mã (`e2e/promo4/audio.py`), không dùng bản
+  ghi có bản quyền.
+- **Dịch vụ bên thứ ba ở chế độ thử:** Stripe test mode, PayPal sandbox, Anthropic Claude (qua cổng API
+  của nhóm), Cloudflare.
 
-## 6. Công cụ AI đã dùng khi phát triển
+## 11. Công cụ AI đã dùng
 
-- **Claude Code** (Anthropic, model Claude Opus): hỗ trợ viết mã, kiểm thử, rà soát bảo mật, viết tài liệu
-  và dựng phim demo — các commit có dòng `Co-Authored-By: Claude`. Mọi thay đổi do nhóm xem xét và chạy
-  kiểm thử trước khi triển khai.
-- **Claude (Anthropic API)** là một phần của sản phẩm: trợ lý AI trong dashboard và trang quản trị.
+| Công cụ | Vai trò |
+|---|---|
+| **Antigravity** | Dựng khung dự án ban đầu: cấu trúc repo, giao diện và các trang nền |
+| **Claude Code** (Anthropic, model Claude Opus) | Xây các tính năng hệ thống: API và bộ quyết định, NoosID, NoosAI, trợ lý AI có xác nhận, Stripe/PayPal, dashboard và quản trị, bảo mật, kiểm thử, triển khai, tài liệu, video demo. Các commit có dòng `Co-Authored-By: Claude` |
+| **Codex** (OpenAI) | Kiểm tra: rà soát mã, kiểm thử lại, tìm lỗi |
+| **Paradev** | Điều phối agent và task: chia việc, chạy song song, theo dõi tiến độ |
 
-## 7. Bảo mật & quyền riêng tư (tóm tắt)
+Mọi thay đổi do nhóm xem xét, chạy kiểm thử (unit + E2E trên địa chỉ thật) trước khi triển khai.
+**Claude cũng là một phần của sản phẩm:** đó là trợ lý AI trong dashboard và trang quản trị.
 
-Khóa API chỉ lưu bản băm; bí mật lưu mã hóa (AES-256-GCM); webhook ký HMAC; WebAuthn/passkey; 2FA (TOTP)
-tùy chọn; phân quyền chi tiết theo vai trò + vai trò tùy chỉnh; maker-checker cho chính sách và mô hình;
-CSP, chống CSRF, giới hạn tốc độ; nhật ký kiểm toán cho mọi thao tác (kể cả thao tác do trợ lý AI đề xuất).
-Trợ lý AI không bao giờ nhận email, tên, số thẻ hay IP của khách hàng.
+## 12. Bảo mật và quyền riêng tư
+
+- Khóa API chỉ lưu bản băm; bí mật mã hóa AES-256-GCM; webhook ký HMAC, có xoay vòng khóa.
+- Passkey (WebAuthn); 2FA (TOTP); phân quyền chi tiết và vai trò tùy chỉnh; che dữ liệu cá nhân theo
+  quyền.
+- Maker-checker cho chính sách và mô hình.
+- CSP, chống CSRF, giới hạn tốc độ.
+- Nhật ký kiểm toán cho mọi thao tác, kể cả thao tác do AI đề xuất.
+- Tài khoản giám khảo dùng chung không đổi được email, mật khẩu hay 2FA.
+- Trợ lý AI không bao giờ nhận email, tên, số thẻ hay IP của khách hàng.
 
 ---
 
-### English summary
-
-NoosGuard is an anti-fraud trust layer that runs next to a shop's payment provider. Every order is checked
-before money moves (velocity/botnets, device signature or passkey approval, checkout-page script monitoring,
-ML models and fraud-ring graphs) and is allowed, held for a human, or denied — with an explanation. A Claude
-assistant analyses the business's real data and **performs actions only after the user clicks Agree**, with
-that user's permissions, audited. Run it with Docker Compose (§3a) or locally (§3b); tests in §3c.
-Live links in §1; trial accounts are in the one-page user guide.
+<p align="center"><sub>Xây dựng bởi <b>Noosforge</b> cho cuộc thi <i>Imagine the Future Workspace</i> · <a href="#top">Lên đầu trang ↑</a></sub></p>

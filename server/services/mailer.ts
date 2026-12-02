@@ -25,32 +25,39 @@ export async function sendTemplate<K extends MailKind>(
   opts: { locale?: string | null; userId?: string | null; triggeredBy?: string | null; replyTo?: string; force?: boolean } = {},
 ): Promise<boolean> {
   const locale: MailLocale = opts.locale === 'en' ? 'en' : 'vi';
-  const m = renderMail(kind, data, locale);
-  let status: 'SENT' | 'FAILED' | 'NOT_CONFIGURED' | 'DISABLED' = 'DISABLED';
+  const enabled = opts.force || (await kindEnabled(db, kind));
+  const r = await deliverAndLog(db, kind, to, renderMail(kind, data, locale), { ...opts, locale, enabled });
+  return r.status === 'SENT';
+}
+
+type SendStatus = 'SENT' | 'FAILED' | 'NOT_CONFIGURED' | 'DISABLED';
+
+/** Send one rendered message (unless switched off or to a reserved address) and log it, without the body. */
+export async function deliverAndLog(
+  db: Db,
+  kind: string,
+  to: string,
+  m: { subject: string; html: string; text: string },
+  opts: { locale: MailLocale; enabled: boolean; userId?: string | null; triggeredBy?: string | null; replyTo?: string; templateId?: string | null },
+): Promise<{ status: SendStatus; error: string | null }> {
+  let status: SendStatus = 'DISABLED';
   let error: string | null = null;
   let messageId: string | null = null;
   if (undeliverable(to)) {
     error = 'reserved_domain';
-  } else if (opts.force || (await kindEnabled(db, kind))) {
+  } else if (opts.enabled) {
     const r = await deliverMail({ to, subject: m.subject, text: m.text, html: m.html, replyTo: opts.replyTo });
     status = r.ok ? 'SENT' : r.error === 'not_configured' ? 'NOT_CONFIGURED' : 'FAILED';
     error = r.ok || r.error === 'not_configured' ? null : (r.error ?? 'unknown');
     messageId = r.messageId ?? null;
   }
   await db
-    .query(`INSERT INTO mail_log (kind, to_email, subject, locale, status, error, message_id, user_id, triggered_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [
-      kind,
-      to.toLowerCase(),
-      m.subject,
-      locale,
-      status,
-      error,
-      messageId,
-      opts.userId ?? null,
-      opts.triggeredBy ?? null,
-    ])
+    .query(
+      `INSERT INTO mail_log (kind, to_email, subject, locale, status, error, message_id, user_id, triggered_by, template_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [kind, to.toLowerCase(), m.subject, opts.locale, status, error, messageId, opts.userId ?? null, opts.triggeredBy ?? null, opts.templateId ?? null],
+    )
     .catch((e) => console.error('[noosguard] mail log failed', e instanceof Error ? e.message : e));
-  return status === 'SENT';
+  return { status, error };
 }
 
 /** Language for a request: the console's chosen language, else the browser's. */

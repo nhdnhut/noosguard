@@ -5,7 +5,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&display=block" rel="stylesheet">
 <style>
 /* NoosGuard film stage, in the product's own "Gridded Specimen" design:
-   white paper, hairline grid, Crouwel blue rules and slashes, Chakra Petch
+   white paper, hairline grid, a 3D floor grid, Chakra Petch
    capitals, square corners. Every frame is a pure function of its state. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root { --blue: #0a5cff; --blue-deep: #0040c2; --ink: #111111; --ink2: #3a4250; --muted: #5b6474; --paper: #ffffff; --inset: #f5f7fa; --hair: #e3eaf3; --rule: #dfe5ee; --allow: #0f8a45; --amber: #b26e00; --deny: #d4343a; --ai: #6d4fd0; }
@@ -13,21 +13,17 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
 #stage { position: absolute; inset: 0; overflow: hidden; }
 
-/* Background: the site's paper grid, a blue frame rule, a slow blue slash, a dot field. */
+/* Background: the site's paper grid, a perspective floor, a dot field. Nothing crosses content. */
 #bg { position: absolute; inset: 0; background: var(--paper); }
 #grid { position: absolute; inset: -80px; background-image: linear-gradient(var(--hair) 1px, transparent 1px), linear-gradient(90deg, var(--hair) 1px, transparent 1px); background-size: 40px 40px; }
 #dots { position: absolute; right: -40px; top: 120px; width: 620px; height: 620px; background-image: radial-gradient(circle, rgba(10,92,255,.22) 1.6px, transparent 1.8px); background-size: 20px 20px; mask-image: radial-gradient(circle at 60% 40%, #000 0%, transparent 68%); }
-#rulev { position: absolute; top: 0; bottom: 0; left: 140px; width: 1.5px; background: var(--blue); opacity: .55; }
-#rulev2 { position: absolute; top: 0; bottom: 0; right: 140px; width: 1.5px; background: var(--blue); opacity: .55; }
-#ruleh { position: absolute; left: 0; right: 0; top: 96px; height: 1.5px; background: var(--blue); opacity: .45; }
-#slash { position: absolute; width: 3px; height: 520px; background: var(--blue); transform-origin: 50% 50%; opacity: .85; }
 #floor { position: absolute; left: -60%; right: -60%; bottom: -420px; height: 900px; transform: perspective(900px) rotateX(74deg); transform-origin: 50% 0; background-image: linear-gradient(rgba(10,92,255,.16) 1.2px, transparent 1.2px), linear-gradient(90deg, rgba(10,92,255,.16) 1.2px, transparent 1.2px); background-size: 80px 80px; mask-image: linear-gradient(to bottom, transparent 0%, #000 30%, #000 70%, transparent 100%); }
-#brand { position: absolute; left: 160px; top: 36px; display: flex; align-items: center; gap: 14px; font: 700 20px/1 'Chakra Petch'; letter-spacing: .14em; }
+#brand { position: absolute; left: 40px; top: 28px; display: flex; align-items: center; gap: 14px; font: 700 20px/1 'Chakra Petch'; letter-spacing: .14em; }
 #brand img { height: 34px; }
 #brand small { display: block; font: 700 11px/1.3 'Be Vietnam Pro'; letter-spacing: .2em; color: var(--muted); }
-#chapter { position: absolute; right: 160px; top: 42px; font: 700 15px/1 'Chakra Petch'; letter-spacing: .22em; color: var(--blue); text-transform: uppercase; display: flex; gap: 14px; align-items: center; }
+#chapter { position: absolute; right: 40px; top: 36px; font: 700 15px/1 'Chakra Petch'; letter-spacing: .22em; color: var(--blue); text-transform: uppercase; display: flex; gap: 14px; align-items: center; }
 #chapter b { color: var(--ink); }
-#progress { position: absolute; left: 140px; right: 140px; bottom: 0; height: 4px; background: var(--rule); }
+#progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--rule); }
 #progress i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--blue); }
 
 /* Screen scenes */
@@ -47,23 +43,24 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); 
 .phone #bar { display: none; }
 #notch { display: none; }
 .phone #notch { display: block; position: absolute; left: 50%; top: 10px; width: 108px; height: 30px; margin-left: -54px; border-radius: 20px; background: #000; z-index: 3; }
+#zoom { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
 #screen { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
 #screen2 { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: top left; opacity: 0; }
-#cursor { position: absolute; left: 0; top: 0; width: 26px; height: 34px; z-index: 5; will-change: transform; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+#cursor { position: absolute; left: 0; top: 0; width: 26px; height: 34px; transform-origin: 3px 2px; z-index: 5; will-change: transform; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
 #touch { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(10,92,255,.22); border: 2px solid rgba(255,255,255,.95); box-shadow: 0 4px 14px rgba(0,0,0,.3); z-index: 5; }
 .ripple { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2.5px solid var(--blue); background: rgba(10,92,255,.16); z-index: 4; }
 
 /* Side label of a screen scene: persona + what is happening */
-#tag { position: absolute; left: 50%; top: 28px; display: flex; flex-direction: row; align-items: center; gap: 0; white-space: nowrap; }
+#tag { position: absolute; left: 50%; top: 20px; display: flex; flex-direction: row; align-items: center; gap: 0; white-space: nowrap; }
 #tag .who { align-self: flex-start; font: 700 14px/1 'Chakra Petch'; letter-spacing: .2em; text-transform: uppercase; color: #fff; background: var(--blue); padding: 9px 12px 8px; }
 #tag .who.ai { background: var(--ai); }
 #tag .who.ops { background: var(--ink); }
 #tag .who.ind { background: var(--allow); }
-#tag .what { font: 700 22px/1 'Chakra Petch'; letter-spacing: .02em; background: #fff; border: 1.5px solid var(--ink); border-left: 0; padding: 10px 16px 9px; box-shadow: 6px 6px 0 rgba(10,92,255,.16); }
-#tag .who { padding: 11px 14px 10px !important; border: 1.5px solid var(--ink); }
+#tag .what { font: 700 20px/1.25 'Chakra Petch'; letter-spacing: .02em; background: #fff; border: 1.5px solid var(--ink); border-left: 0; padding: 7px 14px 6px; }
+#tag .who { line-height: 1.25 !important; padding: 7px 12px 6px !important; font-size: 13px !important; border: 1.5px solid var(--ink); }
 
-#subtitle { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); max-width: 1600px; padding: 10px 24px 12px; background: var(--ink); color: #fff; font: 500 30px/1.38 'Be Vietnam Pro'; text-align: center; white-space: nowrap; box-shadow: 8px 8px 0 rgba(10,92,255,.35); }
-#keycap { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; font: 700 22px/1 'Be Vietnam Pro'; color: var(--ink); }
+#subtitle { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 7px 22px 9px; background: var(--ink); color: #fff; font: 500 26px/1.4 'Be Vietnam Pro'; text-align: center; white-space: normal; text-wrap: balance; width: max-content; max-width: 1700px; }
+#keycap { position: absolute; left: 26px; bottom: 150px; flex-wrap: wrap; width: 190px; display: flex; gap: 10px; align-items: center; font: 700 22px/1 'Be Vietnam Pro'; color: var(--ink); }
 .key { padding: 11px 15px; background: #fff; border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--blue); font-family: 'JetBrains Mono', monospace; }
 
 /* Cards */
@@ -71,22 +68,21 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); 
 #card.center { align-items: center; text-align: center; }
 #card .logo { height: 120px; margin-bottom: 18px; }
 #card .k { font: 700 22px/1 'Chakra Petch'; letter-spacing: .26em; color: var(--blue); text-transform: uppercase; }
-#card h1 { font: 700 150px/0.95 'Chakra Petch'; letter-spacing: -.01em; text-transform: uppercase; margin-top: 18px; }
-#card h2 { font: 700 92px/1.0 'Chakra Petch'; text-transform: uppercase; margin-top: 18px; max-width: 1450px; }
+#card h1 { font: 700 150px/1.12 'Chakra Petch'; padding-top: .08em; letter-spacing: -.01em; text-transform: uppercase; margin-top: 18px; }
+#card h2 { font: 700 88px/1.16 'Chakra Petch'; padding-top: .06em; text-transform: uppercase; margin-top: 18px; max-width: 1450px; }
 #card .line { margin-top: 30px; font: 500 32px/1.45 'Be Vietnam Pro'; color: var(--ink2); max-width: 1300px; }
 #card .rule { width: 760px; height: 2px; background: var(--blue); margin-top: 34px; position: relative; }
-#card .rule::after { content: ''; position: absolute; right: 90px; bottom: 0; width: 2.5px; height: 210px; background: var(--blue); transform: rotate(20deg); transform-origin: bottom; }
 #card .num { font: 700 30px/1 'Chakra Petch'; color: var(--blue); letter-spacing: .2em; }
 .personas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 46px; width: 100%; max-width: 1480px; border: 1.5px solid var(--ink); background: #fff; box-shadow: 14px 14px 0 rgba(10,92,255,.14); }
 .persona { padding: 28px 26px 30px; border-right: 1.5px solid var(--ink); text-align: left; }
 .persona:last-child { border-right: 0; }
 .persona i { display: block; font: 700 14px/1 'Chakra Petch'; letter-spacing: .2em; color: var(--blue); font-style: normal; }
-.persona b { display: block; font: 700 36px/1.05 'Chakra Petch'; margin-top: 12px; text-transform: uppercase; }
+.persona b { display: block; font: 700 34px/1.2 'Chakra Petch'; margin-top: 12px; text-transform: uppercase; }
 .persona span { display: block; margin-top: 12px; font: 500 19px/1.4 'Be Vietnam Pro'; color: var(--ink2); }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 46px; width: 100%; max-width: 1480px; border-top: 2px solid var(--blue); border-bottom: 2px solid var(--blue); }
 .stat { padding: 30px 26px; border-right: 1.5px solid var(--rule); text-align: left; }
 .stat:last-child { border-right: 0; }
-.stat b { display: block; font: 700 76px/1 'Chakra Petch'; color: var(--blue); }
+.stat b { display: block; font: 700 76px/1.15 'Chakra Petch'; color: var(--blue); }
 .stat span { display: block; margin-top: 12px; font: 500 20px/1.35 'Be Vietnam Pro'; color: var(--ink2); }
 .stat small { display: block; margin-top: 8px; font: 500 14px/1.35 'Be Vietnam Pro'; color: var(--muted); }
 .pills { display: flex; gap: 0; margin-top: 40px; border: 1.5px solid var(--ink); }
@@ -96,24 +92,62 @@ body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; color: var(--ink); 
 .pix { display: inline-grid; gap: 4px; margin-top: 22px; }
 .pix i { width: 18px; height: 18px; background: var(--allow); display: block; }
 .pix i.o { background: transparent; }
+
+/* Callouts: the result the viewer should notice, as it happens */
+#callouts { position: absolute; right: 18px; bottom: 140px; width: 244px; display: flex; flex-direction: column; align-items: stretch; gap: 12px; z-index: 6; }
+.call { display: flex; flex-direction: column; background: #fff; border: 1.5px solid var(--ink); box-shadow: 6px 6px 0 rgba(10,92,255,.18); font: 600 19px/1.35 'Be Vietnam Pro'; }
+.call .ct { flex: none; display: flex; align-items: center; font: 700 13px/1 'Chakra Petch'; letter-spacing: .16em; color: #fff; background: var(--blue); padding: 8px 12px 7px; }
+.call .ct.ok { background: var(--allow); } .call .ct.ai { background: var(--ai); } .call .ct.deny { background: var(--deny); } .call .ct.ops { background: var(--ink); }
+.call .cx { padding: 11px 14px 13px; }
+/* How-it-works card */
+.how { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); width: 100%; max-width: 1480px; margin-top: 46px; border: 1.5px solid var(--ink); background: #fff; box-shadow: 14px 14px 0 rgba(10,92,255,.14); }
+.how .s { padding: 26px 20px 28px; border-right: 1.5px solid var(--ink); text-align: left; position: relative; }
+.how .s:last-child { border-right: 0; }
+.how .s i { display: block; font: 700 14px/1 'Chakra Petch'; letter-spacing: .2em; color: var(--blue); font-style: normal; }
+.how .s b { display: block; font: 700 28px/1.2 'Chakra Petch'; margin-top: 10px; }
+.how .s span { display: block; margin-top: 10px; font: 500 17px/1.35 'Be Vietnam Pro'; color: var(--ink2); }
+.how .s.lit { background: #eef3ff; }
+.how .s.ai.lit { background: #f1edfc; }
+.how .rail { position: absolute; left: 0; right: 0; bottom: -2px; height: 4px; background: var(--blue); transform-origin: left; }
+.how .pulse { position: absolute; bottom: -11px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 8px rgba(10,92,255,.18); }
+.verdicts { display: flex; gap: 0; margin-top: 34px; border: 1.5px solid var(--ink); }
+.verdicts span { font: 700 26px/1 'Chakra Petch'; padding: 18px 28px; border-right: 1.5px solid var(--ink); background: #fff; }
+.verdicts span:last-child { border-right: 0; }
+.problem { font: 700 78px/1.18 'Chakra Petch'; padding-top: .06em; text-transform: uppercase; max-width: 1480px; margin-top: 18px; }
+.problem em { font-style: normal; color: var(--blue); }
+
+/* Spotlight on what matters */
+/* Deployment steps */
+#steps { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); display: flex; gap: 0; border: 1.5px solid var(--ink); background: #fff; z-index: 7; }
+#steps span { font: 700 13px/1.3 'Chakra Petch'; letter-spacing: .06em; padding: 5px 11px 4px; border-right: 1.5px solid var(--ink); color: var(--muted); white-space: nowrap; }
+#steps span:last-child { border-right: 0; }
+#steps span.done { color: var(--ink); }
+#steps span.on { background: var(--blue); color: #fff; }
+/* Chapter rail */
+#chapter .rail { display: flex; gap: 5px; margin-right: 6px; }
+#chapter .rail i { width: 22px; height: 6px; background: var(--rule); display: block; }
+#chapter .rail i.on { background: var(--blue); }
+.call .ic { font: 700 19px/1 'Be Vietnam Pro'; margin-right: 6px; }
 #fade { position: absolute; inset: 0; background: #fff; pointer-events: none; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <div id="bg"><div id="grid"></div><div id="dots"></div><div id="floor"></div><div id="rulev"></div><div id="rulev2"></div><div id="ruleh"></div><div id="slash"></div></div>
+  <div id="bg"><div id="grid"></div><div id="dots"></div><div id="floor"></div></div>
   <div id="brand"><img src="https://site.noosguard.workers.dev/noos-mark-sky.png" alt=""><div>NOOSGUARD<small>BY NOOSFORGE</small></div></div>
   <div id="chapter"></div>
   <div id="world"><div id="cam"><div id="device" class="browser">
     <div id="frame"></div>
     <div id="bar"><span class="dot b"></span><span class="dot"></span><span class="dot"></span><span id="url"><span class="lock">■</span><span id="urltext"></span></span></div>
-    <div id="screenwrap"><img id="screen" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><div id="notch"></div>
+    <div id="screenwrap"><div id="zoom"><img id="screen" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
       <svg id="cursor" viewBox="0 0 26 34"><path d="M3 2 L3 26 L9.2 20.4 L13.6 31 L18.2 29 L13.8 18.8 L22 18.6 Z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
       <div id="touch"></div>
-      <div id="ripples"></div>
+      <div id="ripples"></div></div><div id="notch"></div>
     </div>
   </div></div></div>
   <div id="tag"><span class="who" id="who"></span><span class="what" id="what"></span></div>
+  <div id="steps"></div>
+  <div id="callouts"></div>
   <div id="keycap"></div>
   <div id="subtitle"></div>
   <div id="card"></div>
@@ -128,14 +162,16 @@ window.render = async (s) => {
   // background drift (slow, never distracting)
   $('grid').style.transform = `translate(${(s.T * 6) % 40}px, ${(s.T * 3) % 40}px)`;
   $('floor').style.backgroundPosition = `0 ${(s.T * 22) % 80}px`;
-  const sl = $('slash');
-  sl.style.left = `${1460 + 60 * Math.sin(s.T / 7)}px`;
-  sl.style.top = `${300 + 30 * Math.cos(s.T / 9)}px`;
-  sl.style.transform = `rotate(${20 + 3 * Math.sin(s.T / 5)}deg)`;
   $('dots').style.opacity = s.card ? 1 : 0.55;
   $('fade').style.opacity = s.fade ?? 0;
   $('prog').style.width = `${Math.min(100, (s.T / (s.total || 180)) * 100)}%`;
-  $('chapter').innerHTML = s.chapter ? `<span>${s.chapter.n}</span><b>${s.chapter.t}</b>` : '';
+  $('chapter').innerHTML = s.chapter ? `<span class="rail">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= Number(s.chapter.n) ? 'on' : ''}"></i>`).join('')}</span><span>${s.chapter.n}</span><b>${s.chapter.t}</b>` : '';
+  const stp = $('steps');
+  if (s.steps) {
+    stp.style.display = 'flex';
+    stp.style.opacity = s.steps.o ?? 1;
+    stp.innerHTML = s.steps.items.map((x, i) => `<span class="${i < s.steps.active ? 'done' : i === s.steps.active ? 'on' : ''}">${i + 1}·${x}</span>`).join('');
+  } else stp.style.display = 'none';
   $('brand').style.opacity = s.card && s.card.hideBrand ? 0 : 1;
 
   // cards
@@ -148,9 +184,21 @@ window.render = async (s) => {
       const d = Number(el.dataset.in);
       const p = ease((s.card.t - d) / 0.6);
       el.style.opacity = p;
-      el.style.transform = `translateY(${(1 - p) * 40}px)`;
-      el.style.clipPath = `inset(0 ${(1 - p) * 100}% 0 0)`;
+      el.style.transform = `perspective(1400px) translate3d(0, ${(1 - p) * 46}px, ${(1 - p) * -120}px) rotateX(${(1 - p) * 28}deg)`;
+      el.style.transformOrigin = '50% 100%';
     });
+    // How-it-works: a pulse runs along the rail and lights each step it passes
+    const how = card.querySelector('.how');
+    if (how) {
+      const t0 = 1.0, t1 = 4.4;
+      const u = Math.max(0, Math.min(1, (s.card.t - t0) / (t1 - t0)));
+      const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      const rail = how.querySelector('.rail'), pulse = how.querySelector('.pulse');
+      if (rail) rail.style.transform = `scaleX(${e})`;
+      if (pulse) { pulse.style.left = `${e * 100}%`; pulse.style.opacity = u > 0 && u < 1 ? 1 : u >= 1 ? 0.0 : 0; }
+      const steps = how.querySelectorAll('.s');
+      steps.forEach((el, i) => el.classList.toggle('lit', e * steps.length > i + 0.15));
+    }
     const out = s.card.out ?? 0;
     card.style.opacity = 1 - out;
     card.style.transform = `perspective(1600px) translateZ(${-out * 300}px) rotateY(${out * -18}deg)`;
@@ -169,9 +217,17 @@ window.render = async (s) => {
     d.style.transform = `translate3d(${s.dev.tx || 0}px, ${s.dev.ty}px, ${s.dev.tz}px) rotateX(${s.dev.rx}deg) rotateY(${s.dev.ry}deg) rotateZ(${s.dev.rz}deg)`;
     d.style.opacity = s.dev.o;
     $('urltext').textContent = s.dev.url || '';
-    const cam = $('cam');
-    cam.style.transformOrigin = `${s.cam.ox}px ${s.cam.oy}px`;
-    cam.style.transform = `scale(${s.cam.s})`;
+    // Zoom happens inside the screen: the target moves toward the centre, edges stay covered.
+    {
+      const W = s.dev.screenW, H = s.dev.h - (s.dev.kind === 'phone' ? 0 : 40), z = s.cam.s;
+      const fx = s.cam.fx * (W / s.dev.vw), fy = s.cam.fy * (W / s.dev.vw);
+      const tx = Math.min(0, Math.max(W - W * z, W / 2 - fx * z)), ty = Math.min(0, Math.max(H - H * z, H / 2 - fy * z));
+      $('zoom').style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
+      // The cursor keeps a readable size while zoomed: its own scale (about its tip) is
+      // folded into its transform below; a separate CSS `scale` would also scale its
+      // position toward the corner and the tip would miss the button.
+      s._curScale = 1 / Math.sqrt(z);
+    }
     const img = $('screen');
     if (s.dev.src && s.dev.src !== lastSrc) {
       const next = new Image();
@@ -189,7 +245,7 @@ window.render = async (s) => {
     } else {
       touch.style.display = 'none';
       cur.style.display = s.cursor && s.cursor.show ? 'block' : 'none';
-      if (s.cursor) cur.style.transform = `translate(${s.cursor.x * sx - 3}px, ${s.cursor.y * sx - 2}px) scale(${s.cursor.down ? 0.86 : 1})`;
+      if (s.cursor) cur.style.transform = `translate(${s.cursor.x * sx - 3}px, ${s.cursor.y * sx - 2}px) scale(${(s._curScale ?? 1) * (s.cursor.down ? 0.86 : 1)})`;
     }
     $('ripples').innerHTML = (s.ripples || []).map((r) => {
       const p = ease(r.age / 0.55);
@@ -209,6 +265,10 @@ window.render = async (s) => {
     tg.style.display = '';
   } else tg.style.display = 'none';
 
+  $('callouts').innerHTML = (s.callouts || []).map((c) => {
+    const p = ease(c.p), q = 1 - ease(c.out);
+    return `<div class="call" style="opacity:${p * q};transform:translateX(${(1 - p) * 40}px)"><span class="ct ${c.kind || ''}">${c.tag}</span><span class="cx"><span class="ic">${c.kind === 'ok' ? '✓' : c.kind === 'deny' ? '✕' : c.kind === 'ai' ? '⚡' : '→'}</span>${c.text}</span></div>`;
+  }).join('');
   const st = $('subtitle');
   if (s.subtitle) {
     if (st.textContent !== s.subtitle.text) st.textContent = s.subtitle.text;
@@ -221,7 +281,20 @@ window.render = async (s) => {
     const p = ease(s.keycap.p);
     kc.style.opacity = p * (1 - ease(s.keycap.out));
   } else kc.innerHTML = '';
-  return true;
+  const hits = [];
+  if (s.dev && s.dev.o >= 0.99) {
+    const r = $('screenwrap').getBoundingClientRect();
+    for (const id of ['tag', 'steps', 'subtitle', 'callouts', 'keycap', 'chapter', 'brand']) {
+      const el = $(id);
+      if (!el || getComputedStyle(el).display === 'none' || Number(getComputedStyle(el).opacity) < 0.05 || !el.innerHTML.trim()) continue;
+      for (const q of (id === 'callouts' ? el.children : [el])) {
+        if (Number(q.style.opacity || 1) < 0.05) continue;
+        const b = q.getBoundingClientRect();
+        if (b.width && b.left < r.right - 1 && b.right > r.left + 1 && b.top < r.bottom - 1 && b.bottom > r.top + 1) hits.push(id);
+      }
+    }
+  }
+  return hits;
 };
 </script>
 </body>

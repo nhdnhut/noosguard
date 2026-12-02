@@ -228,7 +228,9 @@ describe('preview page', () => {
     expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'self'");
     expect(r.headers.get('content-security-policy')).toContain('sandbox');
     expect(r.headers.get('x-frame-options')).toBe('SAMEORIGIN');
-    expect(await r.text()).toContain('Welcome');
+    const html = await r.text();
+    expect(html).toContain('Welcome');
+    expect(html).not.toContain('fonts.googleapis.com');
     expect((await call('/api/ops/mail/preview/welcome/page')).status).toBe(401);
   });
 });
@@ -245,5 +247,85 @@ describe('reserved addresses', () => {
     const [row] = await db.query<{ status: string; error: string }>(`SELECT status, error FROM mail_log WHERE to_email='probe@example.com'`);
     expect(row).toEqual({ status: 'DISABLED', error: 'reserved_domain' });
     process.env.NG_MAIL_ALLOW_RESERVED = '1';
+  });
+});
+
+describe('customer email', () => {
+  const draft = {
+    name: 'Probe follow-up',
+    locale: 'en',
+    tone: 'info',
+    subject: 'Hello {{company}}',
+    heading: 'Hi {{name}} <b>',
+    body: 'First paragraph for {{name}}.\n\nSecond one with {{nmae}}.',
+    ctaLabel: 'Open',
+    ctaUrl: '{{dashboard}}/integrate',
+  };
+
+  it('fills placeholders per person, escapes them, signs it and flags unknown ones', async () => {
+    const { renderCustom } = await import('./services/mailTemplates');
+    const m = renderCustom(
+      { locale: 'vi', tone: 'warn', subject: 'Cho {{company}}\nBcc: x', heading: 'Chào {{name}}', body: 'Một\n\nHai {{email}}', ctaLabel: 'Mở', ctaUrl: 'javascript:alert(1)' },
+      { name: '<i>Lan</i>', email: 'lan@shop.vn', company: 'Lan & Co', sender: 'Minh' },
+      'data:image/png;base64,x',
+      { site: 'https://site.test', dash: 'https://dash.test/admin', docs: 'https://dash.test/admin/developers', support: 'https://site.test/contact' },
+    );
+    expect(m.subject).toBe('Cho Lan & Co Bcc: x');
+    expect(m.html).toContain('Chào &lt;i&gt;Lan&lt;/i&gt;');
+    expect(m.html).not.toContain('<i>Lan');
+    expect(m.html).not.toContain('javascript:');
+    expect(m.text).toContain('Hai lan@shop.vn');
+    expect(m.text).toContain('Minh\nĐội NoosGuard');
+    expect(m.html).toContain('Thư do đội NoosGuard gửi riêng cho bạn.');
+
+    const staff = await login('admin@noosguard.local', 'NoosGuard!2026-demo');
+    const r = await call('/api/ops/mail/custom/render', { cookie: staff, body: { ...draft, to: 'owner@amazoo.local' } });
+    expect(r.status).toBe(200);
+    const p = (await r.json()) as { subject: string; html: string; unknown: string[] };
+    expect(p.unknown).toEqual(['nmae']);
+    expect(p.subject).not.toContain('{{company}}');
+    expect(p.html).toContain('Hi ');
+    expect(p.html).toContain('&lt;b&gt;');
+    expect(p.html).toMatch(/href="https?:\/\/[^"]+\/admin\/integrate"/);
+    expect(p.html).not.toContain('fonts.googleapis.com');
+  });
+
+  it('only platform admins write and send; every send is logged with its template and audited', async () => {
+    const analyst = await login('analyst@noosguard.local', 'NoosGuard!2026-demo');
+    expect((await call('/api/ops/mail/custom', { cookie: analyst })).status).toBe(200);
+    expect((await call('/api/ops/mail/custom', { cookie: analyst, body: draft })).status).toBe(403);
+    const owner = await login('owner@amazoo.local', 'NoosGuard!2026-demo');
+    expect((await call('/api/ops/mail/custom', { cookie: owner })).status).toBe(403);
+
+    const staff = await login('admin@noosguard.local', 'NoosGuard!2026-demo');
+    expect((await call('/api/ops/mail/custom', { cookie: staff, body: { ...draft, ctaUrl: 'http://evil.test' } })).status).toBe(400);
+    const created = await call('/api/ops/mail/custom', { cookie: staff, body: draft });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    const list = (await (await call('/api/ops/mail/custom', { cookie: staff })).json()) as { templates: Array<{ id: string; name: string }> };
+    expect(list.templates.map((t) => t.name)).toContain('Probe follow-up');
+    expect(list.templates.length).toBeGreaterThanOrEqual(5); // four starters + this one
+
+    const before = sent.length;
+    expect((await call(`/api/ops/mail/custom/${id}/send`, { cookie: analyst, body: { to: 'cto@pacific.vn' } })).status).toBe(403);
+    const s = await call(`/api/ops/mail/custom/${id}/send`, { cookie: staff, body: { to: 'cto@pacific.vn', name: 'Hà', company: 'Pacific' } });
+    expect(s.status).toBe(200);
+    expect(sent.length).toBe(before + 1);
+    const m = sent.at(-1)!;
+    expect(m.to).toBe('cto@pacific.vn');
+    expect(m.subject).toBe('Hello Pacific');
+    expect(m.text).toContain('First paragraph for Hà.');
+    const [row] = await db.query<{ kind: string; status: string; template_id: string }>(`SELECT kind, status, template_id FROM mail_log WHERE to_email='cto@pacific.vn'`);
+    expect(row).toEqual({ kind: 'custom', status: 'SENT', template_id: id });
+    const [a] = await db.query<{ n: string }>(`SELECT COUNT(*) AS n FROM audit_events WHERE action='platform.mail_custom_sent' AND target='cto@pacific.vn'`);
+    expect(Number(a.n)).toBe(1);
+
+    delete process.env.NG_MAIL_ALLOW_RESERVED;
+    expect((await call(`/api/ops/mail/custom/${id}/send`, { cookie: staff, body: { to: 'x@example.com' } })).status).toBe(400);
+    process.env.NG_MAIL_ALLOW_RESERVED = '1';
+
+    expect((await call(`/api/ops/mail/custom/${id}`, { cookie: staff, method: 'DELETE' })).status).toBe(200);
+    const [kept] = await db.query<{ template_id: string | null }>(`SELECT template_id FROM mail_log WHERE to_email='cto@pacific.vn'`);
+    expect(kept.template_id).toBeNull();
   });
 });
