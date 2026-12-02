@@ -6,6 +6,8 @@
 > Topics: **AI assistant · Cybersecurity · Anti-fraud** (the product covers all three).
 > Noosforge → **NoosGuard** (platform) → **NoosID · NoosShield · NoosPulse · NoosAI · AI assistant · API/SDK**
 
+![Fraud moves in milliseconds. NoosGuard checks every payment before the money moves.](docs/images/en-hero.jpg)
+
 NoosGuard is an anti-fraud layer that runs **next to** an online shop's payment provider (Stripe,
 PayPal…). Every order is checked **before money moves**, then **allowed**, **held for a person**, or
 **denied**, always with reasons. The **AI assistant (Claude)** reads the business's real data,
@@ -20,6 +22,23 @@ an audit trail.
 | **NoosShield** | Detects foreign scripts reading the card field on the checkout page (Magecart) | Cybersecurity |
 | **NoosAI** | ML models and fraud-ring graphs, every score explained; new models need a second approver | Cybersecurity |
 | **AI assistant** | Understands requests, analyses, proposes actions, executes them when the user agrees | AI assistant |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/en-checkout-noosid.jpg" alt="Amazoo checkout asks the owner to confirm in NoosID"><br><sub><b>Shoppers:</b> a real order on the Amazoo demo shop asks the card owner to confirm</sub></td>
+<td width="50%"><img src="docs/images/en-passkey.jpg" alt="NoosID passkey approval on a phone"><br><sub><b>NoosID:</b> one tap with a passkey, showing the exact amount and shop</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/en-fraud-ring.jpg" alt="NoosAI fraud-ring graph"><br><sub><b>NoosAI:</b> shared devices and cards linked into fraud rings, each one explained</sub></td>
+<td width="50%"><img src="docs/images/en-assistant.jpg" alt="AI assistant proposes an action, the user clicks Agree"><br><sub><b>AI assistant:</b> it prepares the action; it runs only after you click <b>Agree</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/en-ops.jpg" alt="Platform operations console"><br><sub><b>Operations:</b> one console for the platform team, with its own assistant</sub></td>
+<td width="50%"><img src="docs/images/en-results.jpg" alt="Results measured in the Sandbox Lab"><br><sub><b>Measured</b> in our Sandbox Lab (simulated attacks) and on the live product</sub></td>
+</tr>
+</table>
+
+<sub>Frames from the 75-second English product video, recorded on the live product.</sub>
 
 **Companion documents:** one-page user guide, slides, system diagrams (`docs/submission/`) ·
 technical handoff: [`docs/HANDOFF.md`](docs/HANDOFF.md).

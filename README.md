@@ -6,6 +6,8 @@
 > Chủ đề: **Trợ lý AI · An ninh mạng · Chống lừa đảo** (sản phẩm thuộc cả ba).
 > Noosforge → **NoosGuard** (nền tảng) → **NoosID · NoosShield · NoosPulse · NoosAI · Trợ lý AI · API/SDK**
 
+![NoosGuard: chặn gian lận trước khi tiền rời ví. Bên phải là một quyết định thật trong Sandbox Lab](docs/images/vi-slide-01.jpg)
+
 NoosGuard là lớp chống gian lận chạy **cạnh** cổng thanh toán (Stripe, PayPal…) của cửa hàng online.
 Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi được **cho qua**, **giữ để người duyệt** hoặc
 **từ chối**, luôn kèm lý do. **Trợ lý AI (Claude)** đọc dữ liệu thật của doanh nghiệp, phân tích, và
@@ -19,6 +21,17 @@ Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi đượ
 | **NoosShield** | Phát hiện script lạ đọc ô số thẻ trên trang thanh toán (Magecart) | An ninh mạng |
 | **NoosAI** | Mô hình học máy và mạng lưới gian lận, mọi điểm số có giải thích; người thứ hai duyệt mô hình mới | An ninh mạng |
 | **Trợ lý AI** | Hiểu yêu cầu, phân tích, đề xuất thao tác, thực hiện khi người dùng Đồng ý | Trợ lý AI |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/vi-slide-05.jpg" alt="Sáu lớp kiểm tra, mỗi lớp nói được lý do"><br><sub><b>Sáu lớp kiểm tra</b>, mỗi quyết định ALLOW · HOLD · DENY đều kèm lý do</sub></td>
+<td width="50%"><img src="docs/images/vi-slide-06.jpg" alt="NoosAI học từ quyết định của con người"><br><sub><b>NoosAI</b>: mạng lưới gian lận, mô hình có giải thích, người thứ hai duyệt</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/vi-slide-07.jpg" alt="Trợ lý AI: ra lệnh bằng lời, bấm Đồng ý"><br><sub><b>Trợ lý AI</b> chuẩn bị thao tác, người dùng bấm <b>Đồng ý</b> mới chạy</sub></td>
+<td width="50%"><img src="docs/images/vi-slide-09.jpg" alt="Số liệu đo trên hệ thống đang chạy"><br><sub><b>Số liệu thật</b> từ Sandbox Lab và lần kiểm thử ngày 02/12/2026</sub></td>
+</tr>
+</table>
 
 **Tài liệu kèm theo:** hướng dẫn sử dụng 1 trang, slide, sơ đồ hệ thống (`docs/submission/`) ·
 bàn giao kỹ thuật: [`docs/HANDOFF.md`](docs/HANDOFF.md).
