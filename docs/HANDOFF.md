@@ -115,12 +115,21 @@ cd ~/noosguard/deploy
 C="docker compose -p noosguard -f docker-compose.prod.yml -f docker-compose.edge.yml -f docker-compose.local.yml --env-file .env"
 $C build noosguard && $C up -d noosguard      # likewise: amazoo, merch, e2e-runner
 ```
+- **Never `$C up -d` without a service name, and never `$C up -d caddy`:**
+  - `docker-compose.local.yml` swaps Caddy to `Caddyfile.local`, an https redirect.
+  - Every public address then answers 308 to itself. This happened on 2026-12-02 for about 5 minutes.
+  - Caddy, tunnels and plain restarts use the edge set only:
+    `docker compose -p noosguard -f docker-compose.prod.yml -f docker-compose.edge.yml --env-file .env`.
+- **After a reboot or crash:**
+  - Run `deploy/recover.sh`: database → apps one at a time → edge → public check → Worker redeploy if needed.
+  - It is idempotent: on a healthy stack it recreates nothing.
+  - Runbook in Vietnamese: `docs/VAN-HANH-KHAN-CAP.md`.
 - **RAM is ~6 GB:** build **one service at a time**. Amazoo's Next.js build is the peak.
 - **NoosGuard image:** runs `node --import tsx server/index.ts`. The Dockerfile copies
   `server/` plus specific `src/` files the server imports (`src/modules/ai/windowModel.ts`,
   `src/console/guides.ts`). `server/dockerfile.test.ts` fails if a server import from
   `src/` is not copied. A missing copy caused a production crash once.
-- **Migrations** run at start: `server/migrations/NNN_*.sql`, currently 001–037.
+- **Migrations** run at start: `server/migrations/NNN_*.sql`, currently 001–038.
   - Each needs a sha256 entry in `server/migrations.lock.json`.
   - Use `npm run migrations:lock` or add it by hand; a test enforces the lock.
   - **Never edit an applied migration.**
@@ -274,6 +283,12 @@ DESIGN.md / PRODUCT.md  design system and product context (impeccable skill)
 - **Payments and integrations:** transactions, `transactions/:id`, connections, network,
   map, developers (API usage).
 - **Communication:** inquiries, mail (templates, log, test send).
+  - `mail/custom` = **customer email**: staff templates (`mail_templates`, migration 038) with
+    `{{name}}`/`{{company}}`/`{{email}}`/`{{dashboard}}`, a live preview for the chosen person,
+    and a send to one recipient.
+  - Admin-only write/send; replies go to the sender.
+  - Logged in `mail_log` as kind `custom` with `template_id`, and audited.
+  - Inquiries have a "Write an email" link into it.
 - **Oversight:** audit, analytics.
 - **Health and tests:** system (CPU, RAM, disk, event loop, SQL, backups, jobs), status
   (uptime, watchdog), tests and `tests/:id` (queue an E2E run).
@@ -371,13 +386,23 @@ curl -s -X POST https://$NG_HOST_ADMIN/api/ops/tests/run -H "cookie: $ck" -H 'x-
 
 ## 8. Film (≤ 3 min MP4) pipeline
 
-**Current submitted film = promo4 "launch" (2026-12-01):** `~/Videos/noosguard-launch-vi.mp4`, exactly 3:00, 1080p **60 fps**, recorded with the **jury accounts**, pages zoomed out ~68% (viewport 2200×1238 @ DPR 0.873), stage in NoosGuard's own Gridded Specimen design, 3D fly-in/out transitions, persona chapters (individual → small seller → business → AI assistant → operations).
+**Current submitted film = promo4 "launch" vi7 (2026-12-02):** `~/Videos/noosguard-launch-vi7.mp4` (copied as `NoosGuard-Demo.mp4`; the previous vi6 is kept as `NoosGuard-Demo-v6-2026-12-02.mp4`), exactly 3:00, 1080p **60 fps**, recorded with the **jury accounts**, pages zoomed out ~68% (viewport 2200×1238 @ DPR 0.873), stage in NoosGuard's own Gridded Specimen design, 3D fly-in/out transitions, persona chapters (individual → small seller → business → AI assistant → operations).
 - Record: `e2e/promo4/record.mjs` (scenes `ind`, `merch`, `biz`, `assist`, `ops`; env `JURY_PW`=NG_JUDGE_PASSWORD, `PP_USER`/`PP_PW` = PayPal sandbox **personal** buyer, ask the user), raw in `~/.cache/noosguard-film4/raw`.
 - Compose: `e2e/promo4/compose.mjs` (`LANG_FILM=vi|en`, `TARGET=180`, `DRY=1`, `PREVIEW=scene@sec,…`), audio `e2e/promo4/audio.py`. Screen scenes are stretched so the total is exactly TARGET. Cached scenes: `~/.cache/noosguard-film4/work/<lang>-scene-<id>.mp4` (delete when a scene changes).
 - After recording: the jury NoosID gets a virtual passkey + a link to the jury Amazoo shopper — revoke both (SQL in the 2026-12-01 session) so judges start clean; delete `promo.*` merch/Amazoo test shoppers if wanted (the two jury PayPal orders are kept as evidence).
 - Two languages: `FILM_LANG=en` records the whole product with an English UI (localStorage `ng_locale`/`nf_lang` preset, `en-US` contexts, every label bilingual via `T(vi, en)` in record.mjs) into `~/.cache/noosguard-film4/raw-en`; compose with `LANG_FILM=en RAW=…/raw-en`. Outputs `~/Videos/noosguard-launch-vi.mp4` and `noosguard-launch-en.mp4`.
 - Payments in the film: Amazoo (individual chapter) pays by **Stripe** test card after the NoosID passkey approval; Merch pays with **PayPal** sandbox.
 - Before each recording, reset the jury NoosID (revoke its links, delete its credentials) or the link step is skipped.
+
+**LinkedIn promo (English, 75 s):** `CUT=promo` in `e2e/promo4/compose.mjs`.
+- Content: hook card, the six layers, one feature per beat on the English take, the real Lab numbers, a CTA.
+- Command:
+  ```bash
+  CUT=promo LANG_FILM=en TARGET=75 RAW=~/.cache/noosguard-film4/raw-en WORK=~/.cache/noosguard-promo-en/work \
+    OUT=~/Videos/noosguard-promo-en.mp4 … node e2e/promo4/compose.mjs
+  ```
+- The English take has no loaded decision page, so the business beat shows the transactions list.
+- The presentation script is `docs/submission/THUYET-TRINH.md`.
 
 The older promo3 pipeline below produced the previous film (kept as `~/Videos/noosguard-film*.mp4`).
 
@@ -411,7 +436,7 @@ Everything is in `~/Downloads/NoosGuard-NopBai/`:
 
 | File | Source | How to rebuild |
 |---|---|---|
-| `NoosGuard-Demo.mp4` | promo4 launch film (vi, 3:00, 60 fps) | §8 |
+| `NoosGuard-Demo.mp4` | promo4 launch film vi7 (vi, 3:00, 60 fps) | §8 |
 | `NoosGuard-HuongDan.pdf` (1 page A4, links + all trial accounts incl. PayPal buyer) | `docs/submission/guide.html` | `node e2e/render-pdf.mjs <abs html> <abs pdf>`. The repo HTML has `{{PAYPAL_BUYER}}` / `{{PAYPAL_BUYER_PW}}` placeholders: fill them into a temporary `docs/submission/guide.local.html` (gitignored) for the submitted PDF only |
 | `NoosGuard-Slides.pdf` (10 slides, 1600×900, DESIGN.md look: paper grid, Crouwel blue, cell figures) | `docs/submission/slides.html` + `img/` (film-take frames + a live decision screenshot) | same renderer; the old dark deck is kept as `NoosGuard-Slides-v1-2026-12-01.pdf`. Numbers on slide 9 come from the 2026-12-02 test/E2E/crawl runs — refresh them if you re-run |
 | `NoosGuard-SoDo.pdf` (6 diagrams: architecture, transaction flow, agentic assistant, API map, code structure, design system) | `docs/submission/diagrams.html` | same renderer |
