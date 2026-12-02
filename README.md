@@ -40,7 +40,7 @@
 </p>
 
 <p>
-<a href="#1-dùng-thử-ngay"><b>Dùng thử</b></a> · <a href="#4-cách-ứng-dụng-api---ví-dụ-thật-từ-shop-merch"><b>Tích hợp API</b></a> · <a href="#5-tham-khảo-api-v1"><b>Tham khảo API</b></a> · <a href="#7-cách-chạy-và-deploy"><b>Chạy & deploy</b></a> · <a href="docs/HANDOFF.md"><b>Tài liệu kỹ thuật</b></a> · <a href="README.en.md"><b>English</b></a>
+<a href="#1-dùng-thử-ngay"><b>Dùng thử</b></a> · <a href="#4-cách-ứng-dụng-api---ví-dụ-thật-từ-shop-merch"><b>Tích hợp API</b></a> · <a href="#5-tham-khảo-api-v1"><b>Tham khảo API</b></a> · <a href="#7-cách-chạy-và-deploy"><b>Chạy & deploy</b></a> · <a href="docs/TAI-LIEU-KY-THUAT.md"><b>Tài liệu kỹ thuật</b></a> · <a href="README.en.md"><b>English</b></a>
 </p>
 
 </div>
@@ -77,6 +77,14 @@ Mỗi đơn hàng được kiểm tra **trước khi tiền đi**, rồi đượ
 <td width="50%"><img src="docs/images/vi-slide-09.jpg" alt="Số liệu đo trên hệ thống đang chạy"><br><sub><b>Số liệu thật</b> từ Sandbox Lab và lần kiểm thử ngày 02/12/2026</sub></td>
 </tr>
 </table>
+
+### NoosID và NoosShield trên hệ thống thật
+
+<p align="center"><img src="docs/images/vi-noosid.jpg" alt="Ứng dụng NoosID trên điện thoại: màn hình chào, yêu cầu duyệt thanh toán, lịch sử duyệt" width="100%"></p>
+<p align="center"><sub><b>NoosID</b> (<a href="https://id.noosguard.workers.dev">id.noosguard.workers.dev</a>): chính chủ thấy đúng số tiền, cửa hàng và mã đơn rồi mới <b>Duyệt bằng passkey</b> hoặc bấm <b>Không phải tôi</b>. Không mật khẩu, không mã SMS để bị lừa lấy.</sub></p>
+
+<p align="center"><img src="docs/images/vi-noosshield.jpg" alt="Trang Giám sát an ninh, tab NoosShield, danh sách cảnh báo trang thanh toán" width="100%"></p>
+<p align="center"><sub><b>NoosShield</b> (Dashboard → Shield &amp; Pulse): script lạ lắng nghe ô số thẻ (<code>DOM_INPUT_LISTENER</code>) hoặc chưa có trong danh sách script được phép (<code>NEW_SCRIPT</code>) trên trang thanh toán đều thành cảnh báo. Ảnh chụp từ dữ liệu Sandbox Lab ở chế độ Test.</sub></p>
 
 ### Kiến trúc và luồng một giao dịch
 
@@ -266,12 +274,12 @@ flowchart TB
 | [Hướng dẫn sử dụng 1 trang](docs/submission/NoosGuard-HuongDan.pdf) ([.docx](docs/submission/NoosGuard-HuongDan.docx)) | Giám khảo: địa chỉ, tài khoản, kịch bản dùng thử |
 | [Slide thuyết trình](docs/submission/NoosGuard-Slides.pdf) ([.pptx](docs/submission/NoosGuard-Slides.pptx)) · [kịch bản](docs/submission/THUYET-TRINH.md) | Bài trình bày 10 slide và lời dẫn |
 | [Sơ đồ hệ thống](docs/submission/NoosGuard-SoDo.pdf) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kiến trúc, luồng giao dịch, dữ liệu, bảo mật |
-| [HANDOFF.md](docs/HANDOFF.md) | Bàn giao kỹ thuật: triển khai, tài khoản, bản đồ mã, việc tiếp theo |
+| [Tài liệu kỹ thuật](docs/TAI-LIEU-KY-THUAT.md) ([English](docs/HANDOFF.md)) | Mô-đun, hệ thống đang chạy, cấu hình, bản đồ mã, trạng thái tính năng, kiểm thử, việc tiếp theo |
 | [Vận hành khẩn cấp](docs/VAN-HANH-KHAN-CAP.md) | Khôi phục hệ thống sau khi khởi động lại hoặc gặp sự cố |
 | [JUDGES.md](docs/JUDGES.md) | Ghi chú cho giám khảo |
 
 ### Mục lục
-- [Kiến trúc và sơ đồ logic](#sơ-đồ-logic): hạ tầng và các site, nhóm API, luồng thanh toán, cấu trúc mã
+- [NoosID và NoosShield](#noosid-và-noosshield-trên-hệ-thống-thật) · [Kiến trúc và sơ đồ logic](#sơ-đồ-logic): hạ tầng và các site, nhóm API, luồng thanh toán, cấu trúc mã
 
 1. [Dùng thử ngay](#1-dùng-thử-ngay)
 2. [Ai dùng và dùng thế nào](#2-ai-dùng-và-dùng-thế-nào)
@@ -536,7 +544,7 @@ $C up -d
 | `SMTP_URL` | Email OTP và thông báo |
 | `NG_JUDGE_*` | Tài khoản giám khảo |
 
-Chi tiết vận hành: `deploy/README.md` và `docs/HANDOFF.md`.
+Chi tiết vận hành: `deploy/README.md` và [`docs/TAI-LIEU-KY-THUAT.md`](docs/TAI-LIEU-KY-THUAT.md).
 
 ### 7c. Kiểm thử
 ```bash
@@ -559,7 +567,7 @@ noosguard/                 nền tảng NoosGuard
   integrations/woocommerce plugin WordPress/WooCommerce
   e2e/                     kiểm thử đầu-cuối + kịch bản quay video (promo4)
   deploy/                  Docker Compose, Caddy, Cloudflare Worker, sao lưu, giám sát
-  docs/                    HANDOFF, sơ đồ, hướng dẫn, slide
+  docs/                    tài liệu kỹ thuật (vi/en), sơ đồ, hướng dẫn, slide
 amazoo/                    sàn mẫu Next.js 15 (Stripe Checkout + PayPal Orders v2)
 noosforge-store/           shop mẫu Hono + React (Stripe Checkout + PayPal JS SDK)
 ```
