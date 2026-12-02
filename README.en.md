@@ -754,6 +754,8 @@ noosforge-store/           Hono + React shop example (Stripe Checkout + PayPal J
 
 > During the project the team spread its token usage across several workflows, as shown above (4 November to 3 December 2026). Costs in the image are estimates at API rates from local session logs, not invoices.
 
+> **A note on resources and hosting:** the time to shape the idea and build the project was short, so the team used a large share of its AI tool quotas to speed up development, testing and documentation. To keep costs down, the whole system runs on the team's own machine and is published through Cloudflare Workers (`*.noosguard.workers.dev`) and Cloudflare Tunnel instead of rented cloud servers. Responses may therefore be slower at times, and the addresses can drop for a few minutes when the machine restarts (the system reconnects itself within about 3 minutes). We ask the jury and readers for their understanding. If a page does not open, please try again in a few minutes, or see the [demo video](https://github.com/nhdnhut/noosguard/releases/tag/demo-video) and the source on [GitHub](https://github.com/nhdnhut/noosguard/tree/platform-v2).
+
 Every change was reviewed by the team and tested (unit + E2E on the live addresses) before
 deployment. **Claude is also part of the product:** it is the AI assistant in the dashboard and the
 admin site.

@@ -738,6 +738,8 @@ noosforge-store/           shop mẫu Hono + React (Stripe Checkout + PayPal JS 
 
 > Trong quá trình thực hiện, nhóm phân bổ lượng token đã sử dụng cho nhiều quy trình khác nhau, như hình trên (04/11 đến 03/12/2026). Chi phí trong hình là ước tính theo giá API từ nhật ký phiên làm việc trên máy, không phải hóa đơn.
 
+> **Ghi chú về nguồn lực và hạ tầng:** Do thời gian chuẩn bị ý tưởng và thực hiện dự án khá ngắn, nhóm sử dụng một lượng lớn quota của các công cụ AI để rút ngắn thời gian phát triển, kiểm thử và hoàn thiện tài liệu. Để tối ưu chi phí, toàn bộ hệ thống hiện chạy trên máy cá nhân của nhóm và được công bố qua Cloudflare Workers (`*.noosguard.workers.dev`) cùng Cloudflare Tunnel, thay vì thuê máy chủ đám mây. Vì vậy, ở một số thời điểm tốc độ phản hồi có thể chậm hơn, và các địa chỉ có thể tạm gián đoạn vài phút khi máy khởi động lại (hệ thống tự kết nối lại sau khoảng 3 phút). Nhóm rất mong ban giám khảo và người đọc thông cảm. Nếu một trang không mở được, vui lòng thử lại sau ít phút, hoặc xem [video demo](https://github.com/nhdnhut/noosguard/releases/tag/demo-video) và mã nguồn trên [GitHub](https://github.com/nhdnhut/noosguard/tree/platform-v2).
+
 Mọi thay đổi do nhóm xem xét, chạy kiểm thử (unit + E2E trên địa chỉ thật) trước khi triển khai.
 **Claude cũng là một phần của sản phẩm:** đó là trợ lý AI trong dashboard và trang quản trị.
 
